@@ -181,6 +181,7 @@
       case 'hideCodes': hideCodes(); break;
       case 'showRoster': go('roster'); break;
       case 'startDraw': startDraw(); break;
+      case 'drawAll': drawAll(); break;
       case 'spin': spin(); break;
       case 'nextPlayer': nextPlayer(); break;
       case 'startRound': startRound(); break;
@@ -288,6 +289,19 @@
     S.teams[team].members.push(d.queue[d.idx]);
     commit();
     playSpin();
+  }
+  // Testing shortcut: place every remaining player at once, keeping teams even.
+  function drawAll() {
+    if (S.stage === 'drawing' && S.draw && S.draw.spin) return;
+    if (S.stage !== 'drawing' || !S.draw) { startDraw(); if (!S.draw) return; }
+    const d = S.draw;
+    for (; d.idx < d.queue.length; d.idx++) {
+      const counts = S.teams.map((t) => t.members.length);
+      const min = Math.min(...counts);
+      const team = shuffle(S.teams.map((t, i) => i).filter((i) => counts[i] === min))[0];
+      S.teams[team].members.push(d.queue[d.idx]);
+    }
+    finishDraw();
   }
   function nextPlayer() {
     const d = S.draw;

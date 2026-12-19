@@ -130,7 +130,8 @@
       return screen({
         eyebrow: 'Host control', title: `${S.players.length} players`,
         body: 'Every name is on the TV. Pick how many teams, then start the draw.',
-        extra: [seg, el('button', { class: 'link', style: 'margin-top:8px', onclick: () => { local = 'setup'; render(true); } }, 'Edit names')],
+        extra: [seg, el('button', { class: 'link', style: 'margin-top:8px', onclick: () => { local = 'setup'; render(true); } }, 'Edit names'),
+          el('button', { class: 'link', onclick: () => { if (confirm('Place everyone in a team at once, without the spin?')) cmd('drawAll'); } }, 'Draw all at once (skip the spin)')],
         primary: 'Start the draw', onPrimary: () => cmd('startDraw'), disabled: S.players.length < S.teamCount,
         upnext: 'Up next: captains customize their teams',
       });
@@ -246,7 +247,7 @@
     return screen({
       eyebrow: `Player ${d.idx + 1} of ${d.queue.length}`, title: name,
       body: landed ? `${name} joins ${S.teams[d.spin.team].name}!` : phase === 'spin' ? 'Spinning…' : `Hand the phone to ${name}. They tap the symbol to spin.`,
-      extra: [pad],
+      extra: [pad, phase === 'idle' ? el('button', { class: 'link', onclick: () => { if (confirm('Place all remaining players at once?')) cmd('drawAll'); } }, 'Draw all at once (skip the spin)') : null],
       primary: landed ? (last ? 'Show the teams' : 'Next player') : null, onPrimary: () => cmd('nextPlayer'),
       upnext: landed ? (last ? 'Up next: the teams on the TV' : `Up next: ${d.queue[d.idx + 1]}`) : '',
     });
