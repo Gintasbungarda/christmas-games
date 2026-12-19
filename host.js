@@ -22,7 +22,7 @@
     },
     onOpen() { client.send({ t: 'hello', role: 'host', key: KEY }); },
     onMessage(m) {
-      if (m.t === 'state') { S = m.s; skew = m.s.now - Date.now(); render(); }
+      if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; skew = m.s.now - Date.now(); render(); }
       if (m.t === 'ping') skew = m.now - Date.now();
       if (m.t === 'denied') { app.replaceChildren(el('div', { class: 'body' }, 'The TV did not accept this link. Use the host link made together with the TV link.')); }
     },
@@ -94,10 +94,10 @@
       });
     }
     if (st === 'gameon' || st === 'roster') {
-      const seg = el('div', { class: 'seg' }, ...[2, 4].map((n) => el('button', { class: S.teamCount === n ? 'on' : '', onclick: () => cmd('setTeamCount', { n }) }, `${n} teams`)));
+      const seg = el('div', { class: 'seg' }, ...[2, 3, 4].map((n) => el('button', { class: S.teamCount === n ? 'on' : '', onclick: () => cmd('setTeamCount', { n }) }, `${n} teams`)));
       return screen({
         eyebrow: 'Host control', title: `${S.players.length} players`,
-        body: 'Every name is on the TV. Pick 2 or 4 teams, then start the draw.',
+        body: 'Every name is on the TV. Pick how many teams, then start the draw.',
         extra: [seg, el('button', { class: 'link', style: 'margin-top:8px', onclick: () => { local = 'setup'; render(true); } }, 'Edit names')],
         primary: 'Start the draw', onPrimary: () => cmd('startDraw'), disabled: S.players.length < S.teamCount,
         upnext: 'Up next: captains customize their teams',
@@ -178,6 +178,7 @@
   function drawScreen() {
     phoneTimers.forEach(clearTimeout); phoneTimers.forEach(clearInterval); phoneTimers = [];
     const d = S.draw;
+    if (!d || !Array.isArray(d.queue)) return screen({ eyebrow: 'Host control', title: 'Draw teams', body: 'Start the draw again.', primary: 'Start the draw', onPrimary: () => cmd('startDraw') });
     const name = d.queue[d.idx] || '';
     const phase = spinPhase();
     const n = S.teams.length;

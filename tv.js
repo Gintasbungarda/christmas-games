@@ -41,7 +41,7 @@
       kickoffSet: false,
       players: CONFIG.players.slice(),
       games: CONFIG.games.slice(),
-      teamCount: CONFIG.teamCount === 2 ? 2 : 4,
+      teamCount: [2, 3, 4].includes(CONFIG.teamCount) ? CONFIG.teamCount : 4,
       teams: [],
       draw: null,          // { order:[{name, team}], startedAt }
       round: -1,           // index into games of the current/last round
@@ -53,6 +53,7 @@
   let S;
   try { S = JSON.parse(localStorage.getItem(SAVE_KEY)) || freshState(); } catch (e) { S = freshState(); }
   if (!S || S.v !== 1) S = freshState();
+  if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 
   function makeTeams(n) {
@@ -70,6 +71,7 @@
     const s = JSON.parse(JSON.stringify(S));
     s.teams.forEach((t) => delete t.key);
     s.now = now();
+    s.ver = XG.VERSION;
     return s;
   }
   function broadcast() {
@@ -125,7 +127,7 @@
         S.games = m.games.map((s) => String(s).trim()).filter(Boolean).slice(0, 30);
         commit(); break;
       case 'setTeamCount':
-        if (m.n !== 2 && m.n !== 4) return;
+        if (![2, 3, 4].includes(m.n)) return;
         if (S.teams.length && S.stage !== 'roster' && S.stage !== 'countdown' && S.stage !== 'gameon') return;
         S.teamCount = m.n; commit(); break;
       case 'showRoster': go('roster'); break;

@@ -8,7 +8,7 @@ window.CONFIG = {
   eventEyebrow: 'Kalėdų žaidynės', // small line above it
   edition: '2027 edition',         // small line under it
   defaultKickoff: '17:00',         // used until you set a time on the host phone
-  teamCount: 4,                    // 2 or 4, can be changed on the host phone
+  teamCount: 4,                    // 2, 3 or 4, can be changed on the host phone
   players: ['Agnė', 'Tomas', 'Rūta', 'Mindaugas', 'Eglė', 'Darius', 'Ieva', 'Paulius', 'Gabija', 'Lukas', 'Vilma', 'Kęstutis'],
   games: ['Snowball Toss', 'Snowman Relay', 'Gift Wrap Race', 'Cookie Stack', 'Carol Charades', 'Ornament Hunt'],
   scoreStep: 5,                    // points per +/- tap on the score screen

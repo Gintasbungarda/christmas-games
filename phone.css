@@ -115,3 +115,5 @@ label.lbl { display: block; margin-top: 24px; font: 500 12px/16px var(--sans); l
 .sctrl .step { width: 52px; height: 52px; line-height: 52px; font-size: 24px; }
 .sctrl .sval { width: 120px; font-size: 36px; line-height: 52px; }
 .sw.taken { opacity: .3; }
+.seg { align-self: stretch; }
+.seg button { flex: 1; white-space: nowrap; padding: 0 12px; }
