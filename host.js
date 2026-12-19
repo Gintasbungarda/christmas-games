@@ -124,6 +124,7 @@
     if (local === 'kickoff') return kickoffEditor();
     if (local === 'setup') return setupEditor();
     if (local === 'quizlist') return quizList();
+    if (local === 'quizpaste') return quizPaste();
     if (local === 'quizedit') return quizEdit();
     if (local === 'scores') return scoreEntry();
     const st = S.stage;
@@ -316,6 +317,39 @@
     });
   }
 
+  /* ---------- quiz: paste many questions ---------- */
+  function parseQuestions(text) {
+    const out = [];
+    text.split(/\n\s*\n/).forEach((blk) => {
+      const lines = blk.split('\n').map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 2) return;
+      let q = lines.shift(), bonus = false, order = false;
+      if (/^bonus:/i.test(q)) { bonus = true; q = q.replace(/^bonus:\s*/i, ''); }
+      if (/^order:/i.test(q)) { order = true; q = q.replace(/^order:\s*/i, ''); }
+      if (/^answers?:/i.test(lines[0])) { out.push({ type: 'text', q, bonus, answers: lines[0].replace(/^answers?:\s*/i, '').split('|').map((x) => x.trim()).filter(Boolean) }); return; }
+      const opts = lines.slice(0, 6).map((l) => l.replace(/^(\*?\s*)[A-Fa-f][).]\s+/, '$1'));
+      if (order) { out.push({ type: 'order', q, bonus, options: opts.map((o) => o.replace(/^\*\s*/, '')), correct: 0 }); return; }
+      const corr = []; const clean = opts.map((o, i) => { if (o.startsWith('*')) { corr.push(i); return o.slice(1).trim(); } return o; });
+      if (!corr.length) return;
+      const it = { type: 'choice', q, bonus, options: clean, correct: corr[0] };
+      if (corr.length > 1) { it.multi = true; it.corrects = corr; }
+      out.push(it);
+    });
+    return out;
+  }
+  function quizPaste() {
+    const ta = el('textarea', { style: 'min-height:320px', placeholder: 'Which country started the Christmas tree tradition?\nGermany *\nFrance\nItaly\n\nbonus: Surname of the miser in A Christmas Carol?\nanswer: Scrooge\n\norder: Put in order\nFirst\nSecond\nThird' });
+    const info = el('div', { class: 'body' }, 'One question per block, blocks separated by an empty line. Put * after the right answer (or before it). Several * means several right answers. Start the first line with "bonus:" or "order:" when needed. For typed questions write "answer: one | another".');
+    return screen({ center: false, eyebrow: 'Quiz', title: 'Paste questions', extra: [info, ta],
+      primary: 'Import', onPrimary: () => {
+        const items = parseQuestions(ta.value.replace(/\s\*\s*$/gm, (m) => ' *').replace(/^(.*\S)\s*\*$/gm, '*$1'));
+        if (!items.length) return alert('No questions found. Check the format above.');
+        items.forEach((it) => { S.quizQs.push(it); cmd('quizSet', { i: -1, item: it }); });
+        alert(`${items.length} questions added.`); local = 'quizlist'; render(true);
+      },
+      secondary: 'Back', onSecondary: () => { local = 'quizlist'; render(true); } });
+  }
+
   /* ---------- quiz: question editor ---------- */
   let qdraft = null, qdraftIdx = -1;
   const TYPE_LABELS = { choice: 'Simple', music: 'Music', image: 'Image', text: 'Typed', order: 'Order' };
@@ -352,7 +386,7 @@
     return screen({
       center: false, eyebrow: 'Quiz', title: `${S.quizQs.length} questions`, body: 'Tap a question to edit it. Arrows change the order.', extra: [list],
       primary: 'Add a question', onPrimary: () => { qdraft = { type: 'choice', q: '', options: ['', '', '', '', '', ''], correct: 0 }; qdraftIdx = -1; local = 'quizedit'; render(true); },
-      secondary: 'Back to the menu', onSecondary: () => { local = 'menu'; render(true); },
+      secondary: 'Paste many questions at once', onSecondary: () => { local = 'quizpaste'; render(true); },
       upnext: '',
     });
   }
