@@ -69,6 +69,7 @@ window.STR = {
   quizTitle: 'Quiz',
   quizIntro: (n, sec) => `{ ${n} questions · ${sec} seconds each · faster = more points }`,
   quizQ: (n, total) => `Question ${n} of ${total}`,
+  quizMulti: 'Select all that apply',
   quizBonus: 'Bonus round · double points',
   quizAnswer: 'The answer',
   quizTyped: '{ Type your answer on your phone }',

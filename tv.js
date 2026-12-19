@@ -46,6 +46,10 @@
       } else {
         q.options = (Array.isArray(x.options) ? x.options : []).map((a) => String(a).trim().slice(0, 80)).slice(0, 4);
         q.correct = Number(x.correct);
+        if (x.multi && Array.isArray(x.corrects)) {
+          q.corrects = [...new Set(x.corrects.map(Number))].filter((i) => i >= 0 && i < q.options.length).sort();
+          if (q.corrects.length) { q.multi = true; q.correct = q.corrects[0]; }
+        }
         if (q.options.length < 2 || q.options.some((a) => !a) || !(q.correct >= 0 && q.correct < q.options.length)) return;
       }
       if (x.type === 'image') {
@@ -111,13 +115,13 @@
     const Q = S.quizQs[q.idx];
     const v = { paused: !!S.codes, phase: q.phase, idx: q.idx, total: S.quizQs.length, dur: q.dur, name: S.teams[ti] ? S.teams[ti].name : '' };
     if (Q && (q.phase === 'q' || q.phase === 'reveal' || q.phase === 'board')) {
-      v.type = Q.type; v.q = Q.q; v.bonus = !!Q.bonus; v.options = Q.type === 'text' ? null : Q.options; v.startAt = q.startAt;
+      v.type = Q.type; v.q = Q.q; v.bonus = !!Q.bonus; v.options = Q.type === 'text' ? null : Q.options; v.multi = !!Q.multi; v.startAt = q.startAt;
       const a = q.answers[ti];
       v.answered = !!a; v.mine = a ? a.a : null;
     }
     if (q.phase === 'reveal' || q.phase === 'board') {
       v.correct = Q.type === 'text' ? Q.answers[0] : Q.correct;
-      v.correctText = Q.type === 'text' ? Q.answers[0] : Q.options[Q.correct];
+      v.correctText = Q.type === 'text' ? Q.answers[0] : Q.multi ? Q.corrects.map((i) => Q.options[i]).join(', ') : Q.options[Q.correct];
       v.gained = q.gained[ti] || 0; v.ok = (q.gained[ti] || 0) > 0; v.total = q.scores[ti] || 0;
     }
     return v;
@@ -791,7 +795,11 @@
     if (now() > q.startAt + q.dur * 1000 + 1500) return;
     const Q = S.quizQs[q.idx];
     if (Q.type === 'text') a = String(a == null ? '' : a).trim().slice(0, 60);
-    else { a = Number(a); if (!(a >= 0 && a < Q.options.length)) return; }
+    else if (Q.multi) {
+      if (!Array.isArray(a)) return;
+      a = [...new Set(a.map(Number))].filter((i) => i >= 0 && i < Q.options.length).sort();
+      if (!a.length) return;
+    } else { a = Number(a); if (!(a >= 0 && a < Q.options.length)) return; }
     if (a === '') return;
     q.answers[ti] = { a, at: Math.min(now(), q.startAt + q.dur * 1000) };
     commit();
@@ -806,7 +814,7 @@
     S.teams.forEach((t, i) => {
       const a = q.answers[i];
       let ok = false;
-      if (a) ok = Q.type === 'text' ? Q.answers.some((x) => normAns(x) === normAns(a.a)) : a.a === Q.correct;
+      if (a) ok = Q.type === 'text' ? Q.answers.some((x) => normAns(x) === normAns(a.a)) : Q.multi ? JSON.stringify(a.a) === JSON.stringify(Q.corrects) : a.a === Q.correct;
       if (ok) {
         const left = Math.max(0, Math.floor(q.dur - (a.at - q.startAt) / 1000));
         let pts = (CONFIG.quizBase || 20) + left;
@@ -876,7 +884,7 @@
     const Q = S.quizQs[q.idx];
     const reveal = q.phase === 'reveal';
     sec.classList.add('quizsec');
-    sec.append(el('div', { class: 'qhead eyebrow' }, Q.bonus ? STR.quizBonus : STR.quizQ(q.idx + 1, S.quizQs.length)));
+    sec.append(el('div', { class: 'qhead eyebrow' }, (Q.bonus ? STR.quizBonus : STR.quizQ(q.idx + 1, S.quizQs.length)) + (Q.multi ? ' · ' + STR.quizMulti : '')));
     // Timer ring (top right)
     if (!reveal) {
       const left = Math.max(0, q.startAt + q.dur * 1000 - now());
@@ -916,8 +924,8 @@
       }
       const opts = el('div', { class: 'qopts' + (hasSide ? ' side' : '') });
       Q.options.forEach((o, k) => {
-        const picks = reveal ? S.teams.filter((t, i) => q.answers[i] && q.answers[i].a === k) : [];
-        opts.append(el('div', { class: 'qopt' + (reveal ? (k === Q.correct ? ' right' : ' dim') : '') },
+        const picks = reveal ? S.teams.filter((t, i) => q.answers[i] && (Q.multi ? q.answers[i].a.includes(k) : q.answers[i].a === k)) : [];
+        opts.append(el('div', { class: 'qopt' + (reveal ? ((Q.multi ? Q.corrects.includes(k) : k === Q.correct) ? ' right' : ' dim') : '') },
           el('b', { style: `background:${OPT_COLORS[k]};color:${OPT_INK[k]}` }, 'ABCD'[k]),
           el('span', {}, o),
           el('em', {}, ...picks.map((t) => el('i', { style: `background:${teamColor(t)}` })))));

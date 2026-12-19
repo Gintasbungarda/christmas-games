@@ -289,7 +289,7 @@
       primary: `Start question ${q.idx + 2}`, onPrimary: () => cmd('quizNext'), upnext: `Up next: question ${q.idx + 2}`,
     });
     const last = q.idx + 1 >= n;
-    const ans = Q.type === 'text' ? Q.answers[0] : Q.options[Q.correct];
+    const ans = Q.type === 'text' ? Q.answers[0] : Q.multi ? Q.corrects.map((i) => Q.options[i]).join(', ') : Q.options[Q.correct];
     return screen({
       eyebrow: `Question ${q.idx + 1} of ${n}`, title: ans, body: 'The correct answer. Scores are on the TV.', extra: [list],
       primary: last ? 'Finish the quiz' : q.idx + 1 === (CONFIG.quizBoardAfter || 5) ? 'Show the standings' : 'Next question', onPrimary: () => cmd('quizNext'),
@@ -349,11 +349,12 @@
       aa.addEventListener('input', () => { d.answers = aa.value.split('\n'); });
       parts.push(el('label', { class: 'lbl' }, 'Accepted answers (capitals and accents are ignored)'), aa);
     } else {
-      parts.push(el('label', { class: 'lbl' }, 'Answers. Tap the letter of the right one'));
+      parts.push(el('label', { class: 'qcheck' }, el('input', { type: 'checkbox', checked: d.multi ? 'checked' : null, onchange: (e) => { d.multi = e.target.checked; d.corrects = [d.correct || 0]; redraw(); } }), 'Several answers are correct'));
+      parts.push(el('label', { class: 'lbl' }, d.multi ? 'Answers. Tap every letter that is right' : 'Answers. Tap the letter of the right one'));
       for (let k = 0; k < 4; k++) {
         const inp = el('input', { class: 'qin', placeholder: `Answer ${'ABCD'[k]}`, value: (d.options || [])[k] || '' });
         inp.addEventListener('input', () => { d.options[k] = inp.value; });
-        parts.push(el('div', { class: 'qopt-row' }, el('button', { class: 'qpick' + (d.correct === k ? ' on' : ''), onclick: () => { d.correct = k; redraw(); } }, 'ABCD'[k]), inp));
+        parts.push(el('div', { class: 'qopt-row' }, el('button', { class: 'qpick' + ((d.multi ? (d.corrects || [d.correct]).includes(k) : d.correct === k) ? ' on' : ''), onclick: () => { if (d.multi) { const c = new Set(d.corrects || [d.correct]); if (c.has(k)) c.delete(k); else c.add(k); d.corrects = [...c]; d.correct = d.corrects[0] == null ? 0 : d.corrects[0]; } else d.correct = k; redraw(); } }, 'ABCD'[k]), inp));
       }
     }
     if (d.type === 'image') {
@@ -381,8 +382,12 @@
           const opts = (d.options || []).map((x) => (x || '').trim());
           const keep = opts.map((x, i) => i).filter((i) => opts[i]);
           if (keep.length < 2) return alert('Add at least two answers.');
-          if (!opts[d.correct]) return alert('Tap the letter of the right answer.');
-          item.options = keep.map((i) => opts[i]); item.correct = keep.indexOf(d.correct);
+          if (!d.multi && !opts[d.correct]) return alert('Tap the letter of the right answer.');
+          if (d.multi) {
+            const cs = (d.corrects || []).filter((i) => opts[i]).map((i) => keep.indexOf(i));
+            if (!cs.length) return alert('Tap the letters of the right answers.');
+            item.multi = true; item.corrects = cs; item.correct = cs[0]; item.options = keep.map((i) => opts[i]);
+          } else { item.options = keep.map((i) => opts[i]); item.correct = keep.indexOf(d.correct); }
         }
         if (d.type === 'image') { if (!d.img) return alert('Choose a picture.'); item.img = d.img; }
         if (d.type === 'music') item.tune = d.tune || 'silent';

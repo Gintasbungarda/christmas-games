@@ -124,6 +124,7 @@
     }
     app.replaceChildren(v);
   }
+  let msel = new Set(), msKey = -1;
   function renderQuiz() {
     const z = S.qz;
     const t = team();
@@ -147,7 +148,15 @@
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
         body.append(input, el('button', { class: 'btn', disabled: locked ? 'disabled' : null, onclick: send }, locked ? 'Sent' : 'Send answer'));
       } else {
-        z.options.forEach((o, k) => body.append(el('button', { class: 'qz-opt' + (locked && z.mine === k ? ' mine' : '') + (locked && z.mine !== k ? ' off' : ''), disabled: locked ? 'disabled' : null,
+        if (z.multi) {
+          if (msKey !== z.idx) { msKey = z.idx; msel = new Set(); }
+          const sel = z.answered ? new Set(z.mine) : msel;
+          const btns = z.options.map((o, k) => el('button', { class: 'qz-opt' + (sel.has(k) ? ' mine' : '') + (locked && !sel.has(k) ? ' off' : ''), disabled: locked ? 'disabled' : null,
+            onclick: (e) => { if (z.answered) return; if (msel.has(k)) msel.delete(k); else msel.add(k); e.currentTarget.classList.toggle('mine', msel.has(k)); sendBtn.disabled = !msel.size; if (navigator.vibrate) navigator.vibrate(10); } },
+            el('b', { class: 'c' + k }, 'ABCD'[k]), el('span', {}, o)));
+          const sendBtn = el('button', { class: 'btn', disabled: locked || !sel.size ? 'disabled' : null, onclick: () => { if (z.answered || !msel.size) return; if (navigator.vibrate) navigator.vibrate(20); const a = [...msel].sort(); client.send({ t: 'cmd', c: 'answer', a }); z.answered = true; z.mine = a; render(); } }, locked ? 'Sent' : 'Send answer');
+          body.append(el('div', { class: 'hint', style: 'text-align:center' }, 'Select all that apply'), ...btns, sendBtn);
+        } else z.options.forEach((o, k) => body.append(el('button', { class: 'qz-opt' + (locked && z.mine === k ? ' mine' : '') + (locked && z.mine !== k ? ' off' : ''), disabled: locked ? 'disabled' : null,
           onclick: () => { if (z.answered) return; if (navigator.vibrate) navigator.vibrate(20); client.send({ t: 'cmd', c: 'answer', a: k }); z.answered = true; z.mine = k; render(); } },
           el('b', { class: 'c' + k }, 'ABCD'[k]), el('span', {}, o))));
       }
