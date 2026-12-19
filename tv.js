@@ -244,6 +244,7 @@
       case 'saveScores': saveScores(m.scores); break;
       case 'quizNext': quizNext(); break;
       case 'quizReveal': quizReveal(); break;
+      case 'quizRepeat': quizRepeat(); break;
       case 'quizReplay': { const Q = S.quiz && S.quizQs[S.quiz.idx]; if (Q && Q.type === 'music' && S.quiz.phase === 'q') playQ(Q); break; }
       case 'setQuizQs': { const list = cleanQuiz(m.questions); if (!list.length && !(Array.isArray(m.questions) && !m.questions.length)) return; S.quizQs = list; commit(); break; }
       case 'quizSet': { const l = cleanQuiz([m.item]); if (!l.length) return; const i = Number(m.i); if (i >= 0 && i < S.quizQs.length) S.quizQs[i] = l[0]; else S.quizQs.push(l[0]); commit(); break; }
@@ -854,6 +855,18 @@
     const Q = S.quizQs[q.idx];
     if (Q.type === 'music') setTimeout(() => { if (S.quiz && S.quiz.idx === q.idx && S.quiz.phase === 'q') playQ(Q); }, 700);
     else sounds.pop();
+  }
+  // Host safety net: run the current question again (answers cleared, points from it taken back).
+  function quizRepeat() {
+    const q = S.quiz;
+    if (S.stage !== 'quiz' || !q || (q.phase !== 'q' && q.phase !== 'reveal') || S.codes) return;
+    if (q.phase === 'reveal') q.scores = q.scores.map((v, i) => v - (q.gained[i] || 0));
+    q.phase = 'q'; q.startAt = now(); q.answers = {}; q.gained = [];
+    const Q = S.quizQs[q.idx];
+    q.dur = Q.type === 'music' ? (CONFIG.quizMusicDuration || 40) : (CONFIG.quizDuration || 20);
+    commit();
+    show('quiz', true);
+    if (Q.type === 'music') setTimeout(() => { if (S.quiz === q && q.phase === 'q') playQ(Q); }, 700); else sounds.pop();
   }
   function quizAnswer(ti, a) {
     const q = S.quiz;

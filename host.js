@@ -83,7 +83,7 @@
   const remaining = () => S ? Math.max(0, S.kickoff - tvNow()) : 0;
   const teamName = (t) => t.name;
 
-  function screen({ eyebrow, title, body, big, extra, primary, onPrimary, disabled, secondary, onSecondary, upnext, center = true }) {
+  function screen({ eyebrow, title, body, big, extra, primary, onPrimary, disabled, secondary, onSecondary, upnext, extraLink, center = true }) {
     const v = el('div', { class: 'view' + (center ? ' center' : '') });
     if (eyebrow) v.append(el('div', { class: 'eyebrow' }, eyebrow));
     if (title) v.append(el('div', { class: 'title' }, title));
@@ -94,6 +94,7 @@
     const a = el('div', { class: 'actions' });
     if (primary) a.append(el('button', { class: 'btn', disabled: disabled ? 'disabled' : null, onclick: onPrimary }, primary));
     if (secondary) a.append(el('button', { class: 'link', onclick: onSecondary }, secondary));
+    if (extraLink) a.append(el('button', { class: 'link', onclick: extraLink[1] }, extraLink[0]));
     if (upnext) a.append(el('div', { class: 'upnext' }, upnext));
     v.append(a);
     return v;
@@ -332,6 +333,7 @@
         primary: 'Reveal the answer now', onPrimary: () => cmd('quizReveal'),
         secondary: Q.type === 'music' ? 'Play the melody again' : null, onSecondary: () => cmd('quizReplay'),
         upnext: 'The TV reveals on its own when time is up or everyone has answered',
+        extraLink: ['Repeat this question', () => { if (confirm('Run this question again from the start?')) cmd('quizRepeat'); }],
       });
     }
     if (q.phase === 'board') return screen({
@@ -344,6 +346,7 @@
       eyebrow: `Question ${q.idx + 1} of ${n}`, title: ans, body: 'The correct answer. Scores are on the TV.', extra: [list],
       primary: last ? 'Finish the quiz' : q.idx + 1 === (CONFIG.quizBoardAfter || 5) ? 'Show the standings' : 'Next question', onPrimary: () => cmd('quizNext'),
       upnext: last ? 'Up next: the quiz result on the TV' : `Up next: question ${q.idx + 2}`,
+      extraLink: ['Repeat this question (points from it are taken back)', () => { if (confirm('Run this question again? Its points are removed first.')) cmd('quizRepeat'); }],
     });
   }
 
@@ -628,7 +631,7 @@
       ['Edit kick-off time', () => { local = 'kickoff'; render(true); }],
       ['Players and games', () => { local = 'setup'; render(true); }],
       ['Quiz questions', () => { local = 'quizlist'; render(true); }],
-      ['Download backup (questions, songs, names)', () => cmd('backupReq')],
+      ['Download backup file', () => cmd('backupReq')],
       ['Online backup setup (GitHub)', () => { local = 'ghsetup'; render(true); }],
       ['Restore from the online backup', async () => { if (!ghCfg()) return alert('Set up the online backup first.'); const d = await ghPull(); if (!d || !d.quizQs) return alert('Could not read the online backup.'); if (confirm(`Restore ${d.quizQs.length} questions from the online backup?`)) { cmd('restore', { data: d }); alert('Restored.'); } }],
       ['Restore the copy saved on this phone', () => { const pc = phoneCopy(); if (!pc) return alert('No copy on this phone yet.'); if (confirm(`Restore ${pc.quizQs.length} questions saved on this phone?`)) { cmd('restore', { data: pc }); alert('Restored.'); } }],

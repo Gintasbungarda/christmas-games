@@ -175,3 +175,4 @@ select.qin option { color: #0B2A17; }
 
 .qz-or b.empty { background: transparent; box-shadow: inset 0 0 0 2px rgba(242,239,230,.35); }
 .qz-or { width: 100%; text-align: left; }
+.list > button { height: auto; min-height: 56px; padding: 14px 20px; line-height: 22px; }
