@@ -33,7 +33,7 @@
     if (d.getTime() < now() - 6 * 3600e3) d.setDate(d.getDate() + 1);
     return d.getTime();
   }
-  const QTYPES = ['choice', 'music', 'image', 'text'];
+  const QTYPES = ['choice', 'music', 'image', 'text', 'order'];
   function cleanQuiz(list) {
     const out = [];
     (Array.isArray(list) ? list : []).slice(0, 60).forEach((x) => {
@@ -45,6 +45,7 @@
         if (!q.answers.length) return;
       } else {
         q.options = (Array.isArray(x.options) ? x.options : []).map((a) => String(a).trim().slice(0, 80)).slice(0, 4);
+        if (x.type === 'order') x.correct = 0;
         q.correct = Number(x.correct);
         if (x.multi && Array.isArray(x.corrects)) {
           q.corrects = [...new Set(x.corrects.map(Number))].filter((i) => i >= 0 && i < q.options.length).sort();
@@ -115,13 +116,13 @@
     const Q = S.quizQs[q.idx];
     const v = { paused: !!S.codes, phase: q.phase, idx: q.idx, total: S.quizQs.length, dur: q.dur, name: S.teams[ti] ? S.teams[ti].name : '' };
     if (Q && (q.phase === 'q' || q.phase === 'reveal' || q.phase === 'board')) {
-      v.type = Q.type; v.q = Q.q; v.bonus = !!Q.bonus; v.options = Q.type === 'text' ? null : Q.options; v.multi = !!Q.multi; v.startAt = q.startAt;
+      v.type = Q.type; v.q = Q.q; v.bonus = !!Q.bonus; v.options = Q.type === 'text' ? null : Q.type === 'order' ? (q.perm || []).map((i) => Q.options[i]) : Q.options; v.multi = !!Q.multi; if (Q.type === 'order') v.perm = q.perm; v.startAt = q.startAt;
       const a = q.answers[ti];
       v.answered = !!a; v.mine = a ? a.a : null;
     }
     if (q.phase === 'reveal' || q.phase === 'board') {
       v.correct = Q.type === 'text' ? Q.answers[0] : Q.correct;
-      v.correctText = Q.type === 'text' ? Q.answers[0] : Q.multi ? Q.corrects.map((i) => Q.options[i]).join(', ') : Q.options[Q.correct];
+      v.correctText = Q.type === 'text' ? Q.answers[0] : Q.type === 'order' ? Q.options.join(' → ') : Q.multi ? Q.corrects.map((i) => Q.options[i]).join(', ') : Q.options[Q.correct];
       v.gained = q.gained[ti] || 0; v.ok = (q.gained[ti] || 0) > 0; v.total = q.scores[ti] || 0;
     }
     return v;
@@ -786,6 +787,14 @@
       q.phase = 'board'; commit(); show('quiz', true); sounds.softBell(); setTimeout(() => sounds.medium(), 200); return;
     }
     q.idx++; q.phase = 'q'; q.startAt = now(); q.answers = {}; q.gained = [];
+    const Qn = S.quizQs[q.idx];
+    q.perm = null;
+    if (Qn && Qn.type === 'order') {
+      const ids = Qn.options.map((o, i) => i);
+      let p;
+      do { p = shuffle(ids); } while (p.every((v, i) => v === i));
+      q.perm = p;
+    }
     commit();
     show('quiz', true);
     const Q = S.quizQs[q.idx];
@@ -798,7 +807,11 @@
     if (now() > q.startAt + q.dur * 1000 + 1500) return;
     const Q = S.quizQs[q.idx];
     if (Q.type === 'text') a = String(a == null ? '' : a).trim().slice(0, 60);
-    else if (Q.multi) {
+    else if (Q.type === 'order') {
+      if (!Array.isArray(a) || !q.perm) return;
+      a = a.map(Number);
+      if (a.length !== Q.options.length || [...a].sort().some((v, i) => v !== i)) return;
+    } else if (Q.multi) {
       if (!Array.isArray(a)) return;
       a = [...new Set(a.map(Number))].filter((i) => i >= 0 && i < Q.options.length).sort();
       if (!a.length) return;
@@ -817,7 +830,7 @@
     S.teams.forEach((t, i) => {
       const a = q.answers[i];
       let ok = false;
-      if (a) ok = Q.type === 'text' ? Q.answers.some((x) => normAns(x) === normAns(a.a)) : Q.multi ? JSON.stringify(a.a) === JSON.stringify(Q.corrects) : a.a === Q.correct;
+      if (a) ok = Q.type === 'text' ? Q.answers.some((x) => normAns(x) === normAns(a.a)) : Q.type === 'order' ? a.a.every((v, i) => v === i) : Q.multi ? JSON.stringify(a.a) === JSON.stringify(Q.corrects) : a.a === Q.correct;
       if (ok) {
         const left = Math.max(0, Math.floor(q.dur - (a.at - q.startAt) / 1000));
         let pts = (CONFIG.quizBase || 20) + left;
@@ -887,7 +900,7 @@
     const Q = S.quizQs[q.idx];
     const reveal = q.phase === 'reveal';
     sec.classList.add('quizsec');
-    sec.append(el('div', { class: 'qhead eyebrow' }, (Q.bonus ? STR.quizBonus : STR.quizQ(q.idx + 1, S.quizQs.length)) + (Q.multi ? ' · ' + STR.quizMulti : '')));
+    sec.append(el('div', { class: 'qhead eyebrow' }, (Q.bonus ? STR.quizBonus : STR.quizQ(q.idx + 1, S.quizQs.length)) + (Q.multi ? ' · ' + STR.quizMulti : '') + (Q.type === 'order' ? ' · ' + STR.quizOrder : '')));
     // Timer ring (top right)
     if (!reveal) {
       const left = Math.max(0, q.startAt + q.dur * 1000 - now());
@@ -926,7 +939,11 @@
         sec.append(side);
       }
       const opts = el('div', { class: 'qopts' + (hasSide ? ' side' : '') });
-      Q.options.forEach((o, k) => {
+      if (Q.type === 'order') {
+        const seq = reveal ? Q.options.map((o, i) => i) : (q.perm || Q.options.map((o, i) => i));
+        seq.forEach((k, pos) => opts.append(el('div', { class: 'qopt' + (reveal ? ' right' : '') },
+          el('b', { style: `background:${OPT_COLORS[pos]};color:${OPT_INK[pos]}` }, reveal ? String(pos + 1) : 'ABCD'[pos]), el('span', {}, Q.options[k]), el('em', {}))));
+      } else Q.options.forEach((o, k) => {
         const picks = reveal ? S.teams.filter((t, i) => q.answers[i] && (Q.multi ? q.answers[i].a.includes(k) : q.answers[i].a === k)) : [];
         opts.append(el('div', { class: 'qopt' + (reveal ? ((Q.multi ? Q.corrects.includes(k) : k === Q.correct) ? ' right' : ' dim') : '') },
           el('b', { style: `background:${OPT_COLORS[k]};color:${OPT_INK[k]}` }, 'ABCD'[k]),

@@ -162,3 +162,11 @@ select.qin option { color: #0B2A17; }
 .linkrow .qrbox svg { display: block; width: 100%; height: 100%; }
 .linkrow .lt { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .linkrow .ln { font-size: 18px; }
+
+.qz-order { display: flex; flex-direction: column; gap: 10px; touch-action: none; }
+.qz-or { cursor: grab; user-select: none; -webkit-user-select: none; position: relative; }
+.qz-or.drag { z-index: 3; box-shadow: 0 12px 28px rgba(0,0,0,.4), inset 0 0 0 2px #F2EFE6; background: rgba(242,239,230,.2); transition: none; }
+.qz-or span { flex: 1; }
+.qz-arrows { display: flex; gap: 6px; }
+.qz-arrows button { width: 40px; height: 40px; border-radius: 50%; background: rgba(242,239,230,.14); color: #F2EFE6; font-size: 18px; border: 0; }
+.qz-arrows button:disabled { opacity: .25; }
