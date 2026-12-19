@@ -34,6 +34,23 @@
     return d.getTime();
   }
   const QTYPES = ['choice', 'music', 'image', 'text', 'order'];
+  /* Uploaded songs: kept in IndexedDB on the TV (too big for localStorage), played from blob URLs */
+  const audioUrls = {};
+  let audioEl = null;
+  const idb = new Promise((res) => { try { const r = indexedDB.open('xg-audio', 1); r.onupgradeneeded = () => r.result.createObjectStore('a'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+  const addUrl = (id, buf) => { audioUrls[id] = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); };
+  idb.then((db) => { if (!db) return; const st = db.transaction('a').objectStore('a'); const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { addUrl(c.key, c.value); c.continue(); } }; });
+  function storeAudio(id, buf) {
+    if (!/^[a-z0-9]{6,24}$/.test(String(id || '')) || !buf || !(buf.byteLength > 1000 && buf.byteLength < 4e6)) return;
+    addUrl(id, buf);
+    idb.then((db) => { if (db) db.transaction('a', 'readwrite').objectStore('a').put(buf, id); });
+  }
+  function stopAudio() { if (audioEl) { try { audioEl.pause(); } catch (e) {} audioEl = null; } }
+  function playQ(Q) {
+    stopAudio();
+    if (Q.aud && audioUrls[Q.aud]) { audioEl = new Audio(audioUrls[Q.aud]); audioEl.play().catch(() => {}); }
+    else sounds.playTune(Q.tune);
+  }
   function cleanQuiz(list) {
     const out = [];
     (Array.isArray(list) ? list : []).slice(0, 60).forEach((x) => {
@@ -58,7 +75,7 @@
         if (!(/^assets\/[a-z0-9._-]+$/i.test(img) || (/^data:image\/(jpeg|png|webp);base64,/.test(img) && img.length < 900000))) return;
         q.img = img;
       }
-      if (x.type === 'music') { q.tune = XG.TUNES[x.tune] ? x.tune : 'silent'; }
+      if (x.type === 'music') { q.tune = XG.TUNES[x.tune] ? x.tune : 'silent'; if (/^[a-z0-9]{6,24}$/.test(String(x.aud || ''))) q.aud = x.aud; }
       out.push(q);
     });
     return out;
@@ -193,9 +210,10 @@
       case 'saveScores': saveScores(m.scores); break;
       case 'quizNext': quizNext(); break;
       case 'quizReveal': quizReveal(); break;
-      case 'quizReplay': { const Q = S.quiz && S.quizQs[S.quiz.idx]; if (Q && Q.type === 'music' && S.quiz.phase === 'q') sounds.playTune(Q.tune); break; }
+      case 'quizReplay': { const Q = S.quiz && S.quizQs[S.quiz.idx]; if (Q && Q.type === 'music' && S.quiz.phase === 'q') playQ(Q); break; }
       case 'setQuizQs': { const list = cleanQuiz(m.questions); if (!list.length && !(Array.isArray(m.questions) && !m.questions.length)) return; S.quizQs = list; commit(); break; }
       case 'quizSet': { const l = cleanQuiz([m.item]); if (!l.length) return; const i = Number(m.i); if (i >= 0 && i < S.quizQs.length) S.quizQs[i] = l[0]; else S.quizQs.push(l[0]); commit(); break; }
+      case 'quizAudio': storeAudio(m.id, m.buf); break;
       case 'quizDel': { const i = Number(m.i); if (i >= 0 && i < S.quizQs.length) { S.quizQs.splice(i, 1); commit(); } break; }
       case 'quizMove': { const i = Number(m.i), j = i + (m.dir < 0 ? -1 : 1); if (i >= 0 && j >= 0 && i < S.quizQs.length && j < S.quizQs.length) { [S.quizQs[i], S.quizQs[j]] = [S.quizQs[j], S.quizQs[i]]; commit(); } break; }
       case 'resetQuizQs': S.quizQs = cleanQuiz(CONFIG.quiz); commit(); break;
@@ -798,7 +816,7 @@
     commit();
     show('quiz', true);
     const Q = S.quizQs[q.idx];
-    if (Q.type === 'music') setTimeout(() => { if (S.quiz && S.quiz.idx === q.idx && S.quiz.phase === 'q') sounds.playTune(Q.tune); }, 700);
+    if (Q.type === 'music') setTimeout(() => { if (S.quiz && S.quiz.idx === q.idx && S.quiz.phase === 'q') playQ(Q); }, 700);
     else sounds.pop();
   }
   function quizAnswer(ti, a) {
@@ -839,6 +857,7 @@
       } else q.gained[i] = 0;
     });
     q.phase = 'reveal';
+    stopAudio();
     commit();
     show('quiz', true);
     setTimeout(() => (q.gained.some((g) => g > 0) ? (sounds.softBell(), setTimeout(() => sounds.medium(), 150)) : sounds.tick()), 350);

@@ -300,6 +300,26 @@
   /* ---------- quiz: question editor ---------- */
   let qdraft = null, qdraftIdx = -1;
   const TYPE_LABELS = { choice: 'Simple', music: 'Music', image: 'Image', text: 'Typed', order: 'Order' };
+  // Cut a clip out of any audio file: mono, 22 kHz, 16-bit WAV (about 44 KB per second).
+  async function clipAudio(file, start, len) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ac = new AC();
+    const src = await ac.decodeAudioData(await file.arrayBuffer());
+    ac.close && ac.close();
+    const rate = 22050;
+    start = Math.max(0, Math.min(start, Math.max(0, src.duration - 1)));
+    len = Math.min(len, src.duration - start);
+    const off = new OfflineAudioContext(1, Math.max(1, Math.floor(len * rate)), rate);
+    const node = off.createBufferSource(); node.buffer = src; node.connect(off.destination); node.start(0, start, len);
+    const out = (await off.startRendering()).getChannelData(0);
+    const fade = Math.floor(rate * 0.05);
+    const buf = new ArrayBuffer(44 + out.length * 2); const v = new DataView(buf);
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + out.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, out.length * 2, true);
+    for (let i = 0; i < out.length; i++) { let x = out[i]; if (i < fade) x *= i / fade; else if (i > out.length - fade) x *= (out.length - i) / fade; v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true); }
+    return buf;
+  }
   const sendQs = (list) => cmd('setQuizQs', { questions: list });
   function quizList() {
     const list = el('div', { class: 'list' });
@@ -366,7 +386,23 @@
     if (d.type === 'music') {
       const sel = el('select', { class: 'qin' }, ...XG.TUNE_LIST.map(([k, n]) => el('option', { value: k, selected: d.tune === k ? 'selected' : null }, n)));
       sel.addEventListener('change', () => { d.tune = sel.value; });
-      parts.push(el('label', { class: 'lbl' }, 'Melody played on the TV'), sel);
+      parts.push(el('label', { class: 'lbl' }, 'Built-in melody'), sel);
+      const info = el('div', { class: 'body', style: 'margin-top:8px' }, d.aud ? 'Your song is saved for this question.' : 'No song uploaded yet.');
+      const file = el('input', { type: 'file', accept: 'audio/*', style: 'display:none' });
+      const startIn = el('input', { class: 'qin', type: 'number', min: '0', value: String(d.start || 0), style: 'max-width:120px' });
+      const lenSel = el('select', { class: 'qin', style: 'max-width:140px' }, ...[10, 20, 30].map((n) => el('option', { value: n, selected: (d.len || 20) === n ? 'selected' : null }, n + ' s')));
+      file.addEventListener('change', async () => {
+        const f = file.files[0]; if (!f) return;
+        info.textContent = 'Preparing the clip…';
+        try {
+          const buf = await clipAudio(f, Number(startIn.value) || 0, Number(lenSel.value) || 20);
+          d._buf = buf; d.aud = d.aud && d._buf ? d.aud : null; d.audNew = true; d.start = Number(startIn.value) || 0; d.len = Number(lenSel.value) || 20;
+          info.textContent = `Ready: ${f.name} (${d.len} s clip). Save the question to keep it.`;
+          const u = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); const a = new Audio(u); a.play().catch(() => {}); setTimeout(() => a.pause(), 3000);
+        } catch (err) { info.textContent = 'That file could not be read. Try an mp3, m4a or wav.'; }
+      });
+      parts.push(el('label', { class: 'lbl' }, 'Your own song'), el('div', { style: 'display:flex;gap:12px;align-items:center' }, el('span', { class: 'body' }, 'Start at (s)'), startIn, lenSel),
+        el('button', { class: 'btn ghost', style: 'height:48px;margin-top:8px', onclick: () => file.click() }, d.aud || d._buf ? 'Choose another song' : 'Choose a song'), file, info);
     }
     const bonus = el('label', { class: 'qcheck' }, el('input', { type: 'checkbox', checked: d.bonus ? 'checked' : null, onchange: (e) => { d.bonus = e.target.checked; } }), 'Bonus question: double points');
     parts.push(bonus);
@@ -393,7 +429,11 @@
           } else { item.options = keep.map((i) => opts[i]); item.correct = keep.indexOf(d.correct); }
         }
         if (d.type === 'image') { if (!d.img) return alert('Choose a picture.'); item.img = d.img; }
-        if (d.type === 'music') item.tune = d.tune || 'silent';
+        if (d.type === 'music') {
+          item.tune = d.tune || 'silent';
+          if (d._buf) { const id = Math.random().toString(36).slice(2, 12).padEnd(8, 'x'); cmd('quizAudio', { id, buf: d._buf }); item.aud = id; }
+          else if (d.aud) item.aud = d.aud;
+        }
         if (qdraftIdx < 0) S.quizQs.push(item); else S.quizQs[qdraftIdx] = item;
         cmd('quizSet', { i: qdraftIdx, item }); local = 'quizlist'; render(true);
       },
