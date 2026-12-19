@@ -54,7 +54,7 @@
       }
       if (x.type === 'image') {
         const img = String(x.img || '');
-        if (!(/^assets\/[a-z0-9._-]+$/i.test(img) || (/^data:image\/(jpeg|png|webp);base64,/.test(img) && img.length < 400000))) return;
+        if (!(/^assets\/[a-z0-9._-]+$/i.test(img) || (/^data:image\/(jpeg|png|webp);base64,/.test(img) && img.length < 900000))) return;
         q.img = img;
       }
       if (x.type === 'music') { q.tune = XG.TUNES[x.tune] ? x.tune : 'silent'; }
@@ -194,6 +194,9 @@
       case 'quizReveal': quizReveal(); break;
       case 'quizReplay': { const Q = S.quiz && S.quizQs[S.quiz.idx]; if (Q && Q.type === 'music' && S.quiz.phase === 'q') sounds.playTune(Q.tune); break; }
       case 'setQuizQs': { const list = cleanQuiz(m.questions); if (!list.length && !(Array.isArray(m.questions) && !m.questions.length)) return; S.quizQs = list; commit(); break; }
+      case 'quizSet': { const l = cleanQuiz([m.item]); if (!l.length) return; const i = Number(m.i); if (i >= 0 && i < S.quizQs.length) S.quizQs[i] = l[0]; else S.quizQs.push(l[0]); commit(); break; }
+      case 'quizDel': { const i = Number(m.i); if (i >= 0 && i < S.quizQs.length) { S.quizQs.splice(i, 1); commit(); } break; }
+      case 'quizMove': { const i = Number(m.i), j = i + (m.dir < 0 ? -1 : 1); if (i >= 0 && j >= 0 && i < S.quizQs.length && j < S.quizQs.length) { [S.quizQs[i], S.quizQs[j]] = [S.quizQs[j], S.quizQs[i]]; commit(); } break; }
       case 'resetQuizQs': S.quizQs = cleanQuiz(CONFIG.quiz); commit(); break;
       case 'startPodium': S.podium = 0; go('podium'); podiumStep(); break;
       case 'revealNext': if (S.stage === 'podium') podiumStep(); break;

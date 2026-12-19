@@ -307,8 +307,8 @@
       list.append(el('div', { class: 'qrow' },
         el('button', { class: 'qmain', onclick: () => { qdraft = JSON.parse(JSON.stringify(Q)); qdraftIdx = i; local = 'quizedit'; render(true); } },
           el('small', {}, `${i + 1} · ${TYPE_LABELS[Q.type]}${Q.bonus ? ' · double' : ''}`), el('span', {}, Q.q)),
-        el('button', { class: 'qmove', 'aria-label': 'up', disabled: i === 0 ? 'disabled' : null, onclick: () => { const l = S.quizQs.slice(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; sendQs(l); } }, '↑'),
-        el('button', { class: 'qmove', 'aria-label': 'down', disabled: i === S.quizQs.length - 1 ? 'disabled' : null, onclick: () => { const l = S.quizQs.slice(); [l[i + 1], l[i]] = [l[i], l[i + 1]]; sendQs(l); } }, '↓')));
+        el('button', { class: 'qmove', 'aria-label': 'up', disabled: i === 0 ? 'disabled' : null, onclick: () => { const l = S.quizQs; [l[i - 1], l[i]] = [l[i], l[i - 1]]; cmd('quizMove', { i, dir: -1 }); render(true); } }, '↑'),
+        el('button', { class: 'qmove', 'aria-label': 'down', disabled: i === S.quizQs.length - 1 ? 'disabled' : null, onclick: () => { const l = S.quizQs; [l[i + 1], l[i]] = [l[i], l[i + 1]]; cmd('quizMove', { i, dir: 1 }); render(true); } }, '↓')));
     });
     return screen({
       center: false, eyebrow: 'Quiz', title: `${S.quizQs.length} questions`, body: 'Tap a question to edit it. Arrows change the order.', extra: [list],
@@ -391,12 +391,11 @@
         }
         if (d.type === 'image') { if (!d.img) return alert('Choose a picture.'); item.img = d.img; }
         if (d.type === 'music') item.tune = d.tune || 'silent';
-        const l = S.quizQs.slice();
-        if (qdraftIdx < 0) l.push(item); else l[qdraftIdx] = item;
-        sendQs(l); local = 'quizlist'; render(true);
+        if (qdraftIdx < 0) S.quizQs.push(item); else S.quizQs[qdraftIdx] = item;
+        cmd('quizSet', { i: qdraftIdx, item }); local = 'quizlist'; render(true);
       },
       secondary: qdraftIdx < 0 ? 'Cancel' : 'Delete this question',
-      onSecondary: () => { if (qdraftIdx < 0) { local = 'quizlist'; render(true); } else if (confirm('Delete this question?')) { const l = S.quizQs.slice(); l.splice(qdraftIdx, 1); sendQs(l); local = 'quizlist'; render(true); } },
+      onSecondary: () => { if (qdraftIdx < 0) { local = 'quizlist'; render(true); } else if (confirm('Delete this question?')) { S.quizQs.splice(qdraftIdx, 1); cmd('quizDel', { i: qdraftIdx }); local = 'quizlist'; render(true); } },
     });
   }
   function checkMark() {
