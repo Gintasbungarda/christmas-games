@@ -882,6 +882,13 @@
     const Q = S.quizQs[q.idx];
     S.teams.forEach((t, i) => {
       const a = q.answers[i];
+      if (Q.multi) {
+        // Several right answers: +10 per right option ticked, -5 per wrong one, never below 0.
+        let pts = 0;
+        if (a) a.a.forEach((k) => { pts += Q.corrects.includes(k) ? (CONFIG.multiRight || 10) : -(CONFIG.multiWrong || 5); });
+        pts = Math.max(0, pts); if (Q.bonus) pts *= 2;
+        q.gained[i] = pts; q.scores[i] += pts; return;
+      }
       let ok = false;
       if (a) ok = Q.type === 'text' ? Q.answers.some((x) => normAns(x) === normAns(a.a)) : Q.type === 'order' ? a.a.every((v, i) => v === i) : Q.multi ? JSON.stringify(a.a) === JSON.stringify(Q.corrects) : a.a === Q.correct;
       if (ok) {

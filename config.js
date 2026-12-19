@@ -13,6 +13,8 @@ window.CONFIG = {
   games: ['Quiz', 'Snowball Toss', 'Snowman Relay', 'Gift Wrap Race', 'Cookie Stack', 'Carol Charades'],
   quizName: 'Quiz',                // a game with exactly this name is played as the quiz
   quizDuration: 20,                // seconds per question
+  multiRight: 10,
+  multiWrong: 5,
   quizBoardAfter: 5,
   quizBase: 20,                    // points for a correct answer; each full second left adds 1
   // Starting questions. You can change, add, reorder and delete them on the host phone
