@@ -169,3 +169,58 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .tchip i { width: 14px; height: 14px; border-radius: 50%; background: var(--tc); }
 .tchip b { font: 400 32px/40px var(--serif); color: var(--snow); margin-left: 4px; }
 #confetti { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+
+/* Quiz */
+.qhead { position: absolute; left: 96px; top: 64px; }
+.qtimer { position: absolute; right: 96px; top: 54px; width: 120px; height: 120px; }
+.qtimer svg { width: 120px; height: 120px; transform: rotate(-90deg); }
+.qtimer circle { fill: none; stroke-width: 8; }
+.qtimer .bg { stroke: rgba(242, 239, 230, .16); }
+.qtimer .fg { stroke: #F2EFE6; stroke-linecap: round; stroke-dasharray: 327; stroke-dashoffset: 0; animation: drain linear forwards; }
+.qtimer.low .fg { stroke: #E0705F; }
+@keyframes drain { to { stroke-dashoffset: 327; } }
+.qnum { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 400 56px/1 var(--serif); }
+.qtimer.low .qnum { color: #F0A596; }
+.qtext { position: absolute; left: 96px; right: 304px; top: 118px; height: 232px; display: flex; align-items: center; font: 400 68px/80px var(--serif); letter-spacing: -.01em; color: var(--snow); text-shadow: var(--depth); }
+.qtext.long { font-size: 54px; line-height: 66px; }
+.quizsec .qopts { position: absolute; left: 96px; top: 392px; width: 1728px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.qopt { position: relative; height: 176px; border-radius: 32px; background: rgba(242, 239, 230, .10); box-shadow: inset 0 0 0 2px rgba(242, 239, 230, .16); display: flex; align-items: center; gap: 28px; padding: 0 36px 0 32px; transition: opacity .4s ease, background .4s ease, box-shadow .4s ease; }
+.qopt b { flex: none; width: 80px; height: 80px; border-radius: 50%; font: 500 36px/80px var(--sans); text-align: center; }
+.qopt span { flex: 1; min-width: 0; font: 400 38px/46px var(--sans); color: var(--snow); overflow-wrap: anywhere; }
+.qopt em { position: absolute; right: 24px; top: 16px; display: flex; gap: 8px; }
+.qopt em i { width: 18px; height: 18px; border-radius: 50%; }
+.qopt.right { background: rgba(28, 168, 81, .26); box-shadow: inset 0 0 0 4px #1CA851; }
+.qopt.dim { opacity: .38; }
+.quizsec .qopts.side { left: 720px; width: 1104px; grid-template-columns: 1fr; gap: 16px; top: 380px; }
+.qopts.side .qopt { height: 112px; }
+.qopts.side .qopt b { width: 64px; height: 64px; font-size: 30px; line-height: 64px; }
+.qopts.side .qopt span { font-size: 34px; line-height: 40px; }
+.qside { position: absolute; left: 96px; top: 380px; width: 560px; height: 496px; border-radius: 40px; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 2px rgba(242, 239, 230, .16); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.qside img { width: 100%; height: 100%; object-fit: cover; }
+.qside.music { flex-direction: column; gap: 24px; }
+.qside .bars { display: flex; align-items: center; gap: 14px; height: 200px; }
+.qside .bars i { width: 22px; height: 200px; border-radius: 11px; background: #F2EFE6; opacity: .85; transform-origin: 50% 50%; animation: eq 1.1s ease-in-out infinite; }
+.qside .bars.still i { animation: none; transform: scaleY(.25); opacity: .4; }
+@keyframes eq { 0%, 100% { transform: scaleY(.18); } 50% { transform: scaleY(1); } }
+.qside.music .caption { font-size: 56px; line-height: 1; }
+.qchips { position: absolute; left: 96px; right: 96px; top: 936px; display: flex; justify-content: center; gap: 16px; }
+.qchip { display: flex; align-items: center; gap: 12px; padding: 8px 24px 8px 20px; border-radius: 999px; background: rgba(242, 239, 230, .08); font: 300 28px/40px var(--sans); color: rgba(242, 239, 230, .85); white-space: nowrap; max-width: 520px; transition: background .3s ease; }
+.qchip i { width: 16px; height: 16px; border-radius: 50%; background: var(--tc); flex: none; }
+.qchip span { overflow: hidden; text-overflow: ellipsis; }
+.qchip u { text-decoration: none; opacity: 0; width: 0; font-size: 30px; transition: opacity .3s ease; color: #7BE0A0; }
+.qchip.done { background: rgba(28, 168, 81, .22); color: var(--snow); }
+.qchip.done u { opacity: 1; width: auto; }
+.qchip b { font: 500 28px/40px var(--sans); color: rgba(242, 239, 230, .6); }
+.qchip.won b { color: #7BE0A0; }
+.qchip small { font: 400 34px/40px var(--serif); color: var(--snow); margin-left: 4px; }
+.qtextbox { position: absolute; left: 96px; right: 96px; top: 400px; text-align: center; }
+.qcorrect { margin-top: 12px; font: 400 120px/130px var(--serif); color: var(--snow); text-shadow: var(--depth); }
+.pulse { animation: pulse 2s ease-in-out infinite; margin-top: 120px; }
+@keyframes pulse { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+.qanswers { margin-top: 56px; display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; }
+.qans { min-width: 340px; padding: 16px 28px; border-radius: 28px; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 2px rgba(242, 239, 230, .16); text-align: left; position: relative; }
+.qans.ok { background: rgba(28, 168, 81, .22); box-shadow: inset 0 0 0 3px #1CA851; }
+.qans i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--tc); margin-right: 10px; }
+.qans .qn { font: 300 24px/32px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: rgba(242, 239, 230, .8); }
+.qans .qa { display: block; margin-top: 6px; font: 400 40px/48px var(--serif); color: var(--snow); }
+#codes { z-index: 9; background: linear-gradient(180deg, var(--top), var(--bottom)); }

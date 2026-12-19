@@ -453,6 +453,24 @@ const XG = (() => {
     },
   });
 
+  // Public-domain carols as [midi note, beats]. Used by the music question.
+  const TUNES = {
+    silent: { name: 'Silent Night', bpm: 78, notes: [[67, 1.5], [69, .5], [67, 1], [64, 3], [67, 1.5], [69, .5], [67, 1], [64, 3], [74, 2], [74, 1], [71, 3], [72, 2], [72, 1], [67, 3]] },
+    jingle: { name: 'Jingle Bells', bpm: 150, notes: [[64, 1], [64, 1], [64, 2], [64, 1], [64, 1], [64, 2], [64, 1], [67, 1], [60, 1.5], [62, .5], [64, 4]] },
+    wewish: { name: 'We Wish You a Merry Christmas', bpm: 130, notes: [[62, 1], [67, 1], [67, .5], [69, .5], [67, .5], [66, .5], [64, 1], [64, 1], [64, 1], [69, 1], [69, .5], [71, .5], [69, .5], [67, .5], [66, 1], [62, 1], [62, 1], [71, 1], [71, .5], [72, .5], [71, .5], [69, .5], [67, 1], [64, 1], [62, .5], [62, .5], [64, 1], [69, 1], [66, 1], [67, 2]] },
+    joy: { name: 'Joy to the World', bpm: 120, notes: [[72, 1.5], [71, .5], [69, 1], [67, 1.5], [65, .5], [64, 1], [62, 1], [60, 2]] },
+  };
+  const TUNE_LIST = Object.entries(TUNES).map(([k, v]) => [k, v.name]);
+  sounds.playTune = function (key) {
+    const tune = TUNES[key];
+    if (!tune) return 0;
+    const t0 = audio().currentTime + 0.1;
+    const beat = 60 / tune.bpm;
+    let x = t0;
+    tune.notes.forEach(([n, d]) => { bell(n + 12, x, Math.max(.5, d * beat * 1.1), 0.32); x += d * beat; });
+    return x - t0;
+  };
+
   /* ---------------- helpers ---------------- */
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
@@ -544,7 +562,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '5';
+  const VERSION = '7';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   function checkVersion(tvVer) {
     if (!tvVer || tvVer === VERSION) return;
@@ -553,6 +571,6 @@ const XG = (() => {
     u.searchParams.set('v', tvVer);
     location.replace(u.toString());
   }
-  return { VERSION, checkVersion, LOCAL, DEMO, randomCode, createHost, createClient, sounds, unlockAudio, audio, $, $$, el, esc, qrSvg, hashParams,
+  return { TUNES, TUNE_LIST, VERSION, checkVersion, LOCAL, DEMO, randomCode, createHost, createClient, sounds, unlockAudio, audio, $, $$, el, esc, qrSvg, hashParams,
     tileSvg, tileUrl, TILE_ORDER, spinPlan, SYMBOLS, COLORS, TEAM_DEFAULTS, defaultTeamName };
 })();

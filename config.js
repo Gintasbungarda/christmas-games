@@ -10,7 +10,25 @@ window.CONFIG = {
   defaultKickoff: '17:00',         // used until you set a time on the host phone
   teamCount: 4,                    // 2, 3 or 4, can be changed on the host phone
   players: ['Agnė', 'Tomas', 'Rūta', 'Mindaugas', 'Eglė', 'Darius', 'Ieva', 'Paulius', 'Gabija', 'Lukas', 'Vilma', 'Kęstutis'],
-  games: ['Snowball Toss', 'Snowman Relay', 'Gift Wrap Race', 'Cookie Stack', 'Carol Charades', 'Ornament Hunt'],
+  games: ['Quiz', 'Snowball Toss', 'Snowman Relay', 'Gift Wrap Race', 'Cookie Stack', 'Carol Charades'],
+  quizName: 'Quiz',                // a game with exactly this name is played as the quiz
+  quizDuration: 20,                // seconds per question
+  quizBase: 20,                    // points for a correct answer; each full second left adds 1
+  // Starting questions. You can change, add, reorder and delete them on the host phone
+  // (Menu > Quiz questions). Types: choice, music, image, text. bonus = double points.
+  quiz: [
+    { type: 'choice', q: 'Which country started the tradition of the Christmas tree?', options: ['Germany', 'France', 'Italy', 'England'], correct: 0 },
+    { type: 'choice', q: 'How many reindeer pull the sleigh, not counting Rudolph?', options: ['6', '8', '9', '12'], correct: 1 },
+    { type: 'choice', q: 'What did my true love give to me on the first day of Christmas?', options: ['A partridge in a pear tree', 'Two turtle doves', 'Five gold rings', 'A drummer drumming'], correct: 0 },
+    { type: 'choice', q: 'Which dish is traditional on a Lithuanian Christmas Eve table?', options: ['Kūčiukai', 'Cepelinai', 'Šaltibarščiai', 'Kibinai'], correct: 0 },
+    { type: 'choice', q: 'In which film is a boy accidentally left at home over Christmas?', options: ['Home Alone', 'Elf', 'Love Actually', 'The Polar Express'], correct: 0 },
+    { type: 'choice', q: 'Which is the best-selling Christmas single of all time?', options: ['White Christmas', 'Last Christmas', 'All I Want for Christmas Is You', 'Jingle Bells'], correct: 0 },
+    { type: 'choice', q: 'Which plant do people traditionally kiss under at Christmas?', options: ['Mistletoe', 'Holly', 'Ivy', 'Poinsettia'], correct: 0 },
+    { type: 'music', q: 'Which carol is playing?', tune: 'silent', options: ['Silent Night', 'Jingle Bells', 'Joy to the World', 'Deck the Halls'], correct: 0 },
+    { type: 'image', q: 'Which animal is this Yule symbol?', img: 'assets/goat.webp', options: ['Goat', 'Pig', 'Fish', 'Reindeer'], correct: 0 },
+    { type: 'image', q: 'In many countries this animal brings what at New Year?', img: 'assets/pig.webp', options: ['Good luck', 'Rain', 'Snow', 'Hunger'], correct: 0 },
+    { type: 'text', bonus: true, q: 'Bonus, double points! In A Christmas Carol, what is the surname of the miser Ebenezer?', answers: ['Scrooge'] },
+  ],
   scoreStep: 5,                    // points per +/- tap on the score screen
 };
 
@@ -36,9 +54,22 @@ window.STR = {
   captainSetup: 'Captains, scan your code',
   gettingReady: 'Getting ready…',
   everyoneReady: "Everyone's ready!",
+  paused: 'Game paused',
+  captainCodes: 'Captain codes',
+  scanToReconnect: '{ Scan to reconnect }',
+  pausedFoot: 'The game continues in a moment',
   scanToCustomize: '{ Scan to customize }',
   ready: 'Ready',
   teamsReady: (n, total) => `{ ${n} of ${total} teams ready }`,
+  // Quiz
+  quizEyebrow: (n, total) => `Round ${n} of ${total}`,
+  quizTitle: 'Quiz',
+  quizIntro: (n, sec) => `{ ${n} questions · ${sec} seconds each · faster = more points }`,
+  quizQ: (n, total) => `Question ${n} of ${total}`,
+  quizBonus: 'Bonus round · double points',
+  quizAnswer: 'The answer',
+  quizTyped: '{ Type your answer on your phone }',
+  quizLast: 'Quiz total',
   // Rounds
   roundOf: (n, total) => `Round ${n} of ${total}`,
   getReady: '{ Get ready! }',

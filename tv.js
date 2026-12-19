@@ -33,6 +33,31 @@
     if (d.getTime() < now() - 6 * 3600e3) d.setDate(d.getDate() + 1);
     return d.getTime();
   }
+  const QTYPES = ['choice', 'music', 'image', 'text'];
+  function cleanQuiz(list) {
+    const out = [];
+    (Array.isArray(list) ? list : []).slice(0, 60).forEach((x) => {
+      if (!x || !QTYPES.includes(x.type)) return;
+      const q = { type: x.type, q: String(x.q || '').trim().slice(0, 240), bonus: !!x.bonus };
+      if (!q.q) return;
+      if (x.type === 'text') {
+        q.answers = (Array.isArray(x.answers) ? x.answers : []).map((a) => String(a).trim().slice(0, 60)).filter(Boolean).slice(0, 10);
+        if (!q.answers.length) return;
+      } else {
+        q.options = (Array.isArray(x.options) ? x.options : []).map((a) => String(a).trim().slice(0, 80)).slice(0, 4);
+        q.correct = Number(x.correct);
+        if (q.options.length < 2 || q.options.some((a) => !a) || !(q.correct >= 0 && q.correct < q.options.length)) return;
+      }
+      if (x.type === 'image') {
+        const img = String(x.img || '');
+        if (!(/^assets\/[a-z0-9._-]+$/i.test(img) || (/^data:image\/(jpeg|png|webp);base64,/.test(img) && img.length < 400000))) return;
+        q.img = img;
+      }
+      if (x.type === 'music') { q.tune = XG.TUNES[x.tune] ? x.tune : 'silent'; }
+      out.push(q);
+    });
+    return out;
+  }
   function freshState() {
     return {
       v: 1,
@@ -47,12 +72,16 @@
       round: -1,           // index into games of the current/last round
       rounds: [],          // [{ game, scores:[...] }]
       podium: 0,           // reveal step
+      quizQs: cleanQuiz(CONFIG.quiz),
+      quiz: null,          // { idx, phase: intro|q|reveal|done, startAt, dur, answers, gained, scores }
       seq: 0,
     };
   }
   let S;
   try { S = JSON.parse(localStorage.getItem(SAVE_KEY)) || freshState(); } catch (e) { S = freshState(); }
   if (!S || S.v !== 1) S = freshState();
+  if (!Array.isArray(S.quizQs)) S.quizQs = cleanQuiz(CONFIG.quiz);
+  if (S.quiz === undefined) S.quiz = null;
   if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 
@@ -67,16 +96,33 @@
 
   /* ---------------- transport ---------------- */
   const clients = new Map(); // peerId -> {role, team}
-  function publicState() {
+  function stateFor(c) {
     const s = JSON.parse(JSON.stringify(S));
-    s.teams.forEach((t) => delete t.key);
+    if (!c || c.role !== 'host') s.teams.forEach((t) => delete t.key);
     s.now = now();
     s.ver = XG.VERSION;
+    if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; s.qz = quizView(c ? c.team : -1); }
     return s;
   }
+  function quizView(ti) {
+    const q = S.quiz;
+    if (!q || S.stage !== 'quiz') return null;
+    const Q = S.quizQs[q.idx];
+    const v = { paused: !!S.codes, phase: q.phase, idx: q.idx, total: S.quizQs.length, dur: q.dur, name: S.teams[ti] ? S.teams[ti].name : '' };
+    if (Q && (q.phase === 'q' || q.phase === 'reveal')) {
+      v.type = Q.type; v.q = Q.q; v.bonus = !!Q.bonus; v.options = Q.type === 'text' ? null : Q.options; v.startAt = q.startAt;
+      const a = q.answers[ti];
+      v.answered = !!a; v.mine = a ? a.a : null;
+    }
+    if (q.phase === 'reveal') {
+      v.correct = Q.type === 'text' ? Q.answers[0] : Q.correct;
+      v.correctText = Q.type === 'text' ? Q.answers[0] : Q.options[Q.correct];
+      v.gained = q.gained[ti] || 0; v.ok = (q.gained[ti] || 0) > 0; v.total = q.scores[ti] || 0;
+    }
+    return v;
+  }
   function broadcast() {
-    const msg = { t: 'state', s: publicState() };
-    clients.forEach((c, id) => host.send(id, msg));
+    clients.forEach((c, id) => host.send(id, { t: 'state', s: stateFor(c) }));
   }
   const host = XG.createHost(ROOM, {
     onStatus(st) {
@@ -92,7 +138,7 @@
         if (m.role === 'host' && m.key === HOST_KEY) clients.set(id, { role: 'host' });
         else if (m.role === 'captain' && S.teams[m.team] && S.teams[m.team].key === m.key) clients.set(id, { role: 'captain', team: m.team });
         else { host.send(id, { t: 'denied' }); return; }
-        host.send(id, { t: 'state', s: publicState() });
+        host.send(id, { t: 'state', s: stateFor(clients.get(id)) });
         return;
       }
       const c = clients.get(id);
@@ -130,24 +176,57 @@
         if (![2, 3, 4].includes(m.n)) return;
         if (S.teams.length && S.stage !== 'roster' && S.stage !== 'countdown' && S.stage !== 'gameon') return;
         S.teamCount = m.n; commit(); break;
+      case 'showCodes': if (S.teams.length && !S.codes) { S.codes = now(); commit(); renderCodes(); } break;
+      case 'hideCodes': hideCodes(); break;
       case 'showRoster': go('roster'); break;
       case 'startDraw': startDraw(); break;
       case 'spin': spin(); break;
       case 'nextPlayer': nextPlayer(); break;
       case 'startRound': startRound(); break;
       case 'saveScores': saveScores(m.scores); break;
+      case 'quizNext': quizNext(); break;
+      case 'quizReveal': quizReveal(); break;
+      case 'quizReplay': { const Q = S.quiz && S.quizQs[S.quiz.idx]; if (Q && Q.type === 'music' && S.quiz.phase === 'q') sounds.playTune(Q.tune); break; }
+      case 'setQuizQs': { const list = cleanQuiz(m.questions); if (!list.length && !(Array.isArray(m.questions) && !m.questions.length)) return; S.quizQs = list; commit(); break; }
+      case 'resetQuizQs': S.quizQs = cleanQuiz(CONFIG.quiz); commit(); break;
       case 'startPodium': S.podium = 0; go('podium'); podiumStep(); break;
       case 'revealNext': if (S.stage === 'podium') podiumStep(); break;
       case 'goto': gotoStage(m.stage); break;
       case 'undoRound':
         if (S.rounds.length) { S.rounds.pop(); S.round = S.rounds.length - 1; commit(); if (S.stage === 'results' || S.stage === 'standings') go('standings'); }
         break;
-      case 'reset': S = freshState(); zeroed = false; save(); show('countdown'); broadcast(); break;
+      case 'reset': { const o = $('#codes'); if (o) o.remove(); } S = freshState(); zeroed = false; save(); show('countdown'); broadcast(); break;
     }
+  }
+  /* Captain codes overlay: pauses the game, shows every team's QR again */
+  function renderCodes() {
+    const old = $('#codes'); if (old) old.remove();
+    if (!S.codes) return;
+    const sec = el('section', { id: 'codes', class: 'screen on' });
+    const row = el('div', { class: 'cards', style: 'top:250px' });
+    S.teams.forEach((t, i) => {
+      const slot = el('div', { class: 'slotbox' }, el('div', { class: 'qr', html: XG.qrSvg(captainUrl(i)) }), el('div', { class: 'scanlbl' }, STR.scanToReconnect));
+      const c = teamCard(t, i, { after: [slot] });
+      c.style.height = '600px';
+      row.append(c);
+    });
+    sec.append(heading(STR.paused, STR.captainCodes), row, foot(STR.pausedFoot));
+    screens.append(sec);
+    sounds.pop();
+  }
+  function hideCodes() {
+    if (!S.codes) return;
+    const gap = Math.max(0, now() - S.codes);
+    if (S.quiz && S.quiz.phase === 'q') S.quiz.startAt += gap;
+    S.codes = 0;
+    commit();
+    if (S.quiz && S.quiz.phase === 'q' && S.teams.every((t, i) => S.quiz.answers[i])) setTimeout(quizReveal, 600);
+    const o = $('#codes'); if (o) { o.classList.remove('on'); setTimeout(() => o.remove(), 700); }
   }
   function captainCmd(ti, m) {
     const t = S.teams[ti];
     if (!t) return;
+    if (m.c === 'answer') { quizAnswer(ti, m.a); return; }
     if (m.c === 'setTeam') {
       if (typeof m.name === 'string') t.name = m.name.trim().slice(0, 18) || t.name;
       if (m.color && COLORS[m.color] && !S.teams.some((o) => o !== t && o.color === m.color)) t.color = m.color;
@@ -178,7 +257,7 @@
     commit();
     if (opt.cascade) cascade(() => show(stageName, true), stripFor(stageName));
     else show(stageName, true);
-    if (stageName === 'gameon') autoTimer = setTimeout(() => { if (S.stage === 'gameon') go('roster'); }, 7000);
+    if (stageName === 'gameon') autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'gameon') go('roster'); }, 7000);
   }
   const stripFor = (st) => st === 'gameon' || st === 'intro';
 
@@ -221,12 +300,13 @@
   function finishDraw() {
     go('teams');
     setTimeout(() => sounds.fanfareLong(), 400);
-    autoTimer = setTimeout(() => { if (S.stage === 'teams') go('captains', { cascade: true }); }, 10000);
+    autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'teams') go('captains', { cascade: true }); }, 10000);
   }
   function startRound() {
     if (!S.teams.length) return;
     const next = S.rounds.length; // the next unplayed game
     if (next >= S.games.length) return;
+    if (S.games[next] === CONFIG.quizName && S.quizQs.length) { startQuiz(); return; }
     S.round = next;
     go('intro', { cascade: true });
   }
@@ -236,7 +316,7 @@
     const entry = { game: S.games[S.round] || '', scores: clean, at: now() };
     if (S.rounds.length > S.round) S.rounds[S.round] = entry; else S.rounds.push(entry);
     go('results');
-    autoTimer = setTimeout(() => { if (S.stage === 'results') go('standings'); }, 10000);
+    autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'results') go('standings'); }, 10000);
   }
   function podiumStep() {
     S.podium = Math.min(S.podium + 1, S.teams.length + 1);
@@ -247,7 +327,7 @@
   /* ---------------- rendering ---------------- */
   const screens = $('#screens');
   let current = null;
-  const glowAt = { countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], standings: [410, 40], podium: [760, -200] };
+  const glowAt = { countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
   function show(name, animate) {
     if (typeof clearDrawTimers === 'function') clearDrawTimers();
     if (typeof confetti !== 'undefined' && name !== 'podium') confetti.stop();
@@ -664,6 +744,160 @@
     if (animate) { sounds.jingleBells(); confetti.burst(teamColor(rank[0].t), false); }
   }
 
+  /* ---------------- quiz ---------------- */
+  const normAns = (x) => String(x == null ? '' : x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const OPT_COLORS = ['#1CA851', '#C62B1D', '#ECADBF', '#C9A45C'];
+  const OPT_INK = ['#0B2A17', '#F2EFE6', '#0B2A17', '#0B2A17'];
+  function startQuiz() {
+    if (!S.teams.length || !S.quizQs.length) return;
+    S.round = S.rounds.length;
+    S.quiz = { idx: -1, phase: 'intro', startAt: 0, dur: CONFIG.quizDuration || 20, answers: {}, gained: [], scores: S.teams.map(() => 0) };
+    go('quiz', { cascade: true });
+  }
+  function quizNext() {
+    const q = S.quiz;
+    if (S.stage !== 'quiz' || !q || q.phase === 'q' || q.phase === 'done' || S.codes) return;
+    if (q.phase === 'reveal' && q.idx + 1 >= S.quizQs.length) { finishQuiz(); return; }
+    q.idx++; q.phase = 'q'; q.startAt = now(); q.answers = {}; q.gained = [];
+    commit();
+    show('quiz', true);
+    const Q = S.quizQs[q.idx];
+    if (Q.type === 'music') setTimeout(() => { if (S.quiz && S.quiz.idx === q.idx && S.quiz.phase === 'q') sounds.playTune(Q.tune); }, 700);
+    else sounds.pop();
+  }
+  function quizAnswer(ti, a) {
+    const q = S.quiz;
+    if (S.stage !== 'quiz' || !q || q.phase !== 'q' || q.answers[ti] || S.codes) return;
+    if (now() > q.startAt + q.dur * 1000 + 1500) return;
+    const Q = S.quizQs[q.idx];
+    if (Q.type === 'text') a = String(a == null ? '' : a).trim().slice(0, 60);
+    else { a = Number(a); if (!(a >= 0 && a < Q.options.length)) return; }
+    if (a === '') return;
+    q.answers[ti] = { a, at: Math.min(now(), q.startAt + q.dur * 1000) };
+    commit();
+    sounds.tickSoft();
+    updateQuizChips();
+    if (S.teams.every((t, i) => q.answers[i])) setTimeout(() => { if (S.quiz === q && q.phase === 'q') quizReveal(); }, 1000);
+  }
+  function quizReveal() {
+    const q = S.quiz;
+    if (S.stage !== 'quiz' || !q || q.phase !== 'q' || S.codes) return;
+    const Q = S.quizQs[q.idx];
+    S.teams.forEach((t, i) => {
+      const a = q.answers[i];
+      let ok = false;
+      if (a) ok = Q.type === 'text' ? Q.answers.some((x) => normAns(x) === normAns(a.a)) : a.a === Q.correct;
+      if (ok) {
+        const left = Math.max(0, Math.floor(q.dur - (a.at - q.startAt) / 1000));
+        let pts = (CONFIG.quizBase || 20) + left;
+        if (Q.bonus) pts *= 2;
+        q.gained[i] = pts; q.scores[i] += pts;
+      } else q.gained[i] = 0;
+    });
+    q.phase = 'reveal';
+    commit();
+    show('quiz', true);
+    setTimeout(() => (q.gained.some((g) => g > 0) ? (sounds.softBell(), setTimeout(() => sounds.medium(), 150)) : sounds.tick()), 350);
+  }
+  function finishQuiz() {
+    const q = S.quiz;
+    q.phase = 'done';
+    saveScores(q.scores.slice());
+  }
+  function updateQuizChips() {
+    if (!current || current.dataset.s !== 'quiz' || !S.quiz || S.quiz.phase !== 'q') return;
+    current.querySelectorAll('.qchip').forEach((c) => c.classList.toggle('done', !!S.quiz.answers[c.dataset.t]));
+  }
+  let lastQLeft = -1;
+  function quizTick() {
+    const q = S.quiz;
+    if (S.stage !== 'quiz' || !q || q.phase !== 'q' || S.codes) return;
+    const msLeft = q.startAt + q.dur * 1000 - now();
+    if (msLeft <= 0) { quizReveal(); return; }
+    const left = Math.ceil(msLeft / 1000);
+    if (left !== lastQLeft) {
+      lastQLeft = left;
+      const n = current && current.querySelector('.qnum');
+      if (n) n.textContent = left;
+      const ring = current && current.querySelector('.qtimer');
+      if (ring) ring.classList.toggle('low', left <= 5);
+      if (left <= 5) sounds.tickSoft();
+    }
+  }
+  setInterval(quizTick, 150);
+
+  renderers.quiz = (sec, animate) => {
+    const q = S.quiz;
+    if (!q) return;
+    if (q.phase === 'intro' || q.phase === 'done') {
+      const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.quizEyebrow(S.round + 1, S.games.length)),
+        el('div', { class: 'headline' }, STR.quizTitle), el('div', { class: 'caption' }, STR.quizIntro(S.quizQs.length, q.dur)));
+      sec.append(msg, strip(12));
+      if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+      return;
+    }
+    const Q = S.quizQs[q.idx];
+    const reveal = q.phase === 'reveal';
+    sec.classList.add('quizsec');
+    sec.append(el('div', { class: 'qhead eyebrow' }, Q.bonus ? STR.quizBonus : STR.quizQ(q.idx + 1, S.quizQs.length)));
+    // Timer ring (top right)
+    if (!reveal) {
+      const left = Math.max(0, q.startAt + q.dur * 1000 - now());
+      const ring = el('div', { class: 'qtimer' + (left <= 5000 ? ' low' : '') },
+        el('svg', { viewBox: '0 0 120 120', html: '<circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" style="animation-duration:' + q.dur + 's;animation-delay:-' + ((q.dur * 1000 - left) / 1000).toFixed(2) + 's"/>' }),
+        el('div', { class: 'qnum' }, String(Math.ceil(left / 1000))));
+      sec.append(ring);
+      lastQLeft = -1;
+    }
+    sec.append(el('div', { class: 'qtext' + (Q.q.length > 90 ? ' long' : '') }, Q.q));
+    const hasSide = Q.type === 'image' || Q.type === 'music';
+    if (Q.type === 'text') {
+      const box = el('div', { class: 'qtextbox' });
+      if (!reveal) box.append(el('div', { class: 'caption pulse' }, STR.quizTyped));
+      else {
+        box.append(el('div', { class: 'eyebrow' }, STR.quizAnswer), el('div', { class: 'qcorrect' }, Q.answers[0]));
+        const cards = el('div', { class: 'qanswers' });
+        S.teams.forEach((t, i) => {
+          const a = q.answers[i];
+          const ok = (q.gained[i] || 0) > 0;
+          cards.append(el('div', { class: 'qans' + (ok ? ' ok' : ''), style: `--tc:${teamColor(t)}` }, el('i'), el('span', { class: 'qn' }, t.name),
+            el('span', { class: 'qa' }, a ? a.a : '—')));
+        });
+        box.append(cards);
+      }
+      sec.append(box);
+    } else {
+      if (hasSide) {
+        const side = el('div', { class: 'qside' });
+        if (Q.type === 'image') side.append(el('img', { src: Q.img, alt: '' }));
+        else {
+          side.classList.add('music');
+          side.append(el('div', { class: 'bars' + (reveal ? ' still' : '') }, ...Array.from({ length: 9 }, (_, k) => el('i', { style: `animation-delay:-${(k * .23).toFixed(2)}s` }))),
+            el('div', { class: 'caption' }, '♪'));
+        }
+        sec.append(side);
+      }
+      const opts = el('div', { class: 'qopts' + (hasSide ? ' side' : '') });
+      Q.options.forEach((o, k) => {
+        const picks = reveal ? S.teams.filter((t, i) => q.answers[i] && q.answers[i].a === k) : [];
+        opts.append(el('div', { class: 'qopt' + (reveal ? (k === Q.correct ? ' right' : ' dim') : '') },
+          el('b', { style: `background:${OPT_COLORS[k]};color:${OPT_INK[k]}` }, 'ABCD'[k]),
+          el('span', {}, o),
+          el('em', {}, ...picks.map((t) => el('i', { style: `background:${teamColor(t)}` })))));
+      });
+      sec.append(opts);
+    }
+    const chips = el('div', { class: 'qchips' });
+    S.teams.forEach((t, i) => {
+      const g = q.gained[i] || 0;
+      chips.append(el('div', { class: 'qchip' + (q.answers[i] && !reveal ? ' done' : '') + (reveal && g > 0 ? ' won' : ''), 'data-t': i, style: `--tc:${teamColor(t)}` },
+        el('i'), el('span', {}, t.name),
+        reveal ? el('b', {}, g > 0 ? '+' + g : '0') : el('u', {}, '✓'),
+        reveal ? el('small', {}, String(q.scores[i] || 0)) : null));
+    });
+    sec.append(chips);
+  };
+
   /* ---------------- tile cascade ---------------- */
   const cas = $('#cascade');
   function seeded(seed) { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647; }
@@ -842,5 +1076,6 @@
   show(resumeStage, false);
 
   // Test hook for the headless checks.
+  if (S.codes) setTimeout(renderCodes, 300);
   window.__xg = { get S() { return S; }, hostCmd, captainCmd, show, cascade };
 })();

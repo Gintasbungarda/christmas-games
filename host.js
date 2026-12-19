@@ -41,7 +41,7 @@
     if (title) v.append(el('div', { class: 'title' }, title));
     if (body) v.append(el('div', { class: 'body' }, body));
     if (big != null) v.append(el('div', { class: 'big', id: 'bigval' }, big));
-    (extra || []).forEach((x) => v.append(x));
+    (extra || []).forEach((x) => { if (x) v.append(x); });
     v.append(el('div', { class: 'spacer' }));
     const a = el('div', { class: 'actions' });
     if (primary) a.append(el('button', { class: 'btn', disabled: disabled ? 'disabled' : null, onclick: onPrimary }, primary));
@@ -62,6 +62,8 @@
   }
   setInterval(() => {
     if (!S) return;
+    const ql = $('#qleft');
+    if (ql && S.quiz && S.quiz.phase === 'q') ql.textContent = Math.max(0, Math.ceil((S.quiz.startAt + S.quiz.dur * 1000 - tvNow()) / 1000)) + 's left';
     const b = $('#bigval');
     if (b && S.stage === 'countdown' && !local) {
       const t = Math.ceil(remaining() / 1000);
@@ -70,10 +72,40 @@
     render();
   }, 500);
 
+  function captainUrl(i) {
+    return `${location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '')}captain.html#r=${ROOM}&t=${i}&k=${S.teams[i].key}`;
+  }
+  function pausedScreen() {
+    return screen({
+      eyebrow: 'Game paused', title: 'Captain codes are on the TV',
+      body: 'Captains scan their team code to reconnect. The quiz timer and the game wait for you.',
+      primary: 'Hide codes and continue', onPrimary: () => { cmd('hideCodes'); local = null; render(true); },
+      secondary: 'Show the codes on this phone', onSecondary: () => { local = 'links'; render(true); },
+    });
+  }
+  function linksScreen() {
+    const list = el('div', { class: 'list' });
+    S.teams.forEach((t, i) => {
+      const url = captainUrl(i);
+      const row = el('div', { class: 'linkrow' },
+        el('div', { class: 'qrbox', html: XG.qrSvg(url) }),
+        el('div', { class: 'lt' }, el('div', { class: 'ln' }, t.name),
+          el('button', { class: 'link', onclick: (e) => { const b = e.target; const done = () => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy link'), 1500); }; if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => prompt('Copy this link', url)); else prompt('Copy this link', url); } }, 'Copy link')));
+      list.append(row);
+    });
+    return screen({ center: false, eyebrow: 'Captain codes', title: 'Scan or share', extra: [list],
+      primary: S.codes ? 'Hide codes and continue' : 'Pause and show on the TV',
+      onPrimary: () => { cmd(S.codes ? 'hideCodes' : 'showCodes'); local = null; render(true); },
+      secondary: 'Back', onSecondary: () => { local = S.codes ? null : 'menu'; render(true); } });
+  }
   function build() {
+    if (local === 'links') return linksScreen();
+    if (S.codes && (!local || local === 'menu')) return pausedScreen();
     if (local === 'menu') return menu();
     if (local === 'kickoff') return kickoffEditor();
     if (local === 'setup') return setupEditor();
+    if (local === 'quizlist') return quizList();
+    if (local === 'quizedit') return quizEdit();
     if (local === 'scores') return scoreEntry();
     const st = S.stage;
     const nTeams = S.teams.length;
@@ -114,6 +146,7 @@
         upnext: 'Up next: captains customize their teams',
       });
     }
+    if (st === 'quiz') return quizScreen();
     if (st === 'captains') {
       const ready = S.teams.filter((t) => t.ready).length;
       return screen({
@@ -218,6 +251,144 @@
       upnext: landed ? (last ? 'Up next: the teams on the TV' : `Up next: ${d.queue[d.idx + 1]}`) : '',
     });
   }
+  /* ---------- quiz: run ---------- */
+  function quizScreen() {
+    const q = S.quiz;
+    if (!q) return screen({ title: 'Quiz' });
+    const n = S.quizQs.length;
+    if (q.phase === 'intro' || q.phase === 'done') return screen({
+      eyebrow: 'Quiz', title: `${n} questions`,
+      body: `Captains answer on their phones. ${q.dur} seconds each. A correct answer earns 20 points plus 1 for every second left.`,
+      primary: 'Start question 1', onPrimary: () => cmd('quizNext'), upnext: 'Up next: question 1 on the TV',
+    });
+    const Q = S.quizQs[q.idx];
+    const teams = S.teams.map((t) => {
+      const i = S.teams.indexOf(t); const a = q.answers[i];
+      const gain = q.gained[i] || 0;
+      return el('div', { class: 'card', style: 'display:flex;align-items:center;gap:12px;text-align:left;padding:10px 16px' },
+        el('i', { style: `width:10px;height:10px;border-radius:50%;background:${COLORS[t.color].hex};flex:none` }),
+        el('div', { style: 'flex:1;min-width:0;font:400 17px/22px var(--serif)' }, t.name),
+        q.phase === 'reveal'
+          ? el('div', { style: `font:500 14px/20px var(--sans);color:${gain > 0 ? '#7BE0A0' : 'rgba(242,239,230,.5)'}` }, gain > 0 ? `+${gain}` : '0')
+          : el('div', { style: `font:500 11px/16px var(--sans);letter-spacing:.1em;color:${a ? '#7BE0A0' : 'rgba(242,239,230,.5)'}` }, a ? 'ANSWERED' : 'THINKING'));
+    });
+    const list = el('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:20px;width:100%' }, ...teams);
+    if (q.phase === 'q') {
+      const answered = Object.keys(q.answers).length;
+      return screen({
+        eyebrow: Q.bonus ? 'Bonus round' : `Question ${q.idx + 1} of ${n}`, title: `${answered} of ${S.teams.length} answered`,
+        body: Q.q, extra: [el('div', { class: 'big', id: 'qleft', style: 'font-size:44px;margin-top:20px' }, ''), list],
+        primary: 'Reveal the answer now', onPrimary: () => cmd('quizReveal'),
+        secondary: Q.type === 'music' ? 'Play the melody again' : null, onSecondary: () => cmd('quizReplay'),
+        upnext: 'The TV reveals on its own when time is up or everyone has answered',
+      });
+    }
+    const last = q.idx + 1 >= n;
+    const ans = Q.type === 'text' ? Q.answers[0] : Q.options[Q.correct];
+    return screen({
+      eyebrow: `Question ${q.idx + 1} of ${n}`, title: ans, body: 'The correct answer. Scores are on the TV.', extra: [list],
+      primary: last ? 'Finish the quiz' : 'Next question', onPrimary: () => cmd('quizNext'),
+      upnext: last ? 'Up next: the quiz result on the TV' : `Up next: question ${q.idx + 2}`,
+    });
+  }
+
+  /* ---------- quiz: question editor ---------- */
+  let qdraft = null, qdraftIdx = -1;
+  const TYPE_LABELS = { choice: 'Simple', music: 'Music', image: 'Image', text: 'Typed' };
+  const sendQs = (list) => cmd('setQuizQs', { questions: list });
+  function quizList() {
+    const list = el('div', { class: 'list' });
+    S.quizQs.forEach((Q, i) => {
+      list.append(el('div', { class: 'qrow' },
+        el('button', { class: 'qmain', onclick: () => { qdraft = JSON.parse(JSON.stringify(Q)); qdraftIdx = i; local = 'quizedit'; render(true); } },
+          el('small', {}, `${i + 1} · ${TYPE_LABELS[Q.type]}${Q.bonus ? ' · double' : ''}`), el('span', {}, Q.q)),
+        el('button', { class: 'qmove', 'aria-label': 'up', disabled: i === 0 ? 'disabled' : null, onclick: () => { const l = S.quizQs.slice(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; sendQs(l); } }, '↑'),
+        el('button', { class: 'qmove', 'aria-label': 'down', disabled: i === S.quizQs.length - 1 ? 'disabled' : null, onclick: () => { const l = S.quizQs.slice(); [l[i + 1], l[i]] = [l[i], l[i + 1]]; sendQs(l); } }, '↓')));
+    });
+    return screen({
+      center: false, eyebrow: 'Quiz', title: `${S.quizQs.length} questions`, body: 'Tap a question to edit it. Arrows change the order.', extra: [list],
+      primary: 'Add a question', onPrimary: () => { qdraft = { type: 'choice', q: '', options: ['', '', '', ''], correct: 0 }; qdraftIdx = -1; local = 'quizedit'; render(true); },
+      secondary: 'Back to the menu', onSecondary: () => { local = 'menu'; render(true); },
+      upnext: '',
+    });
+  }
+  function compressImage(file, cb) {
+    const r = new FileReader();
+    r.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const sc = Math.min(1, 720 / Math.max(im.width, im.height));
+        const c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        cb(c.toDataURL('image/jpeg', 0.72));
+      };
+      im.onerror = () => cb(null);
+      im.src = r.result;
+    };
+    r.readAsDataURL(file);
+  }
+  function quizEdit() {
+    const d = qdraft;
+    const redraw = () => render(true);
+    const types = el('div', { class: 'seg', style: 'margin-top:16px;flex-wrap:wrap' }, ...Object.entries(TYPE_LABELS).map(([k, l]) => el('button', { class: d.type === k ? 'on' : '', onclick: () => {
+      d.type = k;
+      if (k === 'text') { d.answers = d.answers || ['']; } else { d.options = d.options && d.options.length ? d.options : ['', '', '', '']; while (d.options.length < 4) d.options.push(''); d.correct = d.correct || 0; }
+      if (k === 'music') d.tune = d.tune || 'silent';
+      redraw();
+    } }, l)));
+    const qa = el('textarea', { style: 'min-height:96px', placeholder: 'The question' }); qa.value = d.q || '';
+    qa.addEventListener('input', () => { d.q = qa.value; });
+    const parts = [types, el('label', { class: 'lbl' }, 'Question'), qa];
+    if (d.type === 'text') {
+      const aa = el('textarea', { style: 'min-height:90px', placeholder: 'One accepted answer per line' }); aa.value = (d.answers || []).join('\n');
+      aa.addEventListener('input', () => { d.answers = aa.value.split('\n'); });
+      parts.push(el('label', { class: 'lbl' }, 'Accepted answers (capitals and accents are ignored)'), aa);
+    } else {
+      parts.push(el('label', { class: 'lbl' }, 'Answers. Tap the letter of the right one'));
+      for (let k = 0; k < 4; k++) {
+        const inp = el('input', { class: 'qin', placeholder: `Answer ${'ABCD'[k]}`, value: (d.options || [])[k] || '' });
+        inp.addEventListener('input', () => { d.options[k] = inp.value; });
+        parts.push(el('div', { class: 'qopt-row' }, el('button', { class: 'qpick' + (d.correct === k ? ' on' : ''), onclick: () => { d.correct = k; redraw(); } }, 'ABCD'[k]), inp));
+      }
+    }
+    if (d.type === 'image') {
+      const file = el('input', { type: 'file', accept: 'image/*', style: 'display:none' });
+      file.addEventListener('change', () => { if (file.files[0]) compressImage(file.files[0], (url) => { if (url) { d.img = url; redraw(); } else alert('That image could not be read.'); }); });
+      parts.push(el('label', { class: 'lbl' }, 'Picture'), d.img ? el('img', { src: d.img, class: 'qpreview', alt: '' }) : null,
+        el('button', { class: 'btn ghost', style: 'height:48px;margin-top:8px', onclick: () => file.click() }, d.img ? 'Choose another picture' : 'Choose a picture'), file);
+    }
+    if (d.type === 'music') {
+      const sel = el('select', { class: 'qin' }, ...XG.TUNE_LIST.map(([k, n]) => el('option', { value: k, selected: d.tune === k ? 'selected' : null }, n)));
+      sel.addEventListener('change', () => { d.tune = sel.value; });
+      parts.push(el('label', { class: 'lbl' }, 'Melody played on the TV'), sel);
+    }
+    const bonus = el('label', { class: 'qcheck' }, el('input', { type: 'checkbox', checked: d.bonus ? 'checked' : null, onchange: (e) => { d.bonus = e.target.checked; } }), 'Bonus question: double points');
+    parts.push(bonus);
+    return screen({
+      center: false, eyebrow: qdraftIdx < 0 ? 'New question' : `Question ${qdraftIdx + 1}`, title: qdraftIdx < 0 ? 'Add a question' : 'Edit question', extra: parts,
+      primary: 'Save question', onPrimary: () => {
+        const item = { type: d.type, q: (d.q || '').trim(), bonus: !!d.bonus };
+        if (!item.q) return alert('Type the question first.');
+        if (d.type === 'text') {
+          item.answers = (d.answers || []).map((x) => x.trim()).filter(Boolean);
+          if (!item.answers.length) return alert('Add at least one accepted answer.');
+        } else {
+          const opts = (d.options || []).map((x) => (x || '').trim());
+          const keep = opts.map((x, i) => i).filter((i) => opts[i]);
+          if (keep.length < 2) return alert('Add at least two answers.');
+          if (!opts[d.correct]) return alert('Tap the letter of the right answer.');
+          item.options = keep.map((i) => opts[i]); item.correct = keep.indexOf(d.correct);
+        }
+        if (d.type === 'image') { if (!d.img) return alert('Choose a picture.'); item.img = d.img; }
+        if (d.type === 'music') item.tune = d.tune || 'silent';
+        const l = S.quizQs.slice();
+        if (qdraftIdx < 0) l.push(item); else l[qdraftIdx] = item;
+        sendQs(l); local = 'quizlist'; render(true);
+      },
+      secondary: qdraftIdx < 0 ? 'Cancel' : 'Delete this question',
+      onSecondary: () => { if (qdraftIdx < 0) { local = 'quizlist'; render(true); } else if (confirm('Delete this question?')) { const l = S.quizQs.slice(); l.splice(qdraftIdx, 1); sendQs(l); local = 'quizlist'; render(true); } },
+    });
+  }
   function checkMark() {
     return el('div', { class: 'check', html: '<svg viewBox="0 0 30 30" fill="none"><path d="M6 15.5l6 6L24 9" stroke="#1CA851" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' });
   }
@@ -294,7 +465,9 @@
     const items = [
       ['Edit kick-off time', () => { local = 'kickoff'; render(true); }],
       ['Players and games', () => { local = 'setup'; render(true); }],
+      ['Quiz questions', () => { local = 'quizlist'; render(true); }],
     ];
+    if (S.teams.length) items.unshift(['Pause and show captain codes', () => { cmd('showCodes'); local = null; render(true); }], ['Captain codes on this phone', () => { local = 'links'; render(true); }]);
     const show = [
       ['Countdown', go('countdown')], ['Player names', go('roster')],
       S.teams.length && ['Teams', go('teams')], S.teams.length && ['Captain codes', go('captains')],

@@ -12,6 +12,8 @@
   let step = 0; // 0 welcome, 1 name, 2 color, 3 symbol, 4 success
   let pick = null; // { name, color, symbol }
   let sentReady = false;
+  let skew = 0, quizShown = false, qTimer = null, lastQKey = '';
+  const tvNow = () => Date.now() + skew;
 
   const client = XG.createClient(ROOM, {
     onStatus(st) {
@@ -26,13 +28,14 @@
       XG.checkVersion(m.s.ver);
       const first = !S;
       S = m.s;
+      skew = m.s.now - Date.now();
       const t = S.teams[TEAM];
       if (!t) return;
       if (first) {
         pick = { name: t.name, color: t.color, symbol: t.symbol };
         step = t.ready ? 4 : 0;
         render();
-      } else if (step >= 2) render(); // taken colours and symbols change live
+      } else if (S.qz || step >= 2 || quizShown) render(); // taken colours/symbols and the quiz change live
     },
   });
   const send = (extra) => client.send({ t: 'cmd', c: 'setTeam', ...extra });
@@ -54,6 +57,13 @@
 
   function render() {
     if (!S || !pick) return;
+    if (S.qz) {
+      const z = S.qz, key = [z.phase, z.idx, z.answered, z.mine, z.gained, z.total].join('|');
+      if (quizShown && key === lastQKey) return; // keep what's being typed
+      lastQKey = key; quizShown = true; clearInterval(qTimer); return renderQuiz();
+    }
+    clearInterval(qTimer);
+    quizShown = false; lastQKey = '';
     const t = team();
     const hex = COLORS[pick.color].hex;
     let v;
@@ -111,6 +121,52 @@
         el('div', { class: 'hint', style: 'text-align:center;margin-top:20px' }, locked() ? 'The games have started. Good luck!' : 'Your team is on the TV now.'),
       ], locked() ? {} : { primary: 'Edit my team', onPrimary: () => { send({ ready: false }); go(1); } });
       v.querySelector('.btn') && v.querySelector('.btn').classList.add('ghost');
+    }
+    app.replaceChildren(v);
+  }
+  function renderQuiz() {
+    const z = S.qz;
+    const t = team();
+    const hex = COLORS[t.color].hex;
+    const top = el('div', { class: 'qz-top', style: `--tc:${hex}` }, el('i'), el('span', {}, t.name));
+    let v;
+    if (z.phase === 'intro' || z.phase === 'done') {
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }),
+        el('div', { class: 'eyebrow' }, 'Get ready'), el('div', { class: 'title', style: 'font-size:56px;line-height:64px' }, 'Quiz'),
+        el('div', { class: 'body' }, `${z.total} questions · ${z.dur} seconds each. Answer fast for more points. Your whole team uses this phone.`),
+        el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    } else if (z.phase === 'q') {
+      const left = el('div', { class: 'qz-left' });
+      const head = el('div', { class: 'qz-head' }, el('div', { class: 'eyebrow' }, z.bonus ? 'Bonus · double points' : `Question ${z.idx + 1} of ${z.total}`), left);
+      const body = el('div', { class: 'qz-body' });
+      const locked = z.answered || z.paused;
+      if (z.paused) body.append(el('div', { class: 'body', style: 'text-align:center' }, 'Game paused. Back in a moment.'));
+      if (z.type === 'text') {
+        const input = el('input', { class: 'qz-input', placeholder: 'Type your answer', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send', value: locked ? String(z.mine) : '', disabled: locked ? 'disabled' : null });
+        const send = () => { const a = input.value.trim(); if (!a || z.answered) return; if (navigator.vibrate) navigator.vibrate(20); client.send({ t: 'cmd', c: 'answer', a }); z.answered = true; z.mine = a; render(); };
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+        body.append(input, el('button', { class: 'btn', disabled: locked ? 'disabled' : null, onclick: send }, locked ? 'Sent' : 'Send answer'));
+      } else {
+        z.options.forEach((o, k) => body.append(el('button', { class: 'qz-opt' + (locked && z.mine === k ? ' mine' : '') + (locked && z.mine !== k ? ' off' : ''), disabled: locked ? 'disabled' : null,
+          onclick: () => { if (z.answered) return; if (navigator.vibrate) navigator.vibrate(20); client.send({ t: 'cmd', c: 'answer', a: k }); z.answered = true; z.mine = k; render(); } },
+          el('b', { class: 'c' + k }, 'ABCD'[k]), el('span', {}, o))));
+      }
+      v = el('div', { class: 'view' }, top, head, el('div', { class: 'qz-q' }, z.q), body, el('div', { class: 'spacer' }),
+        el('div', { class: 'hint', style: 'text-align:center' }, locked ? 'Answer locked in. Watch the TV!' : 'Tap an answer. Faster is worth more.'));
+      const tick = () => {
+        const sec = Math.max(0, Math.ceil((z.startAt + z.dur * 1000 - tvNow()) / 1000));
+        left.textContent = sec + 's'; left.classList.toggle('low', sec <= 5);
+      };
+      tick(); qTimer = setInterval(tick, 250);
+    } else {
+      const ok = z.ok;
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }),
+        el('div', { class: 'qz-result ' + (ok ? 'ok' : 'no') }, el('div', { class: 'qz-res-icon', html: ok ? '<svg viewBox="0 0 30 30" fill="none"><path d="M6 15.5l6 6L24 9" stroke="#1CA851" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 30 30" fill="none"><path d="M8 8l14 14M22 8L8 22" stroke="#E0705F" stroke-width="3" stroke-linecap="round"/></svg>' })),
+        el('div', { class: 'title' }, ok ? 'Correct!' : z.answered ? 'Not this time' : 'No answer'),
+        ok ? el('div', { class: 'big', style: 'font-size:72px;margin-top:12px' }, '+' + z.gained) : null,
+        el('div', { class: 'body' }, ok ? '' : `The answer: ${z.correctText}`),
+        el('div', { class: 'card', style: 'margin-top:24px;min-width:220px' }, el('div', { class: 'eyebrow' }, 'Quiz total'), el('div', { class: 'title', style: 'margin-top:4px' }, String(z.total))),
+        el('div', { class: 'spacer' }), el('div', { class: 'spacer' }), el('div', { class: 'hint' }, 'Next question coming up on the TV'));
     }
     app.replaceChildren(v);
   }
