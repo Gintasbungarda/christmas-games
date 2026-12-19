@@ -533,8 +533,10 @@ const XG = (() => {
   // and always landing on `target`.
   function spinPlan(n, target) {
     const times = [];
-    let t = 0, dt = 55;
-    while (dt < 480) { times.push(t); t += dt; dt *= 1.085; }
+    // Two thirds of the original length (gintas, 2026-12-19): same number of ticks, all faster.
+    const SPEED = 0.67;
+    let t = 0, dt = 55 * SPEED;
+    while (dt < 480 * SPEED) { times.push(t); t += dt; dt *= 1.085; }
     times.push(t);
     const K = times.length;
     const start = (((target - (K - 1)) % n) + n) % n;
@@ -542,7 +544,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '4';
+  const VERSION = '5';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   function checkVersion(tvVer) {
     if (!tvVer || tvVer === VERSION) return;
