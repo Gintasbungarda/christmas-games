@@ -51,6 +51,20 @@
     if (Q.aud && audioUrls[Q.aud]) { audioEl = new Audio(audioUrls[Q.aud]); audioEl.play().catch(() => {}); }
     else sounds.playTune(Q.tune);
   }
+  const b64 = (buf) => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  async function makeBackup() {
+    const audio = {};
+    for (const Q of S.quizQs) if (Q.aud && audioUrls[Q.aud] && !audio[Q.aud]) { try { audio[Q.aud] = b64(await (await fetch(audioUrls[Q.aud])).arrayBuffer()); } catch (e) {} }
+    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, teamCount: S.teamCount };
+  }
+  function restoreBackup(d) {
+    if (!d || d.app !== 'christmas-games') return;
+    Object.entries(d.audio || {}).forEach(([id, str]) => { try { const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); storeAudio(id, u.buffer); } catch (e) {} });
+    const l = cleanQuiz(d.quizQs); if (l.length) S.quizQs = l;
+    if (Array.isArray(d.players) && !S.draw) S.players = d.players.map((x) => String(x).trim()).filter(Boolean).slice(0, 40);
+    if (Array.isArray(d.games) && !S.rounds.length) S.games = d.games.map((x) => String(x).trim()).filter(Boolean).slice(0, 30);
+    commit();
+  }
   function cleanQuiz(list) {
     const out = [];
     (Array.isArray(list) ? list : []).slice(0, 60).forEach((x) => {
@@ -166,6 +180,7 @@
       }
       const c = clients.get(id);
       if (!c) return;
+      if (c.role === 'host' && m.c === 'backupReq') { makeBackup().then((data) => host.send(id, { t: 'backup', data })); return; }
       if (c.role === 'host') hostCmd(m);
       else if (c.role === 'captain') captainCmd(c.team, m);
     },
@@ -213,6 +228,7 @@
       case 'quizReplay': { const Q = S.quiz && S.quizQs[S.quiz.idx]; if (Q && Q.type === 'music' && S.quiz.phase === 'q') playQ(Q); break; }
       case 'setQuizQs': { const list = cleanQuiz(m.questions); if (!list.length && !(Array.isArray(m.questions) && !m.questions.length)) return; S.quizQs = list; commit(); break; }
       case 'quizSet': { const l = cleanQuiz([m.item]); if (!l.length) return; const i = Number(m.i); if (i >= 0 && i < S.quizQs.length) S.quizQs[i] = l[0]; else S.quizQs.push(l[0]); commit(); break; }
+      case 'restore': restoreBackup(m.data); break;
       case 'quizAudio': storeAudio(m.id, m.buf); break;
       case 'quizDel': { const i = Number(m.i); if (i >= 0 && i < S.quizQs.length) { S.quizQs.splice(i, 1); commit(); } break; }
       case 'quizMove': { const i = Number(m.i), j = i + (m.dir < 0 ? -1 : 1); if (i >= 0 && j >= 0 && i < S.quizQs.length && j < S.quizQs.length) { [S.quizQs[i], S.quizQs[j]] = [S.quizQs[j], S.quizQs[i]]; commit(); } break; }

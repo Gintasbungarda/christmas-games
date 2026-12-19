@@ -22,6 +22,11 @@
     },
     onOpen() { client.send({ t: 'hello', role: 'host', key: KEY }); },
     onMessage(m) {
+      if (m.t === 'backup') {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(m.data)], { type: 'application/json' }));
+        a.download = `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
+        alert('Backup downloaded. Keep the file safe and send it to Claude to store in the project.'); return;
+      }
       if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; skew = m.s.now - Date.now(); render(); }
       if (m.t === 'ping') skew = m.now - Date.now();
       if (m.t === 'denied') { app.replaceChildren(el('div', { class: 'body' }, 'The TV did not accept this link. Use the host link made together with the TV link.')); }
@@ -518,6 +523,10 @@
       ['Edit kick-off time', () => { local = 'kickoff'; render(true); }],
       ['Players and games', () => { local = 'setup'; render(true); }],
       ['Quiz questions', () => { local = 'quizlist'; render(true); }],
+      ['Download backup (questions, songs, names)', () => cmd('backupReq')],
+      ['Restore backup from a file', () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
+        f.onchange = () => { const r = new FileReader(); r.onload = () => { try { const data = JSON.parse(r.result); if (confirm('Replace the questions with this backup?')) { cmd('restore', { data }); alert('Restored.'); } } catch (e) { alert('That file is not a backup.'); } }; r.readAsText(f.files[0]); };
+        f.click(); }],
     ];
     if (S.teams.length) items.unshift(['Pause and show captain codes', () => { cmd('showCodes'); local = null; render(true); }], ['Captain codes on this phone', () => { local = 'links'; render(true); }]);
     const show = [
