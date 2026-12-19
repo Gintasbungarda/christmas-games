@@ -31,7 +31,7 @@
         pick = { name: t.name, color: t.color, symbol: t.symbol };
         step = t.ready ? 4 : 0;
         render();
-      } else if (step === 3 || step === 4) render(); // taken symbols change live
+      } else if (step >= 2) render(); // taken colours and symbols change live
     },
   });
   const send = (extra) => client.send({ t: 'cmd', c: 'setTeam', ...extra });
@@ -76,8 +76,13 @@
         el('div', { class: 'field' }, input), el('div', { class: 'hint' }, 'Tap to edit · Up to 18 characters'),
       ], { dots: 1, primary: 'Next: Pick a colour', onPrimary: next, back: 'Back', onBack: () => go(0) });
     } else if (step === 2) {
+      const takenC = new Set(S.teams.filter((o, i) => i !== TEAM).map((o) => o.color));
+      if (takenC.has(pick.color)) pick.color = t.color;
       const grid = el('div', { class: 'swatches' });
-      Object.entries(COLORS).forEach(([k, c]) => grid.append(el('button', { class: 'sw' + (pick.color === k ? ' on' : ''), onclick: () => { pick.color = k; send({ color: k }); render(); } }, el('i', { style: `background:${c.hex}` }), c.label)));
+      Object.entries(COLORS).forEach(([k, c]) => {
+        const isTaken = takenC.has(k);
+        grid.append(el('button', { class: 'sw' + (pick.color === k ? ' on' : '') + (isTaken ? ' taken' : ''), disabled: isTaken ? 'disabled' : null, onclick: () => { pick.color = k; send({ color: k }); render(); } }, el('i', { style: `background:${c.hex}` }), isTaken ? 'Taken' : c.label));
+      });
       v = frame([
         el('div', { class: 'eyebrow' }, 'Step 2 of 3'), el('div', { class: 'title' }, 'Pick your colour'), grid,
         el('div', { class: 'hint', style: 'margin-top:24px' }, 'Your card border and dot use this colour on the TV.'),

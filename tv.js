@@ -130,6 +130,8 @@
         S.teamCount = m.n; commit(); break;
       case 'showRoster': go('roster'); break;
       case 'startDraw': startDraw(); break;
+      case 'spin': spin(); break;
+      case 'nextPlayer': nextPlayer(); break;
       case 'startRound': startRound(); break;
       case 'saveScores': saveScores(m.scores); break;
       case 'startPodium': S.podium = 0; go('podium'); podiumStep(); break;
@@ -146,7 +148,7 @@
     if (!t) return;
     if (m.c === 'setTeam') {
       if (typeof m.name === 'string') t.name = m.name.trim().slice(0, 18) || t.name;
-      if (m.color && COLORS[m.color]) t.color = m.color;
+      if (m.color && COLORS[m.color] && !S.teams.some((o) => o !== t && o.color === m.color)) t.color = m.color;
       if (m.symbol && SYMBOLS[m.symbol] && !S.teams.some((o) => o !== t && o.symbol === m.symbol)) t.symbol = m.symbol;
       if (m.ready) t.ready = true;
       if (m.ready === false) t.ready = false;
@@ -186,21 +188,38 @@
   }
   function startDraw() {
     if (!S.players.length) return;
-    if (!['roster', 'gameon', 'countdown', 'teams'].includes(S.stage)) return;
+    if (!['roster', 'gameon', 'countdown', 'teams', 'drawing'].includes(S.stage)) return;
     S.teams = makeTeams(S.teamCount);
-    const order = shuffle(S.players);
-    // Balanced: team order is shuffled for every "lap" so no team always gets the first pick.
-    let lap = [];
-    S.draw = { order: order.map((name, i) => {
-      if (i % S.teamCount === 0) lap = shuffle([...Array(S.teamCount).keys()]);
-      const team = lap[i % S.teamCount];
-      S.teams[team].members.push(name);
-      return { name, team };
-    }), startedAt: now() };
+    S.draw = { queue: shuffle(S.players), idx: 0, spin: null };
     S.rounds = []; S.round = -1;
-    S.stage = 'drawing';
+    go('drawing');
+  }
+  // The player taps the host phone: pick a team (always one of the smallest, so teams stay even).
+  function spin() {
+    const d = S.draw;
+    if (S.stage !== 'drawing' || !d || d.spin || d.idx >= d.queue.length) return;
+    const counts = S.teams.map((t) => t.members.length);
+    const min = Math.min(...counts);
+    const team = shuffle(S.teams.map((t, i) => i).filter((i) => counts[i] === min))[0];
+    const plan = XG.spinPlan(S.teams.length, team);
+    d.spin = { team, at: now() + 350, total: plan.total };
+    S.teams[team].members.push(d.queue[d.idx]);
     commit();
-    runDraw();
+    playSpin();
+  }
+  function nextPlayer() {
+    const d = S.draw;
+    if (S.stage !== 'drawing' || !d || !d.spin) return;
+    if (now() < d.spin.at + d.spin.total) return;
+    d.idx++; d.spin = null;
+    if (d.idx >= d.queue.length) { finishDraw(); return; }
+    commit();
+    renderDrawPlayer(true);
+  }
+  function finishDraw() {
+    go('teams');
+    setTimeout(() => sounds.fanfareLong(), 400);
+    autoTimer = setTimeout(() => { if (S.stage === 'teams') go('captains', { cascade: true }); }, 10000);
   }
   function startRound() {
     if (!S.teams.length) return;
@@ -226,8 +245,10 @@
   /* ---------------- rendering ---------------- */
   const screens = $('#screens');
   let current = null;
-  const glowAt = { countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [1250, -120], teams: [410, -200], captains: [410, -200], results: [410, -200], standings: [410, 40], podium: [760, -200] };
+  const glowAt = { countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], standings: [410, 40], podium: [760, -200] };
   function show(name, animate) {
+    if (typeof clearDrawTimers === 'function') clearDrawTimers();
+    if (typeof confetti !== 'undefined' && name !== 'podium') confetti.stop();
     const g = glowAt[name] || [1000, 260];
     $('#glow').style.left = g[0] + 'px'; $('#glow').style.top = g[1] + 'px';
     const sec = el('section', { class: 'screen', 'data-s': name });
@@ -344,68 +365,89 @@
     current = sec; renderRoster();
   };
   renderers.drawing = (sec) => {
-    const chips = S.draw ? S.draw.order.map(() => null) : [];
-    const box = el('div', { class: 'roster drawing', style: `top:${rosterTop()}px` });
-    // Keep the roster in its original typed order so people can find their name.
-    S.players.forEach((p) => box.append(el('div', { class: 'chip', 'data-name': p }, p)));
-    sec.append(heading(STR.gamesEyebrow, STR.drawing), box,
-      el('div', { class: 'target' }, el('img', { alt: '' }), el('div', { class: 'tpill' })),
+    const stageBox = el('div', { class: 'dr-stage' }, el('div', { class: 'dr-glow' }));
+    S.teams.forEach((t, i) => stageBox.append(el('img', { class: 'dr-img', 'data-i': i, src: SYMBOLS[t.symbol].img, alt: '' })));
+    sec.append(
+      el('div', { class: 'dr-eyebrow eyebrow' }),
+      el('div', { class: 'dr-name' }),
+      stageBox,
+      el('div', { class: 'dr-team' }),
+      el('div', { class: 'dr-tally' }),
       foot(''));
-    sec.querySelector('.heading').style.top = '140px';
+    renderDrawPlayer(false, sec);
   };
-  let drawRun = 0;
-  async function runDraw() {
-    const run = ++drawRun;
-    show('drawing', true);
+  let idleTimer = null, spinTimers = [];
+  function clearDrawTimers() { clearInterval(idleTimer); spinTimers.forEach(clearTimeout); spinTimers = []; }
+  function drawFace(sec, i, label) {
+    sec.querySelectorAll('.dr-img').forEach((im) => im.classList.toggle('on', Number(im.dataset.i) === i));
+    const tl = sec.querySelector('.dr-team');
+    if (label && S.teams[i]) { tl.textContent = S.teams[i].name; tl.style.setProperty('--tc', teamColor(S.teams[i])); tl.classList.add('show'); }
+    else tl.classList.remove('show');
+  }
+  function renderTally(sec) {
+    const d = S.draw;
+    const pending = d && d.spin && now() < d.spin.at + d.spin.total ? d.spin.team : -1;
+    sec.querySelector('.dr-tally').replaceChildren(...S.teams.map((t, i) => el('div', { class: 'tchip', style: `--tc:${teamColor(t)}` },
+      el('i'), el('span', {}, t.name), el('b', {}, String(t.members.length - (i === pending ? 1 : 0))))));
+  }
+  function renderDrawPlayer(animate, sec = current) {
+    if (!sec || sec.dataset.s !== 'drawing' || !S.draw) return;
+    clearDrawTimers();
+    const d = S.draw;
+    const name = d.queue[d.idx] || '';
+    sec.querySelector('.dr-eyebrow').textContent = STR.playerOf(d.idx + 1, d.queue.length);
+    const nm = sec.querySelector('.dr-name');
+    nm.textContent = name; nm.style.fontSize = '';
+    requestAnimationFrame(() => { if (nm.scrollWidth > 1600) nm.style.fontSize = Math.floor(200 * 1600 / nm.scrollWidth) + 'px'; });
+    if (animate) { nm.animate([{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1.04)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' }); sounds.pop(); }
+    sec.classList.remove('landed');
+    renderTally(sec);
+    if (d.spin) {
+      if (now() >= d.spin.at + d.spin.total) land(sec, false); else playSpin();
+      return;
+    }
+    // Idle: the symbols drift slowly until the player taps the phone.
+    sec.querySelector('.dr-stage').classList.add('idle');
+    let k = 0;
+    drawFace(sec, k, false);
+    idleTimer = setInterval(() => { k = (k + 1) % S.teams.length; drawFace(sec, k, false); }, 800);
+    sec.querySelector('.foot').textContent = STR.tapToSpin;
+  }
+  function playSpin() {
     const sec = current;
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    await wait(1200);
-    const per = Math.max(700, Math.min(1300, 14000 / S.draw.order.length));
-    const used = new Set();
-    for (const { name, team } of S.draw.order) {
-      if (run !== drawRun) return;
-      const chip = Array.from(sec.querySelectorAll('.chip')).find((c) => c.dataset.name === name && !used.has(c));
-      used.add(chip);
-      sec.querySelectorAll('.chip.current').forEach((c) => { c.classList.remove('current'); c.classList.add('picked'); });
-      const t = S.teams[team];
-      if (chip) {
-        chip.classList.add('current');
-        chip.prepend(el('i', { class: 'cdot', style: `background:${teamColor(t)}` }));
-      }
-      const tg = sec.querySelector('.target');
-      tg.classList.remove('show');
-      tg.querySelector('img').src = SYMBOLS[t.symbol].img;
-      const pill = tg.querySelector('.tpill');
-      pill.textContent = t.name; pill.style.setProperty('--tc', teamColor(t));
-      void tg.offsetWidth; tg.classList.add('show');
-      sec.querySelector('.foot').textContent = STR.pickedTo(name, t.name);
-      sounds.tick();
-      await wait(per);
+    if (!sec || sec.dataset.s !== 'drawing') return;
+    clearDrawTimers();
+    const d = S.draw;
+    const plan = XG.spinPlan(S.teams.length, d.spin.team);
+    sec.querySelector('.dr-stage').classList.remove('idle');
+    sec.querySelector('.foot').textContent = '';
+    const base = d.spin.at - now();
+    plan.times.forEach((t, k) => {
+      spinTimers.push(setTimeout(() => {
+        drawFace(sec, plan.idx[k], true);
+        const img = sec.querySelector('.dr-img.on');
+        if (img) img.animate([{ transform: 'scale(.92)' }, { transform: 'none' }], { duration: 120 });
+        sounds.clack(k / plan.times.length);
+      }, Math.max(0, base + t)));
+    });
+    spinTimers.push(setTimeout(() => land(sec, true), Math.max(0, base + plan.total + 60)));
+  }
+  function land(sec, animate) {
+    const d = S.draw;
+    if (!d || !d.spin) return;
+    const t = S.teams[d.spin.team];
+    drawFace(sec, d.spin.team, true);
+    sec.style.setProperty('--tc', teamColor(t));
+    sec.classList.add('landed');
+    sec.querySelector('.foot').textContent = STR.pickedTo(d.queue[d.idx], t.name);
+    renderTally(sec);
+    if (animate) {
+      const img = sec.querySelector('.dr-img.on');
+      if (img) img.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 600, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      sounds.softBell(); setTimeout(() => sounds.medium(), 120);
+      const chip = sec.querySelectorAll('.tchip')[d.spin.team];
+      if (chip) chip.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 500, delay: 250 });
     }
-    if (run !== drawRun) return;
-    sec.querySelectorAll('.chip.current').forEach((c) => { c.classList.remove('current'); c.classList.add('picked'); });
-    await wait(500);
-    // Teams forming: names drop into the cards one by one.
-    S.stage = 'teams'; commit();
-    show('teams', 'forming');
-    const tsec = current;
-    await wait(900);
-    const filled = S.teams.map(() => 0);
-    for (const { name, team } of S.draw.order) {
-      if (run !== drawRun) return;
-      const slot = tsec.querySelectorAll(`.card[data-t="${team}"] .member`)[filled[team]++];
-      if (slot) { slot.textContent = name; slot.classList.remove('slot'); slot.classList.add('in'); }
-      sounds.pop();
-      await wait(380);
-    }
-    await wait(600);
-    if (run !== drawRun) return;
-    tsec.querySelector('.title').textContent = STR.teamsSet;
-    tsec.querySelector('.foot').textContent = STR.goodLuck;
-    sounds.fanfareLong();
-    await wait(7000);
-    if (run !== drawRun || S.stage !== 'teams') return;
-    go('captains', { cascade: true });
   }
 
   /* Team cards */
@@ -503,7 +545,7 @@
   }
 
   /* Overall standings: tile race */
-  const TRACK_X = 320, TRACK_MAX = 1288;
+  const TRACK_X = 400, TRACK_MAX = 1220;
   renderers.standings = (sec, animate) => {
     const tot = totals();
     const last = S.rounds[S.rounds.length - 1];
@@ -522,7 +564,7 @@
       const token = el('div', { class: 'token' }, el('div', { class: 'lglow' }), el('div', { class: 'ring' }, mascotImg(t.symbol)),
         el('div', { class: 'tscore' }, String(animate ? prev[i] : tot[i])), el('div', { class: 'delta' }), el('div', { class: 'lead' }, STR.leading));
       const lane = el('div', { class: 'lane', style: `top:${top0 + i * gapY}px;--tc:${teamColor(t)}` },
-        el('div', { class: 'lname' }, SYMBOLS[t.symbol].label), el('div', { class: 'rest' }), track,
+        el('div', { class: 'lname' }, t.name), el('div', { class: 'rest' }), track,
         el('div', { class: 'prev', style: `left:${TRACK_X + widthFor(prev[i]) - 38}px` }), token);
       const w0 = animate ? widthFor(prev[i]) : widthFor(tot[i]);
       track.style.width = w0 + 'px';
@@ -600,7 +642,8 @@
       const titleEl = el('div', { class: 'spot' }, el('div', { class: 'ptitle' }, STR.placeTitle(place)));
       const eb = el('div', { class: 'heading' }, el('div', { class: 'eyebrow' }, STR.finalResults));
       sec.append(eb, body, titleEl, foot(place === 1 ? STR.champions : ''));
-      if (animate) { sounds.drumroll(1.2); setTimeout(() => (place === 1 ? sounds.fanfareLong() : sounds.medium()), 1200); }
+      if (animate) { sounds.drumroll(1.2); setTimeout(() => { if (place === 1) { sounds.fanfareLong(); confetti.burst(tc, true); } else sounds.medium(); }, 1200); }
+      else if (place === 1) confetti.burst(tc, true);
       return;
     }
     // Final standings list
@@ -616,7 +659,7 @@
     hd.querySelector('.title').style.fontSize = '64px';
     sec.append(hd, rows, foot(STR.newChampion));
     rows.style.top = (n <= 2 ? 360 : 290) + 'px';
-    if (animate) sounds.jingleBells();
+    if (animate) { sounds.jingleBells(); confetti.burst(teamColor(rank[0].t), false); }
   }
 
   /* ---------------- tile cascade ---------------- */
@@ -686,6 +729,50 @@
     }, covered);
   }
 
+  /* ---------------- confetti ---------------- */
+  const confetti = (() => {
+    const cv = $('#confetti');
+    const ctx = cv.getContext('2d');
+    let parts = [], trickle = 0, running = false, palette = [];
+    const rand = (a, b) => a + Math.random() * (b - a);
+    function add(x, y, vx, vy) {
+      parts.push({ x, y, vx, vy, w: rand(10, 18), h: rand(14, 26), rot: rand(0, 6.28), vr: rand(-6, 6), flip: rand(0, 6.28), vf: rand(4, 10),
+        c: palette[Math.floor(Math.random() * palette.length)], round: Math.random() < .25, sway: rand(0, 6.28) });
+    }
+    function burst(color, big) {
+      palette = [color, color, '#F2EFE6', '#E6B54F', '#C62B1D', '#1CA851', '#ECADBF'];
+      const n = big ? 160 : 70;
+      for (let i = 0; i < n; i++) {
+        add(rand(-20, 60), rand(1000, 1100), rand(380, 900), rand(-1500, -900));      // left cannon
+        add(rand(1860, 1940), rand(1000, 1100), rand(-900, -380), rand(-1500, -900));  // right cannon
+      }
+      if (big) for (let i = 0; i < 140; i++) add(rand(0, 1920), rand(-600, -20), rand(-60, 60), rand(80, 240)); // rain
+      trickle = big ? 9 : 0;
+      if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+    }
+    function stop() { trickle = 0; }
+    let last = 0, acc = 0;
+    function frame(t) {
+      const dt = Math.min(0.05, (t - last) / 1000); last = t;
+      if (trickle) { acc += dt * trickle; while (acc > 1) { acc--; add(rand(0, 1920), -30, rand(-40, 40), rand(120, 220)); } }
+      ctx.clearRect(0, 0, 1920, 1080);
+      parts = parts.filter((p) => p.y < 1140);
+      for (const p of parts) {
+        p.vy += 900 * dt; // gravity
+        p.vx *= Math.pow(0.35, dt); p.vy = Math.min(p.vy, 260 + p.w * 4); // air drag, flutter speed
+        p.sway += dt * 3;
+        p.x += (p.vx + Math.sin(p.sway) * 40) * dt; p.y += p.vy * dt;
+        p.rot += p.vr * dt; p.flip += p.vf * dt;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.flip));
+        ctx.fillStyle = p.c;
+        if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.w / 2, 0, 6.28); ctx.fill(); } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (parts.length || trickle) requestAnimationFrame(frame); else { running = false; ctx.clearRect(0, 0, 1920, 1080); }
+    }
+    return { burst, stop };
+  })();
+
   /* ---------------- snow ---------------- */
   const snow = { frozen: false };
   (() => {
@@ -748,8 +835,7 @@
   addEventListener('keydown', begin);
 
   // Resume where we left off (no animations on reload).
-  const resumeStage = S.stage === 'drawing' ? 'teams' : S.stage;
-  if (S.stage === 'drawing') { S.stage = 'teams'; save(); }
+  const resumeStage = S.stage;
   if (resumeStage === 'countdown' && S.kickoff <= now()) zeroed = true;
   show(resumeStage, false);
 

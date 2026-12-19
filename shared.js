@@ -529,8 +529,19 @@ const XG = (() => {
     { symbol: 'star', color: 'blush' },
     { symbol: 'goat', color: 'gold' },
   ];
+  // A slot-machine schedule shared by the TV and the host phone: fast at first, slowing down,
+  // and always landing on `target`.
+  function spinPlan(n, target) {
+    const times = [];
+    let t = 0, dt = 55;
+    while (dt < 480) { times.push(t); t += dt; dt *= 1.085; }
+    times.push(t);
+    const K = times.length;
+    const start = (((target - (K - 1)) % n) + n) % n;
+    return { times, idx: times.map((_, k) => (start + k) % n), total: t };
+  }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
   return { LOCAL, DEMO, randomCode, createHost, createClient, sounds, unlockAudio, audio, $, $$, el, esc, qrSvg, hashParams,
-    tileSvg, tileUrl, TILE_ORDER, SYMBOLS, COLORS, TEAM_DEFAULTS, defaultTeamName };
+    tileSvg, tileUrl, TILE_ORDER, spinPlan, SYMBOLS, COLORS, TEAM_DEFAULTS, defaultTeamName };
 })();

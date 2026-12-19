@@ -26,6 +26,8 @@ window.STR = {
   whoIsPlaying: "Who's playing?",
   waitingForDraw: '{ Waiting for the host to draw teams }',
   drawing: 'Drawing teams…',
+  playerOf: (n, total) => `Player ${n} of ${total}`,
+  tapToSpin: "{ Tap the host's phone to spin }",
   pickedTo: (name, team) => `{ ${name} → ${team} }`,
   teamsForming: 'Teams are forming…',
   teamsSet: 'Teams are set!',

@@ -55,7 +55,7 @@
   function render(force) {
     if (!S) return;
     if (local && !force) return;
-    const key = JSON.stringify([local, S.seq, S.stage, remaining() === 0]);
+    const key = JSON.stringify([local, S.seq, S.stage, remaining() === 0, spinPhase()]);
     if (!force && key === lastKey) return;
     lastKey = key;
     app.replaceChildren(build());
@@ -103,13 +103,14 @@
         upnext: 'Up next: captains customize their teams',
       });
     }
-    if (st === 'drawing' || st === 'teams') {
+    if (st === 'drawing') return drawScreen();
+    if (st === 'teams') {
       return screen({
-        eyebrow: 'Host control', title: st === 'drawing' ? 'Drawing teams…' : 'Teams are set!',
-        body: 'Watch the TV. The captain codes appear on their own after the teams are set.',
+        eyebrow: 'Host control', title: 'Teams are set!',
+        body: 'The captain codes appear on the TV by themselves in a few seconds.',
         extra: [teamsSummary()],
-        primary: 'Show captain codes now', onPrimary: () => cmd('goto', { stage: 'captains' }), disabled: st === 'drawing',
-        secondary: st === 'teams' ? 'Draw again' : null, onSecondary: () => { if (confirm('Draw the teams again?')) cmd('startDraw'); },
+        primary: 'Show captain codes now', onPrimary: () => cmd('goto', { stage: 'captains' }),
+        secondary: 'Draw again', onSecondary: () => { if (confirm('Draw the teams again from the start?')) cmd('startDraw'); },
         upnext: 'Up next: captains customize their teams',
       });
     }
@@ -167,6 +168,55 @@
     return screen({ title: 'Connected' });
   }
 
+  function spinPhase() {
+    const d = S && S.draw;
+    if (!S || S.stage !== 'drawing' || !d) return '';
+    if (!d.spin) return 'idle';
+    return tvNow() < d.spin.at + d.spin.total ? 'spin' : 'landed';
+  }
+  let phoneTimers = [];
+  function drawScreen() {
+    phoneTimers.forEach(clearTimeout); phoneTimers.forEach(clearInterval); phoneTimers = [];
+    const d = S.draw;
+    const name = d.queue[d.idx] || '';
+    const phase = spinPhase();
+    const n = S.teams.length;
+    const imgs = S.teams.map((t, i) => el('img', { src: SYMBOLS[t.symbol].img, alt: '', 'data-i': i }));
+    const label = el('div', { class: 'spin-label' });
+    const pad = el('button', { class: 'spinpad' + (phase === 'idle' ? ' ready' : '') + (phase === 'landed' ? ' landed' : '') }, el('div', { class: 'spin-imgs' }, ...imgs), label,
+      phase === 'idle' ? el('div', { class: 'spin-hint' }, 'Tap to spin') : null);
+    const face = (i, withLabel) => {
+      imgs.forEach((im) => im.classList.toggle('on', Number(im.dataset.i) === i));
+      const t = S.teams[i];
+      pad.style.setProperty('--tc', COLORS[t.color].hex);
+      label.textContent = withLabel ? t.name : '';
+    };
+    if (phase === 'idle') {
+      let k = 0; face(0, false);
+      phoneTimers.push(setInterval(() => { k = (k + 1) % n; face(k, false); }, 450));
+      pad.addEventListener('click', () => {
+        XG.unlockAudio();
+        pad.classList.remove('ready'); pad.querySelector('.spin-hint') && pad.querySelector('.spin-hint').remove();
+        cmd('spin');
+      }, { once: true });
+    } else {
+      const plan = XG.spinPlan(n, d.spin.team);
+      const base = d.spin.at - tvNow();
+      if (phase === 'spin') {
+        plan.times.forEach((t, k) => phoneTimers.push(setTimeout(() => { face(plan.idx[k], true); try { XG.sounds.clack(k / plan.times.length); } catch (e) {} }, Math.max(0, base + t))));
+        phoneTimers.push(setTimeout(() => { if (navigator.vibrate) navigator.vibrate([40, 40, 80]); render(true); }, Math.max(0, base + plan.total + 80)));
+      } else face(d.spin.team, true);
+    }
+    const last = d.idx >= d.queue.length - 1;
+    const landed = phase === 'landed';
+    return screen({
+      eyebrow: `Player ${d.idx + 1} of ${d.queue.length}`, title: name,
+      body: landed ? `${name} joins ${S.teams[d.spin.team].name}!` : phase === 'spin' ? 'Spinning…' : `Hand the phone to ${name}. They tap the symbol to spin.`,
+      extra: [pad],
+      primary: landed ? (last ? 'Show the teams' : 'Next player') : null, onPrimary: () => cmd('nextPlayer'),
+      upnext: landed ? (last ? 'Up next: the teams on the TV' : `Up next: ${d.queue[d.idx + 1]}`) : '',
+    });
+  }
   function checkMark() {
     return el('div', { class: 'check', html: '<svg viewBox="0 0 30 30" fill="none"><path d="M6 15.5l6 6L24 9" stroke="#1CA851" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' });
   }
@@ -188,11 +238,11 @@
       input.addEventListener('focus', () => input.select());
       const bump = (d) => { draft[i] = (parseInt(input.value, 10) || 0) + d; input.value = draft[i]; if (navigator.vibrate) navigator.vibrate(8); };
       rows.append(el('div', { class: 'srow' },
-        el('i', { class: 'sdot', style: `background:${COLORS[t.color].hex}` }),
-        el('div', { class: 'sname' }, SYMBOLS[t.symbol].label === t.name.replace(/^Team /, '') ? SYMBOLS[t.symbol].label : t.name),
-        el('button', { class: 'step', onclick: () => bump(-step), 'aria-label': 'minus' }, '−'),
-        input,
-        el('button', { class: 'step', onclick: () => bump(step), 'aria-label': 'plus' }, '+')));
+        el('div', { class: 'shead' }, el('i', { class: 'sdot', style: `background:${COLORS[t.color].hex}` }), el('div', { class: 'sname' }, t.name)),
+        el('div', { class: 'sctrl' },
+          el('button', { class: 'step', onclick: () => bump(-step), 'aria-label': 'minus' }, '−'),
+          input,
+          el('button', { class: 'step', onclick: () => bump(step), 'aria-label': 'plus' }, '+'))));
     });
     const r = S.rounds.length > S.round ? S.round : S.round;
     return screen({
