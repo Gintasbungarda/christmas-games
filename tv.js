@@ -199,7 +199,7 @@
       }
       const c = clients.get(id);
       if (!c) return;
-      if (c.role === 'host' && m.c === 'backupReq') { makeBackup().then((data) => host.send(id, { t: 'backup', data, auto: !!m.auto })); return; }
+      if (c.role === 'host' && m.c === 'backupReq') { makeBackup().then((data) => host.send(id, { t: 'backup', data, auto: !!m.auto, force: !!m.force })); return; }
       if (c.role === 'host') hostCmd(m);
       else if (c.role === 'captain') captainCmd(c.team, m);
     },

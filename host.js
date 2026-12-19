@@ -15,13 +15,42 @@
 
   /* The admin phone keeps its own copy of the questions, songs and names, so a wiped TV browser can be refilled. */
   const PK = 'xg-host-backup';
-  function savePhoneCopy(data) { try { localStorage.setItem(PK, JSON.stringify(data)); } catch (e) { try { const d2 = { ...data, audio: {} }; localStorage.setItem(PK, JSON.stringify(d2)); } catch (e2) {} } }
+  /* Online backup: a private GitHub repo (repo name + token stay on this phone only). */
+  const GH = 'xg-gh';
+  const ghCfg = () => { try { const c = JSON.parse(localStorage.getItem(GH)); return c && c.repo && c.token ? c : null; } catch (e) { return null; } };
+  const ghHeaders = (c, raw) => ({ Authorization: 'Bearer ' + c.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' });
+  const ghUrl = (c) => `https://api.github.com/repos/${c.repo}/contents/quiz-backup.json`;
+  const b64u = (str) => { const u = new TextEncoder().encode(str); let o = ''; for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); };
+  const ghNote = (t) => { try { localStorage.setItem('xg-gh-last', t); } catch (e) {} };
+  async function ghPush(data) {
+    const c = ghCfg(); if (!c) return;
+    try {
+      let sha;
+      const g = await fetch(ghUrl(c), { headers: ghHeaders(c) });
+      if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) throw new Error('read ' + g.status);
+      const r = await fetch(ghUrl(c), { method: 'PUT', headers: ghHeaders(c), body: JSON.stringify({ message: 'Quiz backup ' + new Date().toISOString(), content: b64u(JSON.stringify(data)), sha }) });
+      if (!r.ok) throw new Error('save ' + r.status);
+      ghNote('Saved online at ' + new Date().toLocaleTimeString());
+      return true;
+    } catch (e) { ghNote('Online backup failed: ' + e.message); return false; }
+  }
+  async function ghPull() {
+    const c = ghCfg(); if (!c) return null;
+    try { const r = await fetch(ghUrl(c), { headers: ghHeaders(c, true) }); if (!r.ok) return null; return await r.json(); } catch (e) { return null; }
+  }
+  let ghTimer = 0;
+  function savePhoneCopy(data) {
+    if (ghCfg()) { clearTimeout(ghTimer); ghTimer = setTimeout(() => ghPush(data), 6000); }
+    saveLocalCopy(data);
+  }
+  function saveLocalCopy(data) { try { localStorage.setItem(PK, JSON.stringify(data)); } catch (e) { try { const d2 = { ...data, audio: {} }; localStorage.setItem(PK, JSON.stringify(d2)); } catch (e2) {} } }
   const phoneCopy = () => { try { return JSON.parse(localStorage.getItem(PK)); } catch (e) { return null; } };
   let mirrorSig = '', mirrorT = 0, autoRestored = false;
   function mirrorQs() {
     if (!S || !S.quizQs) return;
     const pc = phoneCopy();
     if (S.qsDefault && pc && pc.quizQs && pc.quizQs.length && !autoRestored) { autoRestored = true; cmd('restore', { data: pc }); return; }
+    if (S.qsDefault && !pc && ghCfg() && !autoRestored) { autoRestored = true; ghPull().then((d) => { if (d && d.quizQs && d.quizQs.length) cmd('restore', { data: d }); }); return; }
     const sig = JSON.stringify([S.quizQs, S.players, S.games]);
     if (sig === mirrorSig || S.qsDefault) return;
     mirrorSig = sig; clearTimeout(mirrorT); mirrorT = setTimeout(() => cmd('backupReq', { auto: true }), 2500);
@@ -35,7 +64,7 @@
     },
     onOpen() { client.send({ t: 'hello', role: 'host', key: KEY }); },
     onMessage(m) {
-      if (m.t === 'backup' && m.auto) { savePhoneCopy(m.data); return; }
+      if (m.t === 'backup' && m.auto) { if (S && S.qsDefault && !m.force) return; savePhoneCopy(m.data); return; }
       if (m.t === 'backup') {
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(m.data)], { type: 'application/json' }));
         a.download = `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
@@ -125,6 +154,7 @@
     if (local === 'setup') return setupEditor();
     if (local === 'quizlist') return quizList();
     if (local === 'quizpaste') return quizPaste();
+    if (local === 'ghsetup') return ghSetup();
     if (local === 'quizedit') return quizEdit();
     if (local === 'scores') return scoreEntry();
     const st = S.stage;
@@ -315,6 +345,33 @@
       primary: last ? 'Finish the quiz' : q.idx + 1 === (CONFIG.quizBoardAfter || 5) ? 'Show the standings' : 'Next question', onPrimary: () => cmd('quizNext'),
       upnext: last ? 'Up next: the quiz result on the TV' : `Up next: question ${q.idx + 2}`,
     });
+  }
+
+  function ghSetup() {
+    const c = ghCfg() || {};
+    const repo = el('input', { class: 'qin', placeholder: 'your-name/christmas-games-backup', value: c.repo || '', autocapitalize: 'off', autocomplete: 'off' });
+    const tok = el('input', { class: 'qin', placeholder: 'Token (starts with github_pat_)', value: c.token || '', type: 'password', autocapitalize: 'off', autocomplete: 'off' });
+    const st = el('div', { class: 'body' }, localStorage.getItem('xg-gh-last') || 'Not saved online yet.');
+    return screen({ center: false, eyebrow: 'Backup', title: 'Online backup',
+      body: 'Questions, songs and names are saved to your private GitHub repo after every change.',
+      extra: [el('label', { class: 'lbl' }, 'Private repo (owner/name)'), repo, el('label', { class: 'lbl' }, 'Access token (stays on this phone)'), tok, st],
+      primary: 'Save and test', onPrimary: async () => {
+        const r = repo.value.trim().replace(/^https?:\/\/github.com\//, '').replace(/\/$/, ''), t = tok.value.trim();
+        if (!/^[\w.-]+\/[\w.-]+$/.test(r) || !t) return alert('Enter the repo as owner/name and paste the token.');
+        localStorage.setItem(GH, JSON.stringify({ repo: r, token: t }));
+        st.textContent = 'Testing…';
+        try {
+          const g = await fetch(`https://api.github.com/repos/${r}`, { headers: ghHeaders({ token: t }) });
+          if (!g.ok) throw new Error('repo ' + g.status);
+          const j = await g.json();
+          if (!j.private) { st.textContent = 'This repo is public. Make it private first.'; localStorage.removeItem(GH); return; }
+          if (!(j.permissions && j.permissions.push)) throw new Error('token cannot write');
+        } catch (e) { st.textContent = 'Could not use that repo or token: ' + e.message; return; }
+        st.textContent = 'Connected. Saving the full backup…';
+        cmd('backupReq', { auto: true, force: true });
+        setTimeout(() => { st.textContent = localStorage.getItem('xg-gh-last') || 'Saving…'; }, 6000 + 4000);
+      },
+      secondary: 'Back', onSecondary: () => { local = 'menu'; render(true); } });
   }
 
   /* ---------- quiz: paste many questions ---------- */
@@ -572,6 +629,8 @@
       ['Players and games', () => { local = 'setup'; render(true); }],
       ['Quiz questions', () => { local = 'quizlist'; render(true); }],
       ['Download backup (questions, songs, names)', () => cmd('backupReq')],
+      ['Online backup setup (GitHub)', () => { local = 'ghsetup'; render(true); }],
+      ['Restore from the online backup', async () => { if (!ghCfg()) return alert('Set up the online backup first.'); const d = await ghPull(); if (!d || !d.quizQs) return alert('Could not read the online backup.'); if (confirm(`Restore ${d.quizQs.length} questions from the online backup?`)) { cmd('restore', { data: d }); alert('Restored.'); } }],
       ['Restore the copy saved on this phone', () => { const pc = phoneCopy(); if (!pc) return alert('No copy on this phone yet.'); if (confirm(`Restore ${pc.quizQs.length} questions saved on this phone?`)) { cmd('restore', { data: pc }); alert('Restored.'); } }],
       ['Restore backup from a file', () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
         f.onchange = () => { const r = new FileReader(); r.onload = () => { try { const data = JSON.parse(r.result); if (confirm('Replace the questions with this backup?')) { cmd('restore', { data }); alert('Restored.'); } } catch (e) { alert('That file is not a backup.'); } }; r.readAsText(f.files[0]); };
