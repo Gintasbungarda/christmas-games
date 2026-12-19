@@ -172,3 +172,6 @@ select.qin option { color: #0B2A17; }
 .qz-arrows button:disabled { opacity: .25; }
 
 .qz-opt b.c4 { background: #8FBBE3; } .qz-opt b.c5 { background: #B79AE0; }
+
+.qz-or b.empty { background: transparent; box-shadow: inset 0 0 0 2px rgba(242,239,230,.35); }
+.qz-or { width: 100%; text-align: left; }

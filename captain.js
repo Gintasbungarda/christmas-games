@@ -149,35 +149,28 @@
         body.append(input, el('button', { class: 'btn', disabled: locked ? 'disabled' : null, onclick: send }, locked ? 'Sent' : 'Send answer'));
       } else {
         if (z.type === 'order') {
-          if (orKey !== z.idx) { orKey = z.idx; ord = z.perm.slice(); }
+          // Tap the items in the right order: 1st, 2nd, 3rd... Tap a numbered item to undo it.
+          if (orKey !== z.idx) { orKey = z.idx; ord = []; }
+          const n = z.options.length;
+          const picks = z.answered ? z.mine.slice() : ord;
           const list = el('div', { class: 'qz-order' });
+          const sendBtn = el('button', { class: 'btn', onclick: () => { if (z.answered || ord.length !== n) return; if (navigator.vibrate) navigator.vibrate(20); const a = ord.slice(); client.send({ t: 'cmd', c: 'answer', a }); z.answered = true; z.mine = a; render(); } });
           const draw = () => {
-            list.replaceChildren(...ord.map((id, pos) => {
-              const row = el('div', { class: 'qz-opt qz-or' + (locked ? ' off' : ''), 'data-pos': pos },
-                el('b', { class: 'c' + (pos % 4) }, String(pos + 1)), el('span', {}, z.options[z.perm.indexOf(id)]),
-                locked ? null : el('div', { class: 'qz-arrows' },
-                  el('button', { 'aria-label': 'up', disabled: pos === 0 ? 'disabled' : null, onclick: () => { [ord[pos - 1], ord[pos]] = [ord[pos], ord[pos - 1]]; draw(); } }, '↑'),
-                  el('button', { 'aria-label': 'down', disabled: pos === ord.length - 1 ? 'disabled' : null, onclick: () => { [ord[pos + 1], ord[pos]] = [ord[pos], ord[pos + 1]]; draw(); } }, '↓')));
-              if (!locked) row.addEventListener('pointerdown', (e) => {
-                if (e.target.closest('.qz-arrows')) return;
-                e.preventDefault();
-                const rows = [...list.children]; const rowH = row.offsetHeight + 10; const y0 = e.clientY; let cur = pos;
-                row.classList.add('drag'); row.setPointerCapture(e.pointerId);
-                const mv = (ev) => {
-                  const dy = ev.clientY - y0; row.style.transform = `translateY(${dy}px)`;
-                  const to = Math.max(0, Math.min(ord.length - 1, pos + Math.round(dy / rowH)));
-                  if (to !== cur) { cur = to; }
-                };
-                const up = () => { row.removeEventListener('pointermove', mv); row.removeEventListener('pointerup', up); row.removeEventListener('pointercancel', up);
-                  if (cur !== pos) { const [it] = ord.splice(pos, 1); ord.splice(cur, 0, it); if (navigator.vibrate) navigator.vibrate(10); } draw(); };
-                row.addEventListener('pointermove', mv); row.addEventListener('pointerup', up); row.addEventListener('pointercancel', up);
-              });
-              return row;
+            const cur = z.answered ? z.mine : ord;
+            list.replaceChildren(...z.options.map((txt, k) => {
+              const id = z.perm[k]; const pos = cur.indexOf(id);
+              return el('button', { class: 'qz-opt qz-or' + (pos >= 0 ? ' mine' : ''), disabled: locked ? 'disabled' : null,
+                onclick: () => { if (z.answered) return; const at = ord.indexOf(id); if (at >= 0) ord.splice(at, 1); else ord.push(id); if (navigator.vibrate) navigator.vibrate(10); draw(); } },
+                el('b', { class: pos >= 0 ? 'c' + (pos % 4) : 'empty' }, pos >= 0 ? String(pos + 1) : ''), el('span', {}, txt));
             }));
+            const left = n - cur.length;
+            sendBtn.disabled = locked || left > 0;
+            sendBtn.textContent = z.answered ? 'Sent' : left > 0 ? `Tap ${left} more` : 'Send this order';
+            reset.style.visibility = !z.answered && ord.length ? 'visible' : 'hidden';
           };
+          const reset = el('button', { class: 'link', onclick: () => { ord = []; draw(); } }, 'Start over');
           draw();
-          const sendBtn = el('button', { class: 'btn', disabled: locked ? 'disabled' : null, onclick: () => { if (z.answered) return; if (navigator.vibrate) navigator.vibrate(20); const a = ord.map((id) => id); client.send({ t: 'cmd', c: 'answer', a }); z.answered = true; z.mine = a; render(); } }, locked ? 'Sent' : 'Send order');
-          body.append(el('div', { class: 'hint', style: 'text-align:center' }, 'Drag, or use the arrows, to put them in order'), list, sendBtn);
+          body.append(el('div', { class: 'hint', style: 'text-align:center;font-size:15px' }, 'Tap the items in the right order: 1st, 2nd, 3rd…'), list, sendBtn, reset);
         } else if (z.multi) {
           if (msKey !== z.idx) { msKey = z.idx; msel = new Set(); }
           const sel = z.answered ? new Set(z.mine) : msel;
