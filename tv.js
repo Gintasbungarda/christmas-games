@@ -65,6 +65,24 @@
     if (Array.isArray(d.games) && !S.rounds.length) S.games = d.games.map((x) => String(x).trim()).filter(Boolean).slice(0, 30);
     commit();
   }
+  // A copy of the questions that survives new rooms and resets (same browser).
+  function defaultQs() {
+    try { const g = JSON.parse(localStorage.getItem('xg-quizqs')); const l = cleanQuiz(g); if (l.length) return l; } catch (e) {}
+    // No copy yet: rescue the questions from the most used older room saved in this browser.
+    try {
+      let best = null, bestSeq = -1;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith('xg-tv-')) continue;
+        const o = JSON.parse(localStorage.getItem(k));
+        if (o && Array.isArray(o.quizQs) && o.quizQs.length && (o.seq || 0) > bestSeq) { best = o; bestSeq = o.seq || 0; }
+      }
+      if (best) { const l = cleanQuiz(best.quizQs); if (l.length) return l; }
+    } catch (e) {}
+    return cleanQuiz(CONFIG.quiz);
+  }
+  let lastQsCopy = '';
+  function copyQs() { try { const j = JSON.stringify(S.quizQs); if (j !== lastQsCopy && j !== JSON.stringify(cleanQuiz(CONFIG.quiz))) { localStorage.setItem('xg-quizqs', j); lastQsCopy = j; } } catch (e) {} }
   function cleanQuiz(list) {
     const out = [];
     (Array.isArray(list) ? list : []).slice(0, 60).forEach((x) => {
@@ -108,7 +126,7 @@
       round: -1,           // index into games of the current/last round
       rounds: [],          // [{ game, scores:[...] }]
       podium: 0,           // reveal step
-      quizQs: cleanQuiz(CONFIG.quiz),
+      quizQs: defaultQs(),
       quiz: null,          // { idx, phase: intro|q|reveal|done, startAt, dur, answers, gained, scores }
       seq: 0,
     };
@@ -116,11 +134,11 @@
   let S;
   try { S = JSON.parse(localStorage.getItem(SAVE_KEY)) || freshState(); } catch (e) { S = freshState(); }
   if (!S || S.v !== 1) S = freshState();
-  if (!Array.isArray(S.quizQs)) S.quizQs = cleanQuiz(CONFIG.quiz);
+  if (!Array.isArray(S.quizQs) || JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz))) S.quizQs = defaultQs();
   if (!S.rounds.length && Array.isArray(S.games) && !S.games.includes(CONFIG.quizName)) S.games.unshift(CONFIG.quizName);
   if (S.quiz === undefined) S.quiz = null;
   if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { copyQs(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 
   function makeTeams(n) {
     return TEAM_DEFAULTS.slice(0, n).map((d, i) => ({
