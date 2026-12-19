@@ -566,7 +566,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '8';
+  const VERSION = '9';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   function checkVersion(tvVer) {
     if (!tvVer || tvVer === VERSION) return;

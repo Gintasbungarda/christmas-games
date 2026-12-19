@@ -81,6 +81,7 @@
   try { S = JSON.parse(localStorage.getItem(SAVE_KEY)) || freshState(); } catch (e) { S = freshState(); }
   if (!S || S.v !== 1) S = freshState();
   if (!Array.isArray(S.quizQs)) S.quizQs = cleanQuiz(CONFIG.quiz);
+  if (!S.rounds.length && Array.isArray(S.games) && !S.games.includes(CONFIG.quizName)) S.games.unshift(CONFIG.quizName);
   if (S.quiz === undefined) S.quiz = null;
   if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
