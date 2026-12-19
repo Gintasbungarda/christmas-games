@@ -55,6 +55,7 @@
     let changed = false;
     S.quizQs.forEach((q) => { if (typeof q.img === 'string' && q.img.startsWith('idb:') && imgStore[q.img.slice(4)]) { q.img = imgStore[q.img.slice(4)]; changed = true; } });
     if (changed && typeof broadcast === 'function') broadcast();
+    if (changed && S.stage === 'quiz' && typeof show === 'function' && S.quiz && S.quiz.phase !== 'intro') show('quiz', false);
   }
   idb.then((db) => { if (!db) return; const st = db.transaction('a').objectStore('a'); const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { if (String(c.key).startsWith('img:')) imgStore[String(c.key).slice(4)] = c.value; else addUrl(c.key, c.value); c.continue(); } else setTimeout(resolveImgs, 0); }; });
   function storeAudio(id, buf) {
