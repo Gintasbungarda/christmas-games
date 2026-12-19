@@ -556,13 +556,17 @@ const XG = (() => {
     let t = 0, dt = 55 * SPEED;
     while (dt < 480 * SPEED) { times.push(t); t += dt; dt *= 1.085; }
     times.push(t);
+    // Hard cap (gintas): the whole spin lasts 2.8 s at most.
+    const f = 2800 / t;
+    for (let k = 0; k < times.length; k++) times[k] *= f;
+    t *= f;
     const K = times.length;
     const start = (((target - (K - 1)) % n) + n) % n;
     return { times, idx: times.map((_, k) => (start + k) % n), total: t };
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '7';
+  const VERSION = '8';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   function checkVersion(tvVer) {
     if (!tvVer || tvVer === VERSION) return;
