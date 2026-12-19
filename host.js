@@ -312,7 +312,7 @@
     });
     return screen({
       center: false, eyebrow: 'Quiz', title: `${S.quizQs.length} questions`, body: 'Tap a question to edit it. Arrows change the order.', extra: [list],
-      primary: 'Add a question', onPrimary: () => { qdraft = { type: 'choice', q: '', options: ['', '', '', ''], correct: 0 }; qdraftIdx = -1; local = 'quizedit'; render(true); },
+      primary: 'Add a question', onPrimary: () => { qdraft = { type: 'choice', q: '', options: ['', '', '', '', '', ''], correct: 0 }; qdraftIdx = -1; local = 'quizedit'; render(true); },
       secondary: 'Back to the menu', onSecondary: () => { local = 'menu'; render(true); },
       upnext: '',
     });
@@ -337,7 +337,7 @@
     const redraw = () => render(true);
     const types = el('div', { class: 'seg', style: 'margin-top:16px;flex-wrap:wrap' }, ...Object.entries(TYPE_LABELS).map(([k, l]) => el('button', { class: d.type === k ? 'on' : '', onclick: () => {
       d.type = k;
-      if (k === 'text') { d.answers = d.answers || ['']; } else { d.options = d.options && d.options.length ? d.options : ['', '', '', '']; while (d.options.length < 4) d.options.push(''); d.correct = d.correct || 0; }
+      if (k === 'text') { d.answers = d.answers || ['']; } else { d.options = d.options && d.options.length ? d.options : ['', '', '', '', '', '']; while (d.options.length < 6) d.options.push(''); d.correct = d.correct || 0; }
       if (k === 'music') d.tune = d.tune || 'silent';
       redraw();
     } }, l)));
@@ -351,10 +351,10 @@
     } else {
       if (d.type !== 'order') parts.push(el('label', { class: 'qcheck' }, el('input', { type: 'checkbox', checked: d.multi ? 'checked' : null, onchange: (e) => { d.multi = e.target.checked; d.corrects = [d.correct || 0]; redraw(); } }), 'Several answers are correct'));
       parts.push(el('label', { class: 'lbl' }, d.type === 'order' ? 'Type the items in the CORRECT order. Teams see them shuffled' : d.multi ? 'Answers. Tap every letter that is right' : 'Answers. Tap the letter of the right one'));
-      for (let k = 0; k < 4; k++) {
-        const inp = el('input', { class: 'qin', placeholder: `Answer ${'ABCD'[k]}`, value: (d.options || [])[k] || '' });
+      for (let k = 0; k < 6; k++) {
+        const inp = el('input', { class: 'qin', placeholder: `Answer ${'ABCDEF'[k]}`, value: (d.options || [])[k] || '' });
         inp.addEventListener('input', () => { d.options[k] = inp.value; });
-        parts.push(el('div', { class: 'qopt-row' }, d.type === 'order' ? el('div', { class: 'qpick on', style: 'pointer-events:none' }, String(k + 1)) : el('button', { class: 'qpick' + ((d.multi ? (d.corrects || [d.correct]).includes(k) : d.correct === k) ? ' on' : ''), onclick: () => { if (d.multi) { const c = new Set(d.corrects || [d.correct]); if (c.has(k)) c.delete(k); else c.add(k); d.corrects = [...c]; d.correct = d.corrects[0] == null ? 0 : d.corrects[0]; } else d.correct = k; redraw(); } }, 'ABCD'[k]), inp));
+        parts.push(el('div', { class: 'qopt-row' }, d.type === 'order' ? el('div', { class: 'qpick on', style: 'pointer-events:none' }, String(k + 1)) : el('button', { class: 'qpick' + ((d.multi ? (d.corrects || [d.correct]).includes(k) : d.correct === k) ? ' on' : ''), onclick: () => { if (d.multi) { const c = new Set(d.corrects || [d.correct]); if (c.has(k)) c.delete(k); else c.add(k); d.corrects = [...c]; d.correct = d.corrects[0] == null ? 0 : d.corrects[0]; } else d.correct = k; redraw(); } }, 'ABCDEF'[k]), inp));
       }
     }
     if (d.type === 'image') {

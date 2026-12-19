@@ -241,3 +241,6 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .qfill { padding: 0; min-width: 40px; }
 .qboard { left: 160px; right: 160px; }
 .qrow { gap: 24px; }
+
+.qopts.n6 .qopt { height: 128px; } .qopts.n6 .qopt b { width: 68px; height: 68px; font-size: 32px; line-height: 68px; }
+.qopts.side.n6 { gap: 10px; top: 372px; } .qopts.side.n6 .qopt { height: 80px; } .qopts.side.n6 .qopt b { width: 52px; height: 52px; font-size: 26px; line-height: 52px; } .qopts.side.n6 .qopt span { font-size: 30px; line-height: 36px; }

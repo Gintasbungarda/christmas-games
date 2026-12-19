@@ -170,3 +170,5 @@ select.qin option { color: #0B2A17; }
 .qz-arrows { display: flex; gap: 6px; }
 .qz-arrows button { width: 40px; height: 40px; border-radius: 50%; background: rgba(242,239,230,.14); color: #F2EFE6; font-size: 18px; border: 0; }
 .qz-arrows button:disabled { opacity: .25; }
+
+.qz-opt b.c4 { background: #8FBBE3; } .qz-opt b.c5 { background: #B79AE0; }

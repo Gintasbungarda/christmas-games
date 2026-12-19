@@ -44,7 +44,7 @@
         q.answers = (Array.isArray(x.answers) ? x.answers : []).map((a) => String(a).trim().slice(0, 60)).filter(Boolean).slice(0, 10);
         if (!q.answers.length) return;
       } else {
-        q.options = (Array.isArray(x.options) ? x.options : []).map((a) => String(a).trim().slice(0, 80)).slice(0, 4);
+        q.options = (Array.isArray(x.options) ? x.options : []).map((a) => String(a).trim().slice(0, 80)).slice(0, 6);
         if (x.type === 'order') x.correct = 0;
         q.correct = Number(x.correct);
         if (x.multi && Array.isArray(x.corrects)) {
@@ -769,8 +769,8 @@
 
   /* ---------------- quiz ---------------- */
   const normAns = (x) => String(x == null ? '' : x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  const OPT_COLORS = ['#1CA851', '#C62B1D', '#ECADBF', '#C9A45C'];
-  const OPT_INK = ['#0B2A17', '#F2EFE6', '#0B2A17', '#0B2A17'];
+  const OPT_COLORS = ['#1CA851', '#C62B1D', '#ECADBF', '#C9A45C', '#8FBBE3', '#B79AE0'];
+  const OPT_INK = ['#0B2A17', '#F2EFE6', '#0B2A17', '#0B2A17', '#0B2A17', '#0B2A17'];
   function startQuiz() {
     if (!S.teams.length || !S.quizQs.length) return;
     S.round = S.rounds.length;
@@ -938,15 +938,15 @@
         }
         sec.append(side);
       }
-      const opts = el('div', { class: 'qopts' + (hasSide ? ' side' : '') });
+      const opts = el('div', { class: 'qopts' + (hasSide ? ' side' : '') + (Q.options.length > 4 ? ' n6' : '') });
       if (Q.type === 'order') {
         const seq = reveal ? Q.options.map((o, i) => i) : (q.perm || Q.options.map((o, i) => i));
         seq.forEach((k, pos) => opts.append(el('div', { class: 'qopt' + (reveal ? ' right' : '') },
-          el('b', { style: `background:${OPT_COLORS[pos]};color:${OPT_INK[pos]}` }, reveal ? String(pos + 1) : 'ABCD'[pos]), el('span', {}, Q.options[k]), el('em', {}))));
+          el('b', { style: `background:${OPT_COLORS[pos]};color:${OPT_INK[pos]}` }, reveal ? String(pos + 1) : 'ABCDEF'[pos]), el('span', {}, Q.options[k]), el('em', {}))));
       } else Q.options.forEach((o, k) => {
         const picks = reveal ? S.teams.filter((t, i) => q.answers[i] && (Q.multi ? q.answers[i].a.includes(k) : q.answers[i].a === k)) : [];
         opts.append(el('div', { class: 'qopt' + (reveal ? ((Q.multi ? Q.corrects.includes(k) : k === Q.correct) ? ' right' : ' dim') : '') },
-          el('b', { style: `background:${OPT_COLORS[k]};color:${OPT_INK[k]}` }, 'ABCD'[k]),
+          el('b', { style: `background:${OPT_COLORS[k]};color:${OPT_INK[k]}` }, 'ABCDEF'[k]),
           el('span', {}, o),
           el('em', {}, ...picks.map((t) => el('i', { style: `background:${teamColor(t)}` })))));
       });
