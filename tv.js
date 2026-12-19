@@ -154,6 +154,7 @@
   function stateFor(c) {
     const s = JSON.parse(JSON.stringify(S));
     if (!c || c.role !== 'host') s.teams.forEach((t) => delete t.key);
+    if (c && c.role === 'host') s.qsDefault = JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz));
     s.now = now();
     s.ver = XG.VERSION;
     if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; s.qz = quizView(c ? c.team : -1); }
@@ -198,7 +199,7 @@
       }
       const c = clients.get(id);
       if (!c) return;
-      if (c.role === 'host' && m.c === 'backupReq') { makeBackup().then((data) => host.send(id, { t: 'backup', data })); return; }
+      if (c.role === 'host' && m.c === 'backupReq') { makeBackup().then((data) => host.send(id, { t: 'backup', data, auto: !!m.auto })); return; }
       if (c.role === 'host') hostCmd(m);
       else if (c.role === 'captain') captainCmd(c.team, m);
     },

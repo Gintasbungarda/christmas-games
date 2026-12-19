@@ -13,6 +13,19 @@
   let draft = null;    // score entry draft
   let online = false;
 
+  /* The admin phone keeps its own copy of the questions, songs and names, so a wiped TV browser can be refilled. */
+  const PK = 'xg-host-backup';
+  function savePhoneCopy(data) { try { localStorage.setItem(PK, JSON.stringify(data)); } catch (e) { try { const d2 = { ...data, audio: {} }; localStorage.setItem(PK, JSON.stringify(d2)); } catch (e2) {} } }
+  const phoneCopy = () => { try { return JSON.parse(localStorage.getItem(PK)); } catch (e) { return null; } };
+  let mirrorSig = '', mirrorT = 0, autoRestored = false;
+  function mirrorQs() {
+    if (!S || !S.quizQs) return;
+    const pc = phoneCopy();
+    if (S.qsDefault && pc && pc.quizQs && pc.quizQs.length && !autoRestored) { autoRestored = true; cmd('restore', { data: pc }); return; }
+    const sig = JSON.stringify([S.quizQs, S.players, S.games]);
+    if (sig === mirrorSig || S.qsDefault) return;
+    mirrorSig = sig; clearTimeout(mirrorT); mirrorT = setTimeout(() => cmd('backupReq', { auto: true }), 2500);
+  }
   const client = XG.createClient(ROOM, {
     onStatus(st) {
       online = st === 'online';
@@ -22,12 +35,13 @@
     },
     onOpen() { client.send({ t: 'hello', role: 'host', key: KEY }); },
     onMessage(m) {
+      if (m.t === 'backup' && m.auto) { savePhoneCopy(m.data); return; }
       if (m.t === 'backup') {
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(m.data)], { type: 'application/json' }));
         a.download = `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
         alert('Backup downloaded. Keep the file safe and send it to Claude to store in the project.'); return;
       }
-      if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; skew = m.s.now - Date.now(); render(); }
+      if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; mirrorQs(); skew = m.s.now - Date.now(); render(); }
       if (m.t === 'ping') skew = m.now - Date.now();
       if (m.t === 'denied') { app.replaceChildren(el('div', { class: 'body' }, 'The TV did not accept this link. Use the host link made together with the TV link.')); }
     },
@@ -524,6 +538,7 @@
       ['Players and games', () => { local = 'setup'; render(true); }],
       ['Quiz questions', () => { local = 'quizlist'; render(true); }],
       ['Download backup (questions, songs, names)', () => cmd('backupReq')],
+      ['Restore the copy saved on this phone', () => { const pc = phoneCopy(); if (!pc) return alert('No copy on this phone yet.'); if (confirm(`Restore ${pc.quizQs.length} questions saved on this phone?`)) { cmd('restore', { data: pc }); alert('Restored.'); } }],
       ['Restore backup from a file', () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
         f.onchange = () => { const r = new FileReader(); r.onload = () => { try { const data = JSON.parse(r.result); if (confirm('Replace the questions with this backup?')) { cmd('restore', { data }); alert('Restored.'); } } catch (e) { alert('That file is not a backup.'); } }; r.readAsText(f.files[0]); };
         f.click(); }],
