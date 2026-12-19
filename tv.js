@@ -233,7 +233,7 @@
         if (![2, 3, 4].includes(m.n)) return;
         if (S.teams.length && S.stage !== 'roster' && S.stage !== 'countdown' && S.stage !== 'gameon') return;
         S.teamCount = m.n; commit(); break;
-      case 'showCodes': if (S.teams.length && !S.codes) { S.codes = now(); commit(); renderCodes(); } break;
+      case 'showCodes': if (S.teams.length && !S.codes) { stopAudio(); S.codes = now(); commit(); renderCodes(); } break;
       case 'hideCodes': hideCodes(); break;
       case 'showRoster': go('roster'); break;
       case 'startDraw': startDraw(); break;
@@ -841,6 +841,7 @@
     }
     q.idx++; q.phase = 'q'; q.startAt = now(); q.answers = {}; q.gained = [];
     const Qn = S.quizQs[q.idx];
+    q.dur = Qn && Qn.type === 'music' ? (CONFIG.quizMusicDuration || 40) : (CONFIG.quizDuration || 20);
     q.perm = null;
     if (Qn && Qn.type === 'order') {
       const ids = Qn.options.map((o, i) => i);
@@ -874,6 +875,7 @@
     commit();
     sounds.tickSoft();
     updateQuizChips();
+    if (S.teams.every((t, i) => q.answers[i])) stopAudio();
     if (S.teams.every((t, i) => q.answers[i])) setTimeout(() => { if (S.quiz === q && q.phase === 'q') quizReveal(); }, 1000);
   }
   function quizReveal() {
@@ -892,7 +894,7 @@
       let ok = false;
       if (a) ok = Q.type === 'text' ? Q.answers.some((x) => normAns(x) === normAns(a.a)) : Q.type === 'order' ? a.a.every((v, i) => v === i) : Q.multi ? JSON.stringify(a.a) === JSON.stringify(Q.corrects) : a.a === Q.correct;
       if (ok) {
-        const left = Math.max(0, Math.floor(q.dur - (a.at - q.startAt) / 1000));
+        const left = Math.min(CONFIG.quizDuration || 20, Math.max(0, Math.floor(q.dur - (a.at - q.startAt) / 1000)));
         let pts = (CONFIG.quizBase || 20) + left;
         if (Q.bonus) pts *= 2;
         q.gained[i] = pts; q.scores[i] += pts;
@@ -958,6 +960,7 @@
       sec.append(el('div', { class: 'heading' }, el('div', { class: 'eyebrow' }, STR.quizBoardEyebrow(q.idx + 1, S.quizQs.length)), el('div', { class: 'title' }, STR.quizBoardTitle)), rows);
       return;
     }
+    if (q.phase !== 'q') stopAudio();
     const Q = S.quizQs[q.idx];
     const reveal = q.phase === 'reveal';
     sec.classList.add('quizsec');
