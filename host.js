@@ -43,10 +43,25 @@
     if (ghCfg()) { clearTimeout(ghTimer); ghTimer = setTimeout(() => ghPush(data), 6000); }
     saveLocalCopy(data);
   }
-  function saveLocalCopy(data) { try { localStorage.setItem(PK, JSON.stringify(data)); } catch (e) { try { const d2 = { ...data, audio: {} }; localStorage.setItem(PK, JSON.stringify(d2)); } catch (e2) {} } }
-  const phoneCopy = () => { try { return JSON.parse(localStorage.getItem(PK)); } catch (e) { return null; } };
+  // The phone's copy lives in IndexedDB (localStorage is too small for photos and songs).
+  const hdb = new Promise((res) => { try { const r = indexedDB.open('xg-host', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+  let copyCache = null;
+  const copyReady = hdb.then((db) => new Promise((res) => {
+    const legacy = () => { try { return JSON.parse(localStorage.getItem(PK)); } catch (e) { return null; } };
+    if (!db) { copyCache = legacy(); return res(); }
+    const g = db.transaction('k').objectStore('k').get('backup'); g.onsuccess = () => { copyCache = g.result || legacy(); res(); }; g.onerror = () => { copyCache = legacy(); res(); };
+  }));
+  function saveLocalCopy(data) {
+    copyCache = data;
+    hdb.then((db) => { if (db) db.transaction('k', 'readwrite').objectStore('k').put(data, 'backup'); });
+  }
+  const phoneCopy = () => copyCache;
   let mirrorSig = '', mirrorT = 0, autoRestored = false;
   function mirrorQs() {
+    if (!S || !S.quizQs) return;
+    copyReady.then(mirrorQs2);
+  }
+  function mirrorQs2() {
     if (!S || !S.quizQs) return;
     const pc = phoneCopy();
     if (S.qsDefault && pc && pc.quizQs && pc.quizQs.length && !autoRestored) { autoRestored = true; cmd('restore', { data: pc }); return; }

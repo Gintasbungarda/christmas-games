@@ -9,9 +9,9 @@ window.CONFIG = {
   edition: '2027 edition',         // small line under it
   defaultKickoff: '17:00',         // used until you set a time on the host phone
   teamCount: 4,                    // 2, 3 or 4, can be changed on the host phone
-  players: ['Agnė', 'Tomas', 'Rūta', 'Mindaugas', 'Eglė', 'Darius', 'Ieva', 'Paulius', 'Gabija', 'Lukas', 'Vilma', 'Kęstutis'],
-  games: ['Quiz', 'Snowball Toss', 'Snowman Relay', 'Gift Wrap Race', 'Cookie Stack', 'Carol Charades'],
-  quizName: 'Quiz',                // a game with exactly this name is played as the quiz
+  players: ['Gintas', 'Paulina ir Unė', 'Justė', 'Saulius', 'Adomas', 'Kristupas', 'Indrė', 'Gustavas', 'Vida', 'Laimutė', 'Meilė', 'Danguolė', 'Andrius'],
+  games: ['(Š)protmūšis', 'Game 2', 'Game 3', 'Game 4', 'Game 5', 'Game 6'],
+  quizName: '(Š)protmūšis',                // a game with exactly this name is played as the quiz
   quizDuration: 20,                // seconds per question
   quizMusicDuration: 40,
   multiRight: 10,
@@ -69,7 +69,7 @@ window.STR = {
   teamsReady: (n, total) => `{ ${n} of ${total} teams ready }`,
   // Quiz
   quizEyebrow: (n, total) => `Round ${n} of ${total}`,
-  quizTitle: 'Quiz',
+  quizTitle: '(Š)protmūšis',
   quizIntro: (n, sec) => `{ ${n} questions · ${sec} seconds each · faster = more points }`,
   quizQ: (n, total) => `Question ${n} of ${total}`,
   quizOrder: 'Put in the right order',

@@ -39,7 +39,24 @@
   let audioEl = null;
   const idb = new Promise((res) => { try { const r = indexedDB.open('xg-audio', 1); r.onupgradeneeded = () => r.result.createObjectStore('a'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
   const addUrl = (id, buf) => { audioUrls[id] = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); };
-  idb.then((db) => { if (!db) return; const st = db.transaction('a').objectStore('a'); const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { addUrl(c.key, c.value); c.continue(); } }; });
+  /* Photos in questions are big: they live in IndexedDB too; localStorage only keeps a short "idb:id" pointer. */
+  const imgStore = {};
+  const hashStr = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + str.length.toString(36); };
+  function packImgs(key, val) {
+    if (key === 'img' && typeof val === 'string' && val.startsWith('data:')) {
+      const id = hashStr(val);
+      if (!imgStore[id]) { imgStore[id] = val; idb.then((db) => { if (db) db.transaction('a', 'readwrite').objectStore('a').put(val, 'img:' + id); }); }
+      return 'idb:' + id;
+    }
+    return val;
+  }
+  function resolveImgs() {
+    if (typeof S === 'undefined' || !S || !Array.isArray(S.quizQs)) return;
+    let changed = false;
+    S.quizQs.forEach((q) => { if (typeof q.img === 'string' && q.img.startsWith('idb:') && imgStore[q.img.slice(4)]) { q.img = imgStore[q.img.slice(4)]; changed = true; } });
+    if (changed && typeof broadcast === 'function') broadcast();
+  }
+  idb.then((db) => { if (!db) return; const st = db.transaction('a').objectStore('a'); const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { if (String(c.key).startsWith('img:')) imgStore[String(c.key).slice(4)] = c.value; else addUrl(c.key, c.value); c.continue(); } else setTimeout(resolveImgs, 0); }; });
   function storeAudio(id, buf) {
     if (!/^[a-z0-9]{6,24}$/.test(String(id || '')) || !buf || !(buf.byteLength > 1000 && buf.byteLength < 4e6)) return;
     addUrl(id, buf);
@@ -82,7 +99,7 @@
     return cleanQuiz(CONFIG.quiz);
   }
   let lastQsCopy = '';
-  function copyQs() { try { const j = JSON.stringify(S.quizQs); if (j !== lastQsCopy && j !== JSON.stringify(cleanQuiz(CONFIG.quiz))) { localStorage.setItem('xg-quizqs', j); lastQsCopy = j; } } catch (e) {} }
+  function copyQs() { try { const j = JSON.stringify(S.quizQs, packImgs); if (j !== lastQsCopy && j !== JSON.stringify(cleanQuiz(CONFIG.quiz))) { localStorage.setItem('xg-quizqs', j); lastQsCopy = j; } } catch (e) {} }
   function cleanQuiz(list) {
     const out = [];
     (Array.isArray(list) ? list : []).slice(0, 60).forEach((x) => {
@@ -104,7 +121,7 @@
       }
       if (x.type === 'image') {
         const img = String(x.img || '');
-        if (!(/^assets\/[a-z0-9._-]+$/i.test(img) || (/^data:image\/(jpeg|png|webp);base64,/.test(img) && img.length < 900000))) return;
+        if (!(/^assets\/[a-z0-9._-]+$/i.test(img) || /^idb:[a-z0-9]+$/.test(img) || (/^data:image\/(jpeg|png|webp);base64,/.test(img) && img.length < 900000))) return;
         q.img = img;
       }
       if (x.type === 'music') { q.tune = XG.TUNES[x.tune] ? x.tune : 'silent'; if (/^[a-z0-9]{6,24}$/.test(String(x.aud || ''))) q.aud = x.aud; }
@@ -135,10 +152,13 @@
   try { S = JSON.parse(localStorage.getItem(SAVE_KEY)) || freshState(); } catch (e) { S = freshState(); }
   if (!S || S.v !== 1) S = freshState();
   if (!Array.isArray(S.quizQs) || JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz))) S.quizQs = defaultQs();
+  const OLD_SAMPLE = 'Agnė|Tomas|Rūta|Mindaugas|Eglė|Darius|Ieva|Paulius|Gabija|Lukas|Vilma|Kęstutis';
+  if (Array.isArray(S.players) && S.players.join('|') === OLD_SAMPLE && !S.draw) S.players = CONFIG.players.slice();
+  if (Array.isArray(S.games)) S.games = S.games.map((g) => (g === 'Quiz' ? CONFIG.quizName : g));
   if (!S.rounds.length && Array.isArray(S.games) && !S.games.includes(CONFIG.quizName)) S.games.unshift(CONFIG.quizName);
   if (S.quiz === undefined) S.quiz = null;
   if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
-  function save() { copyQs(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { copyQs(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S, packImgs)); } catch (e) { console.warn('save failed', e); } }
 
   function makeTeams(n) {
     return TEAM_DEFAULTS.slice(0, n).map((d, i) => ({
