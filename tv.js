@@ -154,8 +154,11 @@
   if (!Array.isArray(S.quizQs) || JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz))) S.quizQs = defaultQs();
   const OLD_SAMPLE = 'Agnė|Tomas|Rūta|Mindaugas|Eglė|Darius|Ieva|Paulius|Gabija|Lukas|Vilma|Kęstutis';
   if (Array.isArray(S.players) && S.players.join('|') === OLD_SAMPLE && !S.draw) S.players = CONFIG.players.slice();
-  if (Array.isArray(S.games)) S.games = S.games.map((g) => (g === 'Quiz' ? CONFIG.quizName : g));
-  if (!S.rounds.length && Array.isArray(S.games) && !S.games.includes(CONFIG.quizName)) S.games.unshift(CONFIG.quizName);
+  // The quiz round is recognised by name, ignoring capitals, accents and punctuation ("Quiz" and "(š)Protmūšis" both count).
+  const normName = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const isQuizName = (g) => { const n = normName(g); return n === normName(CONFIG.quizName) || n === 'quiz'; };
+  if (Array.isArray(S.games)) S.games = S.games.map((g) => (isQuizName(g) ? CONFIG.quizName : g));
+  if (!S.rounds.length && Array.isArray(S.games) && !S.games.some(isQuizName)) S.games.unshift(CONFIG.quizName);
   if (S.quiz === undefined) S.quiz = null;
   if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
   function save() { copyQs(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S, packImgs)); } catch (e) { console.warn('save failed', e); } }
@@ -403,7 +406,7 @@
     if (!S.teams.length) return;
     const next = S.rounds.length; // the next unplayed game
     if (next >= S.games.length) return;
-    if (S.games[next] === CONFIG.quizName && S.quizQs.length) { startQuiz(); return; }
+    if (isQuizName(S.games[next]) && S.quizQs.length) { startQuiz(); return; }
     S.round = next;
     go('intro', { cascade: true });
   }
