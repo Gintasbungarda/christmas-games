@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas games · TV</title>
+<link rel="preload" href="fonts/DMSerifDisplay-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Unbounded-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="tv.css">
+</head>
+<body>
+<div id="stage">
+  <div id="bg"><div id="glow"></div><div id="vignette"></div></div>
+  <canvas id="snow" width="1920" height="1080"></canvas>
+  <div id="screens"></div>
+  <div id="cascade"></div>
+  <div id="status" class="hidden"></div>
+</div>
+<div id="tapStart">
+  <div class="tap-inner">
+    <div class="eyebrow" id="tapEyebrow"></div>
+    <div class="tap-title" id="tapTitle"></div>
+    <div class="caption" id="tapSub"></div>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="shared.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

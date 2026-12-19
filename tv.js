@@ -1,0 +1,758 @@
+/* Christmas games · TV page.
+   The TV is the source of truth: it keeps the night's state, saves it in localStorage,
+   and phones (host + captains) talk to it over PeerJS. */
+(() => {
+  const { $, el, esc, sounds, tileUrl, TILE_ORDER, SYMBOLS, COLORS, TEAM_DEFAULTS } = XG;
+  const P = XG.hashParams();
+  const ROOM = (P.r || '').toUpperCase();
+  const HOST_KEY = P.k || '';
+  if (!ROOM || !HOST_KEY) {
+    document.body.innerHTML = '<p style="font:32px sans-serif;color:#F2EFE6;padding:96px">This TV link is missing its room code. Open the start page and use the TV link from there.</p>';
+    return;
+  }
+  const SAVE_KEY = 'xg-tv-' + ROOM;
+
+  /* ---------------- stage scaling ---------------- */
+  const stage = $('#stage');
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${s}) translate(-50%, -50%)`;
+    stage.style.transformOrigin = '0 0';
+    stage.style.left = '50%'; stage.style.top = '50%';
+    stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+    stage.style.transformOrigin = '50% 50%';
+  }
+  addEventListener('resize', fit); fit();
+
+  /* ---------------- state ---------------- */
+  const now = () => Date.now();
+  function kickoffFrom(hhmm) {
+    const [h, m] = String(hhmm).split(':').map(Number);
+    const d = new Date(); d.setHours(h, m, 0, 0);
+    // A time more than 6 hours in the past means tomorrow.
+    if (d.getTime() < now() - 6 * 3600e3) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+  function freshState() {
+    return {
+      v: 1,
+      stage: 'countdown',
+      kickoff: kickoffFrom(CONFIG.defaultKickoff),
+      kickoffSet: false,
+      players: CONFIG.players.slice(),
+      games: CONFIG.games.slice(),
+      teamCount: CONFIG.teamCount === 2 ? 2 : 4,
+      teams: [],
+      draw: null,          // { order:[{name, team}], startedAt }
+      round: -1,           // index into games of the current/last round
+      rounds: [],          // [{ game, scores:[...] }]
+      podium: 0,           // reveal step
+      seq: 0,
+    };
+  }
+  let S;
+  try { S = JSON.parse(localStorage.getItem(SAVE_KEY)) || freshState(); } catch (e) { S = freshState(); }
+  if (!S || S.v !== 1) S = freshState();
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+
+  function makeTeams(n) {
+    return TEAM_DEFAULTS.slice(0, n).map((d, i) => ({
+      id: i, symbol: d.symbol, color: d.color, name: STR.team(SYMBOLS[d.symbol].label),
+      members: [], key: XG.randomCode(10), ready: false,
+    }));
+  }
+  const teamColor = (t) => COLORS[t.color].hex;
+  const totals = () => S.teams.map((t, i) => S.rounds.reduce((a, r) => a + (r.scores[i] || 0), 0));
+
+  /* ---------------- transport ---------------- */
+  const clients = new Map(); // peerId -> {role, team}
+  function publicState() {
+    const s = JSON.parse(JSON.stringify(S));
+    s.teams.forEach((t) => delete t.key);
+    s.now = now();
+    return s;
+  }
+  function broadcast() {
+    const msg = { t: 'state', s: publicState() };
+    clients.forEach((c, id) => host.send(id, msg));
+  }
+  const host = XG.createHost(ROOM, {
+    onStatus(st) {
+      const box = $('#status');
+      if (st === 'online') box.classList.add('hidden');
+      else { box.textContent = st === 'taken' ? 'Waiting for the old TV tab to close…' : 'Reconnecting…'; box.classList.remove('hidden'); }
+    },
+    onConnect() {},
+    onDisconnect(id) { clients.delete(id); },
+    onMessage(id, m) {
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'hello') {
+        if (m.role === 'host' && m.key === HOST_KEY) clients.set(id, { role: 'host' });
+        else if (m.role === 'captain' && S.teams[m.team] && S.teams[m.team].key === m.key) clients.set(id, { role: 'captain', team: m.team });
+        else { host.send(id, { t: 'denied' }); return; }
+        host.send(id, { t: 'state', s: publicState() });
+        return;
+      }
+      const c = clients.get(id);
+      if (!c) return;
+      if (c.role === 'host') hostCmd(m);
+      else if (c.role === 'captain') captainCmd(c.team, m);
+    },
+  });
+  setInterval(() => clients.forEach((c, id) => host.send(id, { t: 'ping', now: now() })), 3000);
+
+  function commit() { S.seq++; save(); broadcast(); }
+
+  /* ---------------- commands ---------------- */
+  function hostCmd(m) {
+    switch (m.c) {
+      case 'setKickoff':
+        if (!/^\d{1,2}:\d{2}$/.test(m.hhmm || '')) return;
+        S.kickoff = kickoffFrom(m.hhmm); S.kickoffSet = true;
+        if (S.stage === 'countdown') { zeroed = false; show('countdown'); }
+        commit(); break;
+      case 'startGames':
+        if (S.stage !== 'countdown') return;
+        S.kickoff = Math.min(S.kickoff, now());
+        go('gameon', { cascade: true }); break;
+      case 'setPlayers':
+        if (!Array.isArray(m.players)) return;
+        S.players = m.players.map((s) => String(s).trim()).filter(Boolean).slice(0, 40);
+        if (S.stage === 'roster') renderRoster();
+        commit(); break;
+      case 'setGames':
+        if (!Array.isArray(m.games)) return;
+        S.games = m.games.map((s) => String(s).trim()).filter(Boolean).slice(0, 30);
+        commit(); break;
+      case 'setTeamCount':
+        if (m.n !== 2 && m.n !== 4) return;
+        if (S.teams.length && S.stage !== 'roster' && S.stage !== 'countdown' && S.stage !== 'gameon') return;
+        S.teamCount = m.n; commit(); break;
+      case 'showRoster': go('roster'); break;
+      case 'startDraw': startDraw(); break;
+      case 'startRound': startRound(); break;
+      case 'saveScores': saveScores(m.scores); break;
+      case 'startPodium': S.podium = 0; go('podium'); podiumStep(); break;
+      case 'revealNext': if (S.stage === 'podium') podiumStep(); break;
+      case 'goto': gotoStage(m.stage); break;
+      case 'undoRound':
+        if (S.rounds.length) { S.rounds.pop(); S.round = S.rounds.length - 1; commit(); if (S.stage === 'results' || S.stage === 'standings') go('standings'); }
+        break;
+      case 'reset': S = freshState(); zeroed = false; save(); show('countdown'); broadcast(); break;
+    }
+  }
+  function captainCmd(ti, m) {
+    const t = S.teams[ti];
+    if (!t) return;
+    if (m.c === 'setTeam') {
+      if (typeof m.name === 'string') t.name = m.name.trim().slice(0, 18) || t.name;
+      if (m.color && COLORS[m.color]) t.color = m.color;
+      if (m.symbol && SYMBOLS[m.symbol] && !S.teams.some((o) => o !== t && o.symbol === m.symbol)) t.symbol = m.symbol;
+      if (m.ready) t.ready = true;
+      if (m.ready === false) t.ready = false;
+      if (S.stage === 'captains') renderCaptains(ti);
+      if (m.ready) sounds.pop();
+      commit();
+    }
+  }
+  function gotoStage(st) {
+    const ok = ['countdown', 'gameon', 'roster', 'teams', 'captains', 'intro', 'results', 'standings', 'final'];
+    if (!ok.includes(st)) return;
+    if ((st === 'teams' || st === 'captains') && !S.teams.length) return;
+    if ((st === 'intro') && S.round < 0) return;
+    if ((st === 'results') && !S.rounds.length) return;
+    if (st === 'final') { S.podium = S.teams.length; go('podium'); return; }
+    if (st === 'countdown') zeroed = false;
+    go(st);
+  }
+
+  /* ---------------- flow ---------------- */
+  let autoTimer = null;
+  function go(stageName, opt = {}) {
+    clearTimeout(autoTimer);
+    S.stage = stageName;
+    commit();
+    if (opt.cascade) cascade(() => show(stageName, true), stripFor(stageName));
+    else show(stageName, true);
+    if (stageName === 'gameon') autoTimer = setTimeout(() => { if (S.stage === 'gameon') go('roster'); }, 7000);
+  }
+  const stripFor = (st) => st === 'gameon' || st === 'intro';
+
+  function shuffle(a) {
+    a = a.slice();
+    const r = new Uint32Array(a.length); crypto.getRandomValues(r);
+    for (let i = a.length - 1; i > 0; i--) { const j = r[i] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function startDraw() {
+    if (!S.players.length) return;
+    if (!['roster', 'gameon', 'countdown', 'teams'].includes(S.stage)) return;
+    S.teams = makeTeams(S.teamCount);
+    const order = shuffle(S.players);
+    // Balanced: team order is shuffled for every "lap" so no team always gets the first pick.
+    let lap = [];
+    S.draw = { order: order.map((name, i) => {
+      if (i % S.teamCount === 0) lap = shuffle([...Array(S.teamCount).keys()]);
+      const team = lap[i % S.teamCount];
+      S.teams[team].members.push(name);
+      return { name, team };
+    }), startedAt: now() };
+    S.rounds = []; S.round = -1;
+    S.stage = 'drawing';
+    commit();
+    runDraw();
+  }
+  function startRound() {
+    if (!S.teams.length) return;
+    const next = S.rounds.length; // the next unplayed game
+    if (next >= S.games.length) return;
+    S.round = next;
+    go('intro', { cascade: true });
+  }
+  function saveScores(scores) {
+    if (!Array.isArray(scores) || S.round < 0) return;
+    const clean = S.teams.map((t, i) => Math.max(-9999, Math.min(99999, Math.round(Number(scores[i]) || 0))));
+    const entry = { game: S.games[S.round] || '', scores: clean, at: now() };
+    if (S.rounds.length > S.round) S.rounds[S.round] = entry; else S.rounds.push(entry);
+    go('results');
+    autoTimer = setTimeout(() => { if (S.stage === 'results') go('standings'); }, 10000);
+  }
+  function podiumStep() {
+    S.podium = Math.min(S.podium + 1, S.teams.length + 1);
+    commit();
+    renderPodium(true);
+  }
+
+  /* ---------------- rendering ---------------- */
+  const screens = $('#screens');
+  let current = null;
+  const glowAt = { countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [1250, -120], teams: [410, -200], captains: [410, -200], results: [410, -200], standings: [410, 40], podium: [760, -200] };
+  function show(name, animate) {
+    const g = glowAt[name] || [1000, 260];
+    $('#glow').style.left = g[0] + 'px'; $('#glow').style.top = g[1] + 'px';
+    const sec = el('section', { class: 'screen', 'data-s': name });
+    const old = current;
+    current = sec;
+    screens.append(sec);
+    const r = renderers[name];
+    if (r) r(sec, animate);
+    requestAnimationFrame(() => requestAnimationFrame(() => sec.classList.add('on')));
+    if (old) { old.classList.remove('on'); setTimeout(() => old.remove(), 700); }
+    snow.frozen = false;
+  }
+
+  const strip = (n) => {
+    const s = el('div', { class: 'strip' });
+    for (let i = 0; i < n; i++) {
+      const k = TILE_ORDER[i % TILE_ORDER.length];
+      const t = el('div', { class: 't' });
+      t.style.backgroundImage = tileUrl[k];
+      if (i >= 10) t.style.transform = 'rotate(90deg)';
+      s.append(t);
+    }
+    return s;
+  };
+  const heading = (eyebrow, title) => el('div', { class: 'heading' }, el('div', { class: 'eyebrow' }, eyebrow), el('div', { class: 'title' }, title));
+  const foot = (text) => el('div', { class: 'foot caption' }, text);
+  const mascotImg = (sym) => el('img', { src: SYMBOLS[sym].img, alt: '' });
+
+  const renderers = {};
+
+  /* Countdown */
+  let zeroed = false;
+  renderers.countdown = (sec) => {
+    const group = (label, id) => el('div', { class: 'cd-group' },
+      el('div', { class: 'eyebrow' }, label),
+      el('div', { class: 'cd-digits', id }, el('div', { class: 'digit' }, el('span', {}, '0')), el('div', { class: 'digit' }, el('span', {}, '0'))));
+    const colon = () => el('div', { class: 'colon' }, el('i'), el('i'));
+    sec.append(
+      el('div', { class: 'cd-timer' }, group(STR.hours, 'cdH'), colon(), group(STR.minutes, 'cdM'), colon(), group(STR.seconds, 'cdS')),
+      el('div', { class: 'cd-caption caption', id: 'cdCaption' }),
+      strip(10),
+      el('div', { class: 'cd-fish' }, el('img', { src: 'assets/fish.webp', alt: '' })),
+    );
+    lastShown = '';
+    tick();
+  };
+  let lastShown = '';
+  function setDigits(id, v) {
+    const s = String(v).padStart(2, '0');
+    const box = document.getElementById(id);
+    if (!box) return;
+    box.children[0].firstChild.textContent = s[0];
+    box.children[1].firstChild.textContent = s[1];
+  }
+  function tick() {
+    if (S.stage === 'countdown' && current && current.dataset.s === 'countdown') {
+      const left = Math.max(0, S.kickoff - now());
+      const total = Math.ceil(left / 1000);
+      const h = Math.min(99, Math.floor(total / 3600)), m = Math.floor(total / 60) % 60, s = total % 60;
+      const key = `${h}:${m}:${s}`;
+      if (key !== lastShown) {
+        lastShown = key;
+        setDigits('cdH', h); setDigits('cdM', m); setDigits('cdS', s);
+        const d = new Date(S.kickoff);
+        const cap = $('#cdCaption');
+        if (cap) cap.textContent = STR.kickoffCaption(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
+        if (total === 0 && !zeroed) {
+          zeroed = true;
+          snow.frozen = true;
+          setTimeout(() => sounds.softBell(), 600);
+          broadcast();
+        } else if (total > 0 && total <= 10) sounds.tickSoft();
+      }
+    }
+  }
+  setInterval(tick, 200);
+
+  /* Game on + Game intro */
+  function fitHeadline(h) {
+    requestAnimationFrame(() => {
+      const max = 1600;
+      const w = h.scrollWidth;
+      if (w > max) h.style.fontSize = Math.floor(240 * max / w) + 'px';
+    });
+  }
+  renderers.gameon = (sec, animate) => {
+    const h = el('div', { class: 'headline' }, CONFIG.eventName);
+    const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, CONFIG.eventEyebrow), h, el('div', { class: 'caption' }, CONFIG.edition));
+    sec.append(msg, strip(12));
+    fitHeadline(h);
+    if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+  };
+  renderers.intro = (sec, animate) => {
+    const h = el('div', { class: 'headline' }, S.games[S.round] || '');
+    const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.roundOf(S.round + 1, S.games.length)), h, el('div', { class: 'caption' }, STR.getReady));
+    sec.append(msg, strip(12));
+    fitHeadline(h);
+    if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+  };
+
+  /* Roster + drawing */
+  function rosterTop(n) {
+    // Centre the chip block vertically a little when there are only a few rows.
+    return 353;
+  }
+  function renderRoster() {
+    if (!current || current.dataset.s !== 'roster') return;
+    const box = current.querySelector('.roster');
+    box.replaceChildren(...S.players.map((p) => el('div', { class: 'chip' }, p)));
+  }
+  renderers.roster = (sec) => {
+    sec.append(heading(STR.gamesEyebrow, STR.whoIsPlaying), el('div', { class: 'roster', style: `top:${rosterTop()}px` }), foot(STR.waitingForDraw));
+    sec.querySelector('.heading').style.top = '140px';
+    current = sec; renderRoster();
+  };
+  renderers.drawing = (sec) => {
+    const chips = S.draw ? S.draw.order.map(() => null) : [];
+    const box = el('div', { class: 'roster drawing', style: `top:${rosterTop()}px` });
+    // Keep the roster in its original typed order so people can find their name.
+    S.players.forEach((p) => box.append(el('div', { class: 'chip', 'data-name': p }, p)));
+    sec.append(heading(STR.gamesEyebrow, STR.drawing), box,
+      el('div', { class: 'target' }, el('img', { alt: '' }), el('div', { class: 'tpill' })),
+      foot(''));
+    sec.querySelector('.heading').style.top = '140px';
+  };
+  let drawRun = 0;
+  async function runDraw() {
+    const run = ++drawRun;
+    show('drawing', true);
+    const sec = current;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await wait(1200);
+    const per = Math.max(700, Math.min(1300, 14000 / S.draw.order.length));
+    const used = new Set();
+    for (const { name, team } of S.draw.order) {
+      if (run !== drawRun) return;
+      const chip = Array.from(sec.querySelectorAll('.chip')).find((c) => c.dataset.name === name && !used.has(c));
+      used.add(chip);
+      sec.querySelectorAll('.chip.current').forEach((c) => { c.classList.remove('current'); c.classList.add('picked'); });
+      const t = S.teams[team];
+      if (chip) {
+        chip.classList.add('current');
+        chip.prepend(el('i', { class: 'cdot', style: `background:${teamColor(t)}` }));
+      }
+      const tg = sec.querySelector('.target');
+      tg.classList.remove('show');
+      tg.querySelector('img').src = SYMBOLS[t.symbol].img;
+      const pill = tg.querySelector('.tpill');
+      pill.textContent = t.name; pill.style.setProperty('--tc', teamColor(t));
+      void tg.offsetWidth; tg.classList.add('show');
+      sec.querySelector('.foot').textContent = STR.pickedTo(name, t.name);
+      sounds.tick();
+      await wait(per);
+    }
+    if (run !== drawRun) return;
+    sec.querySelectorAll('.chip.current').forEach((c) => { c.classList.remove('current'); c.classList.add('picked'); });
+    await wait(500);
+    // Teams forming: names drop into the cards one by one.
+    S.stage = 'teams'; commit();
+    show('teams', 'forming');
+    const tsec = current;
+    await wait(900);
+    const filled = S.teams.map(() => 0);
+    for (const { name, team } of S.draw.order) {
+      if (run !== drawRun) return;
+      const slot = tsec.querySelectorAll(`.card[data-t="${team}"] .member`)[filled[team]++];
+      if (slot) { slot.textContent = name; slot.classList.remove('slot'); slot.classList.add('in'); }
+      sounds.pop();
+      await wait(380);
+    }
+    await wait(600);
+    if (run !== drawRun) return;
+    tsec.querySelector('.title').textContent = STR.teamsSet;
+    tsec.querySelector('.foot').textContent = STR.goodLuck;
+    sounds.fanfareLong();
+    await wait(7000);
+    if (run !== drawRun || S.stage !== 'teams') return;
+    go('captains', { cascade: true });
+  }
+
+  /* Team cards */
+  function cardsTop(cardH) { return Math.max(260, Math.round((1080 - cardH) / 2) - 10); }
+  function teamCard(t, i, parts) {
+    const c = el('div', { class: 'card', 'data-t': i, style: `--tc:${teamColor(t)}` });
+    if (parts.place) c.append(parts.place);
+    c.append(el('div', { class: 'dot' }), el('div', { class: 'mascot' }, mascotImg(t.symbol)), el('div', { class: 'tname' }, t.name));
+    (parts.after || []).forEach((p) => c.append(p));
+    return c;
+  }
+  renderers.teams = (sec, mode) => {
+    const forming = mode === 'forming';
+    const maxM = Math.max(1, ...S.teams.map((t) => t.members.length));
+    const cardH = 32 + 14 + 20 + 170 + 20 + 40 + 20 + maxM * 54 - 10 + 32;
+    const row = el('div', { class: 'cards', style: `top:${Math.max(260, Math.min(280, 1000 - cardH - 80))}px` });
+    S.teams.forEach((t, i) => {
+      const mem = el('div', { class: 'members' });
+      for (let k = 0; k < maxM; k++) {
+        const name = forming ? '' : (t.members[k] || '');
+        mem.append(el('div', { class: 'member' + (name ? '' : ' slot'), style: !forming && !t.members[k] ? 'visibility:hidden' : '' }, name));
+      }
+      if (forming) Array.from(mem.children).forEach((m, k) => { if (k >= t.members.length) m.style.visibility = 'hidden'; });
+      const c = teamCard(t, i, { after: [mem] });
+      c.style.height = cardH + 'px';
+      c.classList.add('enter'); c.style.animationDelay = i * 90 + 'ms';
+      row.append(c);
+    });
+    sec.append(heading(STR.gamesEyebrow, forming ? STR.teamsForming : STR.teamsSet), row, foot(forming ? '' : STR.goodLuck));
+  };
+
+  /* Captain setup */
+  function captainUrl(i) {
+    const base = location.href.replace(/[^/]*$/, '');
+    return `${base}captain.html#r=${ROOM}&t=${i}&k=${S.teams[i].key}`;
+  }
+  renderers.captains = (sec) => {
+    const row = el('div', { class: 'cards', style: 'top:250px' });
+    S.teams.forEach((t, i) => row.append(captainCard(t, i)));
+    sec.append(heading(STR.gamesEyebrow, ''), row, foot(''));
+    updateCaptainHeader(sec);
+  };
+  function captainCard(t, i, fresh) {
+    const slot = el('div', { class: 'slotbox' });
+    if (t.ready) slot.append(el('div', { class: 'badge' + (fresh ? ' in' : '') }, el('i'), STR.ready));
+    else slot.append(el('div', { class: 'qr', html: XG.qrSvg(captainUrl(i)) }), el('div', { class: 'scanlbl' }, STR.scanToCustomize));
+    const c = teamCard(t, i, { after: [slot] });
+    c.style.height = '600px';
+    return c;
+  }
+  function updateCaptainHeader(sec) {
+    const n = S.teams.filter((t) => t.ready).length;
+    sec.querySelector('.title').textContent = n === S.teams.length ? STR.everyoneReady : n ? STR.gettingReady : STR.captainSetup;
+    sec.querySelector('.foot').textContent = STR.teamsReady(n, S.teams.length);
+  }
+  function renderCaptains(i) {
+    if (!current || current.dataset.s !== 'captains') return;
+    const old = current.querySelector(`.card[data-t="${i}"]`);
+    if (old) old.replaceWith(captainCard(S.teams[i], i, true));
+    updateCaptainHeader(current);
+  }
+
+  /* Round results */
+  renderers.results = (sec) => {
+    const r = S.rounds[S.round] || S.rounds[S.rounds.length - 1];
+    if (!r) return;
+    const idx = S.teams.map((t, i) => i).sort((a, b) => r.scores[b] - r.scores[a]);
+    const row = el('div', { class: 'cards', style: 'top:250px' });
+    let place = 0, lastScore = null;
+    idx.forEach((i, k) => {
+      if (r.scores[i] !== lastScore) { place = k + 1; lastScore = r.scores[i]; }
+      const t = S.teams[i];
+      const score = el('div', { class: 'score' }, '0');
+      const c = teamCard(t, i, {
+        place: el('div', { class: 'place' + (place === 1 ? ' lead' : '') }, STR.place(place)),
+        after: [score, el('div', { class: 'plabel' }, STR.points)],
+      });
+      c.style.height = '580px';
+      c.classList.add('enter'); c.style.animationDelay = (idx.length - 1 - k) * 220 + 'ms';
+      row.append(c);
+      countUp(score, r.scores[i], 1200, 300 + (idx.length - 1 - k) * 220);
+    });
+    sec.append(heading(STR.roundResults(S.rounds.indexOf(r) + 1), r.game), row, foot(STR.nextRoundSoon));
+    setTimeout(() => sounds.big(), 300);
+  };
+  function countUp(node, to, dur, delay) {
+    const start = performance.now() + delay;
+    const step = (t) => {
+      const p = Math.max(0, Math.min(1, (t - start) / dur));
+      const e = 1 - Math.pow(1 - p, 3);
+      node.textContent = Math.round(to * e);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* Overall standings: tile race */
+  const TRACK_X = 320, TRACK_MAX = 1288;
+  renderers.standings = (sec, animate) => {
+    const tot = totals();
+    const last = S.rounds[S.rounds.length - 1];
+    const prev = tot.map((v, i) => v - (last ? last.scores[i] || 0 : 0));
+    const max = Math.max(1, ...tot);
+    const widthFor = (v) => 72 + Math.max(0, v) / max * (TRACK_MAX - 72);
+    const n = S.teams.length;
+    const gapY = n > 2 ? 184 : 200;
+    const top0 = n > 2 ? 330 : 440;
+    const lanes = el('div', { class: 'lanes' });
+    const leaderScore = Math.max(...tot);
+    const rows = S.teams.map((t, i) => {
+      const tiles = el('div', { class: 'tiles' });
+      for (let k = 0; k < 20; k++) { const ti = el('i'); ti.style.backgroundImage = tileUrl[['quarter', 'diagonal', 'arcs', 'leaf', 'halfmoon', 'sprigs', 'snowflake'][(k + i * 3) % 7]]; tiles.append(ti); }
+      const track = el('div', { class: 'track' }, tiles);
+      const token = el('div', { class: 'token' }, el('div', { class: 'lglow' }), el('div', { class: 'ring' }, mascotImg(t.symbol)),
+        el('div', { class: 'tscore' }, String(animate ? prev[i] : tot[i])), el('div', { class: 'delta' }), el('div', { class: 'lead' }, STR.leading));
+      const lane = el('div', { class: 'lane', style: `top:${top0 + i * gapY}px;--tc:${teamColor(t)}` },
+        el('div', { class: 'lname' }, SYMBOLS[t.symbol].label), el('div', { class: 'rest' }), track,
+        el('div', { class: 'prev', style: `left:${TRACK_X + widthFor(prev[i]) - 38}px` }), token);
+      const w0 = animate ? widthFor(prev[i]) : widthFor(tot[i]);
+      track.style.width = w0 + 'px';
+      token.style.left = TRACK_X + w0 + 'px';
+      if (!animate && tot[i] === leaderScore && leaderScore > 0) lane.classList.add('leader');
+      lanes.append(lane);
+      return { lane, track, token, i };
+    });
+    const afterN = S.rounds.length;
+    sec.append(heading(STR.afterRound(afterN, S.games.length), STR.overallStandings), lanes);
+    sec.querySelector('.heading').style.top = '64px';
+    if (!animate || !last) return;
+    // Tokens advance one at a time: lowest round score first, highest last.
+    const order = rows.slice().sort((a, b) => (last.scores[a.i] || 0) - (last.scores[b.i] || 0));
+    let delay = 1200;
+    order.forEach(({ lane, track, token, i }) => {
+      const d = last.scores[i] || 0;
+      setTimeout(() => {
+        const w = widthFor(tot[i]);
+        const opts = { duration: 1100, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' };
+        track.animate([{ width: track.style.width }, { width: w + 'px' }], opts);
+        token.animate([{ left: token.style.left }, { left: TRACK_X + w + 'px' }], opts);
+        track.style.width = w + 'px'; token.style.left = TRACK_X + w + 'px';
+        countUp(token.querySelector('.tscore'), tot[i], 1100, 0);
+        const delta = token.querySelector('.delta');
+        delta.textContent = (d >= 0 ? '+' : '') + d;
+        delta.classList.add('show');
+        setTimeout(() => delta.classList.remove('show'), 7000);
+        d > 0 ? sounds.medium() : sounds.tick();
+      }, delay);
+      delay += 1500;
+    });
+    setTimeout(() => {
+      rows.forEach(({ lane, i }) => { if (tot[i] === leaderScore && leaderScore > 0) lane.classList.add('leader'); });
+    }, delay);
+  };
+
+  /* Podium */
+  function ranking() {
+    const tot = totals();
+    return S.teams.map((t, i) => i).sort((a, b) => tot[b] - tot[a]).map((i) => ({ i, t: S.teams[i], score: tot[i] }));
+  }
+  renderers.podium = (sec) => { renderPodium(false, sec); };
+  function renderPodium(animate, sec) {
+    sec = sec || current;
+    if (!sec || sec.dataset.s !== 'podium') return;
+    sec.replaceChildren();
+    const rank = ranking();
+    const n = rank.length;
+    const step = S.podium;
+    if (step <= 0) {
+      sec.append(heading(STR.finalResults, ''), foot(''));
+      return;
+    }
+    if (step <= n) {
+      const place = n - step + 1; // 4th, 3rd, 2nd, 1st
+      const { t, score } = rank[place - 1];
+      const tc = teamColor(t);
+      const conf = el('div', { class: 'confetti' });
+      const count = 4 * step + (place === 1 ? 8 : 0);
+      for (let k = 0; k < count; k++) {
+        const sz = [8, 12, 16, 20][k % 4];
+        const x = [300, 1600, 220, 1700, 420, 1500, 700, 1200, 150, 1770, 550, 1360, 900, 1020, 260, 1660, 120, 1800, 640, 1280, 380, 1540, 980, 820][k % 24];
+        const y = [160, 190, 500, 460, 740, 740, 130, 130, 660, 620, 840, 840, 110, 840, 320, 320, 420, 240, 880, 900, 240, 560, 60, 70][k % 24];
+        conf.append(el('i', { style: `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;background:${k % 3 === 0 ? tc : 'rgba(242,239,230,.8)'};opacity:${k % 3 === 0 ? .7 : .8};animation-delay:${-k * .37}s` }));
+      }
+      const body = el('div', { class: 'spot', style: `--tc:${tc}` },
+        el('div', { class: 'halo' }), el('div', { class: 'ring' }), el('div', { class: 'rdot' }),
+        el('div', { class: 'pmascot' }, mascotImg(t.symbol)),
+        el('div', { class: 'pname' }, t.name),
+        el('div', { class: 'pscore' }, String(score)),
+        el('div', { class: 'plabel' }, STR.points),
+        conf);
+      if (animate) Array.from(body.children).forEach((c, k) => { if (!c.classList.contains('confetti')) { c.classList.add('reveal'); c.style.animationDelay = (k * 70) + 'ms'; } });
+      const titleEl = el('div', { class: 'spot' }, el('div', { class: 'ptitle' }, STR.placeTitle(place)));
+      const eb = el('div', { class: 'heading' }, el('div', { class: 'eyebrow' }, STR.finalResults));
+      sec.append(eb, body, titleEl, foot(place === 1 ? STR.champions : ''));
+      if (animate) { sounds.drumroll(1.2); setTimeout(() => (place === 1 ? sounds.fanfareLong() : sounds.medium()), 1200); }
+      return;
+    }
+    // Final standings list
+    const rows = el('div', { class: 'rows' });
+    rank.forEach(({ t, score }, k) => {
+      const r = el('div', { class: 'row' + (k === 0 ? ' win' : ''), style: `--tc:${teamColor(t)}` },
+        el('div', { class: 'rank' }, String(k + 1)), el('div', { class: 'rm' }, mascotImg(t.symbol)),
+        el('div', { class: 'rname' }, t.name), el('div', { class: 'rs' }, el('b', {}, String(score)), el('small', {}, STR.points)));
+      if (animate) { r.classList.add('enter'); r.style.animationDelay = k * 120 + 'ms'; }
+      rows.append(r);
+    });
+    const hd = heading(STR.finalResults, STR.finalStandings);
+    hd.querySelector('.title').style.fontSize = '64px';
+    sec.append(hd, rows, foot(STR.newChampion));
+    rows.style.top = (n <= 2 ? 360 : 290) + 'px';
+    if (animate) sounds.jingleBells();
+  }
+
+  /* ---------------- tile cascade ---------------- */
+  const cas = $('#cascade');
+  function seeded(seed) { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647; }
+  let cascading = false;
+  function cascade(swap, keepStrip) {
+    if (cascading) { swap(); return; }
+    cascading = true;
+    snow.frozen = true;
+    const rnd = seeded(20261225);
+    const abstract = ['quarter', 'diagonal', 'halfmoon', 'arcs', 'leaf', 'wreath'];
+    const icons = ['sparkle', 'gift', 'sprigs', 'snowflake'];
+    const cols = 12, rows = 7, top = 1080 - rows * 160;
+    const cx = 960, cy = 540;
+    const tiles = [];
+    cas.replaceChildren();
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const fromBottom = rows - 1 - r;
+        let kind, rot;
+        if (fromBottom === 0) { kind = TILE_ORDER[c % 10]; rot = c >= 10 ? 90 : 0; }
+        else { kind = rnd() < 0.78 ? abstract[Math.floor(rnd() * abstract.length)] : icons[Math.floor(rnd() * icons.length)]; rot = Math.floor(rnd() * 4) * 90; }
+        const t = el('div', { class: 'tile' });
+        t.style.left = c * 160 + 'px'; t.style.top = top + r * 160 + 'px';
+        t.style.backgroundImage = tileUrl[kind];
+        t.style.transform = `rotate(${rot}deg)`;
+        t.style.opacity = '0';
+        cas.append(t);
+        const dx = (c * 160 + 80 - cx) / 1.6, dy = top + r * 160 + 80 - cy;
+        tiles.push({ t, c, fromBottom, rot, dist: Math.sqrt(dx * dx + dy * dy) });
+      }
+    }
+    // Wave rises: bottom-left to top-right.
+    let lastClack = 0, maxDelay = 0;
+    tiles.forEach((o) => {
+      const delay = (o.c * 0.55 + o.fromBottom) * 40;
+      maxDelay = Math.max(maxDelay, delay);
+      const tilt = (o.c + o.fromBottom) % 2 ? 14 : -14;
+      o.t.animate([
+        { opacity: 0, transform: `rotate(${o.rot + tilt}deg) scale(.4)` },
+        { opacity: 1, transform: `rotate(${o.rot}deg) scale(1)` },
+      ], { duration: 520, delay, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'forwards' });
+      setTimeout(() => {
+        const n = performance.now();
+        if (n - lastClack > 40) { lastClack = n; sounds.clack(delay / 900); }
+      }, delay);
+    });
+    const covered = maxDelay + 520;
+    setTimeout(() => sounds.whoosh(), covered - 150);
+    setTimeout(() => {
+      swap();
+      setTimeout(() => {
+        // Reveal: shrink out radially from the centre.
+        const maxD = Math.max(...tiles.map((o) => o.dist));
+        tiles.forEach((o) => {
+          if (keepStrip && o.fromBottom === 0) return;
+          const delay = (o.dist / maxD) * 450;
+          o.t.animate([
+            { opacity: 1, transform: `rotate(${o.rot}deg) scale(1)` },
+            { opacity: 0, transform: `rotate(${o.rot + 10}deg) scale(0)` },
+          ], { duration: 420, delay, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+        });
+        setTimeout(() => sounds.horn(), 250);
+        setTimeout(() => { cas.replaceChildren(); cascading = false; snow.frozen = false; }, 1000);
+      }, 600);
+    }, covered);
+  }
+
+  /* ---------------- snow ---------------- */
+  const snow = { frozen: false };
+  (() => {
+    const cv = $('#snow');
+    const ctx = cv.getContext('2d');
+    const layers = [
+      { n: 56, r: [1.6, 2.8], a: 0.33, speed: 14, blur: 0 },
+      { n: 27, r: [4, 6.5], a: 0.44, speed: 30, blur: 1 },
+      { n: 5, r: [12, 17], a: 0.22, speed: 60, blur: 8 },
+    ];
+    // Pre-render soft flake sprites so the TV browser never blurs per frame.
+    const sprite = (rad, blur, a) => {
+      const s = Math.ceil(rad * 2 + blur * 4 + 4);
+      const c = document.createElement('canvas'); c.width = c.height = s;
+      const g = c.getContext('2d');
+      const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, rad + blur * 2);
+      const inner = blur ? Math.max(0, rad - blur) / (rad + blur * 2) : rad / (rad + 0.6);
+      grd.addColorStop(0, `rgba(242,240,229,${a})`);
+      grd.addColorStop(Math.min(.98, inner), `rgba(242,240,229,${a})`);
+      grd.addColorStop(1, 'rgba(242,240,229,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, s, s);
+      return c;
+    };
+    const flakes = [];
+    layers.forEach((L, li) => {
+      for (let i = 0; i < L.n; i++) {
+        const r = L.r[0] + Math.random() * (L.r[1] - L.r[0]);
+        flakes.push({ L, li, x: Math.random() * 1920, y: Math.random() * 1080, r, img: sprite(r, L.blur, L.a), ph: Math.random() * 6.28, sw: 8 + Math.random() * 18 });
+      }
+    });
+    let last = performance.now();
+    function frame(t) {
+      const dt = Math.min(0.05, (t - last) / 1000); last = t;
+      ctx.clearRect(0, 0, 1920, 1080);
+      for (const f of flakes) {
+        if (!snow.frozen) {
+          f.y += f.L.speed * dt;
+          f.ph += dt * 0.6;
+          if (f.y > 1100) { f.y = -30; f.x = Math.random() * 1920; }
+        }
+        const x = f.x + Math.sin(f.ph) * f.sw;
+        ctx.drawImage(f.img, x - f.img.width / 2, f.y - f.img.height / 2);
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+
+  /* ---------------- start ---------------- */
+  $('#tapEyebrow').textContent = CONFIG.eventEyebrow;
+  $('#tapTitle').textContent = STR.startTv;
+  $('#tapSub').textContent = STR.startTvSub;
+  function begin() {
+    const ov = $('#tapStart');
+    if (ov.classList.contains('hidden')) return;
+    XG.unlockAudio();
+    ov.classList.add('hidden');
+  }
+  $('#tapStart').addEventListener('click', begin);
+  addEventListener('keydown', begin);
+
+  // Resume where we left off (no animations on reload).
+  const resumeStage = S.stage === 'drawing' ? 'teams' : S.stage;
+  if (S.stage === 'drawing') { S.stage = 'teams'; save(); }
+  if (resumeStage === 'countdown' && S.kickoff <= now()) zeroed = true;
+  show(resumeStage, false);
+
+  // Test hook for the headless checks.
+  window.__xg = { get S() { return S; }, hostCmd, captainCmd, show, cascade };
+})();

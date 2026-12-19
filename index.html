@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D6B3E">
+<title>Christmas games</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="phone.css">
+<style>
+  .linkbox { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+  .linkbox code { display: block; font: 400 12px/18px ui-monospace, monospace; color: rgba(242,239,230,.8); word-break: break-all; }
+  .qrwrap { width: 200px; height: 200px; margin: 20px auto 0; padding: 12px; border-radius: 20px; background: var(--snow); }
+  .qrwrap svg { width: 100%; height: 100%; display: block; }
+  .row2 { display: flex; gap: 8px; } .row2 .btn { height: 48px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="view center" style="padding-top:40px">
+    <div class="eyebrow" id="eb"></div>
+    <div class="title" id="tt"></div>
+    <div class="body">Open the TV link on the TV, and the host link on your phone. Keep both links: they always open the same game.</div>
+
+    <label class="lbl" style="text-align:left">1 · TV link</label>
+    <div class="card linkbox"><code id="tvLink"></code><div class="row2"><a class="btn" id="tvOpen" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Open on this screen</a><button class="btn ghost" data-copy="tvLink">Copy</button></div></div>
+
+    <label class="lbl" style="text-align:left">2 · Host phone link</label>
+    <div class="card linkbox"><div class="qrwrap" id="hostQr"></div><code id="hostLink"></code><div class="row2"><a class="btn" id="hostOpen" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Open</a><button class="btn ghost" data-copy="hostLink">Copy</button></div></div>
+
+    <div class="spacer"></div>
+    <div class="actions">
+      <button class="link" id="newRoom">Make new links (starts a fresh game)</button>
+      <div class="upnext">Room <b id="roomCode"></b></div>
+    </div>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="shared.js"></script>
+<script>
+  const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
+  document.getElementById('eb').textContent = CONFIG.eventEyebrow;
+  document.getElementById('tt').textContent = CONFIG.eventName;
+  function load(fresh) {
+    let r = null;
+    try { r = JSON.parse(localStorage.getItem('xg-room')); } catch (e) {}
+    if (fresh || !r) { r = { room: XG.randomCode(6), key: XG.randomCode(12) }; localStorage.setItem('xg-room', JSON.stringify(r)); }
+    const tv = `${base}tv.html#r=${r.room}&k=${r.key}`;
+    const host = `${base}host.html#r=${r.room}&k=${r.key}`;
+    tvLink.textContent = tv; tvOpen.href = tv;
+    hostLink.textContent = host; hostOpen.href = host;
+    hostQr.innerHTML = XG.qrSvg(host);
+    roomCode.textContent = r.room;
+  }
+  load(false);
+  newRoom.onclick = () => { if (confirm('Make new links? The old TV and host links stop working together.')) load(true); };
+  document.querySelectorAll('[data-copy]').forEach((b) => b.onclick = async () => {
+    const t = document.getElementById(b.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch (e) { prompt('Copy this link', t); }
+    setTimeout(() => (b.textContent = 'Copy'), 1500);
+  });
+</script>
+</body>
+</html>
