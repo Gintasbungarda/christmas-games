@@ -988,7 +988,7 @@
         const t = S.teams[i];
         const row = el('div', { class: 'qrow', style: `--tc:${teamColor(t)}` },
           el('span', { class: 'qpl' }, String(k + 1)),
-          el('span', { class: 'qnm' }, el('i'), el('span', {}, t.name)),
+          el('span', { class: 'qnm' }, mascotImg(t.symbol), el('span', {}, t.name)),
           el('div', { class: 'qbar' }, el('div', { class: 'qfill', style: `width:${Math.max(4, (q.scores[i] / max) * 100)}%` })),
           el('span', { class: 'qsc' }, String(q.scores[i])));
         row.style.animationDelay = (order.length - 1 - k) * 220 + 'ms';
@@ -1057,7 +1057,7 @@
     S.teams.forEach((t, i) => {
       const g = q.gained[i] || 0;
       chips.append(el('div', { class: 'qchip' + (q.answers[i] && !reveal ? ' done' : '') + (reveal && g > 0 ? ' won' : ''), 'data-t': i, style: `--tc:${teamColor(t)}` },
-        el('i'), el('span', {}, t.name),
+        mascotImg(t.symbol), el('span', {}, t.name),
         reveal ? el('b', {}, g > 0 ? '+' + g : '0') : el('u', {}, '✓'),
         reveal ? el('small', {}, String(q.scores[i] || 0)) : null));
     });
