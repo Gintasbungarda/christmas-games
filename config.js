@@ -13,6 +13,7 @@ window.CONFIG = {
   games: ['Quiz', 'Snowball Toss', 'Snowman Relay', 'Gift Wrap Race', 'Cookie Stack', 'Carol Charades'],
   quizName: 'Quiz',                // a game with exactly this name is played as the quiz
   quizDuration: 20,                // seconds per question
+  quizBoardAfter: 5,
   quizBase: 20,                    // points for a correct answer; each full second left adds 1
   // Starting questions. You can change, add, reorder and delete them on the host phone
   // (Menu > Quiz questions). Types: choice, music, image, text. bonus = double points.
@@ -54,6 +55,8 @@ window.STR = {
   captainSetup: 'Captains, scan your code',
   gettingReady: 'Getting ready…',
   everyoneReady: "Everyone's ready!",
+  quizBoardEyebrow: (a, b) => `After question ${a} of ${b}`,
+  quizBoardTitle: 'Standings',
   paused: 'Game paused',
   captainCodes: 'Captain codes',
   scanToReconnect: '{ Scan to reconnect }',

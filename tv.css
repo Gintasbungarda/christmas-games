@@ -224,3 +224,20 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .qans .qn { font: 300 24px/32px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: rgba(242, 239, 230, .8); }
 .qans .qa { display: block; margin-top: 6px; font: 400 40px/48px var(--serif); color: var(--snow); }
 #codes { z-index: 9; background: linear-gradient(180deg, var(--top), var(--bottom)); }
+
+.qboard { position: absolute; left: 240px; right: 240px; top: 300px; display: flex; flex-direction: column; gap: 24px; }
+.qrow { display: flex; align-items: center; gap: 32px; animation: qrise .7s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes qrise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.qpl { width: 56px; font: 400 56px/1 var(--serif); text-align: center; color: rgba(242,239,230,.8); }
+.qbar { flex: 1; height: 96px; border-radius: 48px; background: rgba(242,239,230,.08); overflow: hidden; }
+.qfill { height: 100%; border-radius: 48px; background: color-mix(in srgb, var(--tc) 55%, #0B2A17); border: 3px solid var(--tc); display: flex; align-items: center; gap: 20px; padding: 0 36px; min-width: 120px; box-sizing: border-box; }
+.qfill i { width: 20px; height: 20px; border-radius: 50%; background: var(--tc); flex: none; }
+.qfill span { font: 400 36px/1 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qsc { width: 140px; font: 400 72px/1 var(--serif); text-align: right; }
+
+.qnm { width: 400px; flex: none; display: flex; align-items: center; gap: 20px; font: 400 36px/1 var(--sans); }
+.qnm i { width: 20px; height: 20px; border-radius: 50%; background: var(--tc); flex: none; }
+.qnm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qfill { padding: 0; min-width: 40px; }
+.qboard { left: 160px; right: 160px; }
+.qrow { gap: 24px; }

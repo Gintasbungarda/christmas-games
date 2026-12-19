@@ -110,12 +110,12 @@
     if (!q || S.stage !== 'quiz') return null;
     const Q = S.quizQs[q.idx];
     const v = { paused: !!S.codes, phase: q.phase, idx: q.idx, total: S.quizQs.length, dur: q.dur, name: S.teams[ti] ? S.teams[ti].name : '' };
-    if (Q && (q.phase === 'q' || q.phase === 'reveal')) {
+    if (Q && (q.phase === 'q' || q.phase === 'reveal' || q.phase === 'board')) {
       v.type = Q.type; v.q = Q.q; v.bonus = !!Q.bonus; v.options = Q.type === 'text' ? null : Q.options; v.startAt = q.startAt;
       const a = q.answers[ti];
       v.answered = !!a; v.mine = a ? a.a : null;
     }
-    if (q.phase === 'reveal') {
+    if (q.phase === 'reveal' || q.phase === 'board') {
       v.correct = Q.type === 'text' ? Q.answers[0] : Q.correct;
       v.correctText = Q.type === 'text' ? Q.answers[0] : Q.options[Q.correct];
       v.gained = q.gained[ti] || 0; v.ok = (q.gained[ti] || 0) > 0; v.total = q.scores[ti] || 0;
@@ -773,6 +773,11 @@
     const q = S.quiz;
     if (S.stage !== 'quiz' || !q || q.phase === 'q' || q.phase === 'done' || S.codes) return;
     if (q.phase === 'reveal' && q.idx + 1 >= S.quizQs.length) { finishQuiz(); return; }
+    // Standings table after question 5 (CONFIG.quizBoardAfter), then carry on.
+    const ba = CONFIG.quizBoardAfter || 5;
+    if (q.phase === 'reveal' && q.idx + 1 === ba && q.idx + 1 < S.quizQs.length) {
+      q.phase = 'board'; commit(); show('quiz', true); sounds.softBell(); setTimeout(() => sounds.medium(), 200); return;
+    }
     q.idx++; q.phase = 'q'; q.startAt = now(); q.answers = {}; q.gained = [];
     commit();
     show('quiz', true);
@@ -849,6 +854,23 @@
         el('div', { class: 'headline' }, STR.quizTitle), el('div', { class: 'caption' }, STR.quizIntro(S.quizQs.length, q.dur)));
       sec.append(msg, strip(12));
       if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+      return;
+    }
+    if (q.phase === 'board') {
+      const order = S.teams.map((t, i) => i).sort((a, b) => q.scores[b] - q.scores[a]);
+      const max = Math.max(1, ...q.scores);
+      const rows = el('div', { class: 'qboard' });
+      order.forEach((i, k) => {
+        const t = S.teams[i];
+        const row = el('div', { class: 'qrow', style: `--tc:${teamColor(t)}` },
+          el('span', { class: 'qpl' }, String(k + 1)),
+          el('span', { class: 'qnm' }, el('i'), el('span', {}, t.name)),
+          el('div', { class: 'qbar' }, el('div', { class: 'qfill', style: `width:${Math.max(4, (q.scores[i] / max) * 100)}%` })),
+          el('span', { class: 'qsc' }, String(q.scores[i])));
+        row.style.animationDelay = (order.length - 1 - k) * 220 + 'ms';
+        rows.append(row);
+      });
+      sec.append(el('div', { class: 'heading' }, el('div', { class: 'eyebrow' }, STR.quizBoardEyebrow(q.idx + 1, S.quizQs.length)), el('div', { class: 'title' }, STR.quizBoardTitle)), rows);
       return;
     }
     const Q = S.quizQs[q.idx];

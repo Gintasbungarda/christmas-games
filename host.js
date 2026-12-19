@@ -284,11 +284,15 @@
         upnext: 'The TV reveals on its own when time is up or everyone has answered',
       });
     }
+    if (q.phase === 'board') return screen({
+      eyebrow: `After question ${q.idx + 1} of ${n}`, title: 'Standings are on the TV', body: 'Let everyone look, then continue.', extra: [list],
+      primary: `Start question ${q.idx + 2}`, onPrimary: () => cmd('quizNext'), upnext: `Up next: question ${q.idx + 2}`,
+    });
     const last = q.idx + 1 >= n;
     const ans = Q.type === 'text' ? Q.answers[0] : Q.options[Q.correct];
     return screen({
       eyebrow: `Question ${q.idx + 1} of ${n}`, title: ans, body: 'The correct answer. Scores are on the TV.', extra: [list],
-      primary: last ? 'Finish the quiz' : 'Next question', onPrimary: () => cmd('quizNext'),
+      primary: last ? 'Finish the quiz' : q.idx + 1 === (CONFIG.quizBoardAfter || 5) ? 'Show the standings' : 'Next question', onPrimary: () => cmd('quizNext'),
       upnext: last ? 'Up next: the quiz result on the TV' : `Up next: question ${q.idx + 2}`,
     });
   }
