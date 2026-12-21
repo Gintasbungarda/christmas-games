@@ -670,11 +670,10 @@
     const th = el('textarea', { spellcheck: 'false' }); th.value = (S.themes || []).map((n, i) => n + ' | ' + ((S.themeGames || [])[i] || n)).join('\n');
     return screen({
       center: false, eyebrow: 'Before the night', title: 'Players and games',
-      body: 'One per line. Games play in this order.',
-      extra: [el('label', { class: 'lbl' }, 'Players'), pl, el('label', { class: 'lbl' }, 'Games'), gm, el('label', { class: 'lbl' }, 'Themes: one per line as  Theme | Game name  (up to 6)'), th],
+      body: 'The quiz is always first. After it, the leading team picks a theme and that theme\'s game is played.',
+      extra: [el('label', { class: 'lbl' }, 'Players'), pl, el('label', { class: 'lbl' }, 'Themes: one per line as  Theme | Game name  (up to 6)'), th],
       primary: 'Save', onPrimary: () => {
         cmd('setPlayers', { players: pl.value.split('\n') });
-        cmd('setGames', { games: gm.value.split('\n') });
         cmd('setThemes', { themes: th.value.split('\n') });
         local = null; render(true);
       },

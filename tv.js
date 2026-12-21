@@ -295,6 +295,8 @@
       case 'setThemes':
         if (!Array.isArray(m.themes)) return;
         { const p = parseThemes(m.themes); S.themes = p.th; S.themeGames = p.gm; }
+        // The game list follows the themes: the quiz first, then one game per theme (picks overwrite these names).
+        { const played = S.rounds.length; const keep = S.games.slice(0, Math.max(1, played)); const rest = S.themeGames.filter((g) => !keep.includes(g)); S.games = keep.concat(rest).slice(0, 30); }
         commit(); break;
       case 'pickTheme': pickTheme('host', m.i); break;
       case 'setTeamCount':
