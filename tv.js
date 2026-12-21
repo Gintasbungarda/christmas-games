@@ -185,6 +185,11 @@
   let S;
   try { S = JSON.parse(localStorage.getItem(SAVE_KEY)) || freshState(); } catch (e) { S = freshState(); }
   if (!S || S.v !== 1) S = freshState();
+  // Placeholder theme/game names from an older build are replaced by the real ones in config.js (once, before any theme game was played).
+  if (Array.isArray(S.themes) && (S.themes.some((n) => /^Theme \d/.test(n)) || (S.themeGames || []).some((n) => /^Game \d/.test(n))) && (S.rounds || []).length <= 1) {
+    const p = parseThemes(CONFIG.themes); S.themes = p.th; S.themeGames = p.gm;
+    S.games = [CONFIG.quizName || (CONFIG.games || [])[0]].concat(p.gm).filter(Boolean);
+  }
   if (!Array.isArray(S.quizQs) || JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz))) S.quizQs = defaultQs();
   const OLD_SAMPLE = 'Agnė|Tomas|Rūta|Mindaugas|Eglė|Darius|Ieva|Paulius|Gabija|Lukas|Vilma|Kęstutis';
   if (Array.isArray(S.players) && S.players.join('|') === OLD_SAMPLE && !S.draw) S.players = CONFIG.players.slice();

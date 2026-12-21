@@ -10,7 +10,7 @@ window.CONFIG = {
   defaultKickoff: '17:00',         // used until you set a time on the host phone
   teamCount: 4,                    // 2, 3 or 4, can be changed on the host phone
   players: ['Gintas', 'Paulina ir Unė', 'Justė', 'Saulius', 'Adomas', 'Kristupas', 'Indrė', 'Gustavas', 'Vida', 'Laimutė', 'Meilė', 'Danguolė', 'Andrius'],
-  games: ['(Š)protmūšis', 'Game 2', 'Game 3', 'Game 4', 'Game 5', 'Game 6'],
+  games: ['(Š)protmūšis', 'Twerk IT OUT', "Pita Beer Pong'as", 'EmojiMedia', 'Rėk Muč Pūstukas', 'SkaičOK', 'Kalėdų eilutė'],
   quizName: '(Š)protmūšis',                // a game with exactly this name is played as the quiz
   quizDuration: 20,                // seconds per question
   quizMusicDuration: 40,
@@ -74,7 +74,7 @@ window.CONFIG = {
     { emoji: '🤔😔, ❓🤷‍♀️, bet 🙋‍♂️(🥺💔)🫵 . ❤️🚫 vėl 🏃‍♀️,📍🌊＆💥⬇️', title: 'Jessica Shy – Žvaigždės', mult: 3 },
     { emoji: '😮😯😮😯😮🐌⬇️☀️', title: 'Karališka erdvė – Iš lėto leidžiasi saulė', mult: 1 },
   ],
-  themes: ['Theme 1 | Game 2', 'Theme 2 | Game 3', 'Theme 3 | Game 4', 'Theme 4 | Game 5', 'Theme 5 | Game 6', 'Theme 6 | Game 7'], // "Theme | Game name": the leader picks a theme, then its game is played
+  themes: ['Dideli užpakaliai | Twerk IT OUT', 'Pitagoras | Pita Beer Pong\'as', 'Emoji | EmojiMedia', 'Ho ho ho | Rėk Muč Pūstukas', '5 Klasės lygio | SkaičOK', 'Atmintis | Kalėdų eilutė'], // "Theme | Game name": the leader picks a theme, then its game is played
   quizBase: 20,                    // points for a correct answer; each full second left adds 1
   // Starting questions. You can change, add, reorder and delete them on the host phone
   // (Menu > Quiz questions). Types: choice, music, image, text. bonus = double points.
