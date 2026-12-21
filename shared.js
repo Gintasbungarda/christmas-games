@@ -174,10 +174,12 @@ const XG = (() => {
     }
     // Phones sleep their tabs. When the page comes back, check the link.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && (!sendFn || !conn || !conn.open)) connect();
+      if (document.visibilityState === 'visible' && (!sendFn || !conn || !conn.open || Date.now() - lastData > 4500)) connect();
     });
     // Heartbeat: the TV pings every 3 s. If we hear nothing for 9 s, redial.
     setInterval(() => { if (sendFn && Date.now() - lastData > 9000) connect(); }, 3000);
+    // Some phones wake without a visibility event: redial on focus, online and pageshow too.
+    ['focus', 'online', 'pageshow'].forEach((ev) => window.addEventListener(ev, () => { if (!sendFn || !conn || !conn.open || Date.now() - lastData > 4500) connect(); }));
     connect();
     return { send: (m) => sendFn && sendFn(m), reconnect: connect };
   }
@@ -571,7 +573,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '34';
+  const VERSION = '35';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   function checkVersion(tvVer) {
     if (!tvVer || tvVer === VERSION) return;
