@@ -670,27 +670,24 @@
 
 
   function mathScreen() {
-    const M = S.math, N = M.order.length, t = S.teams[M.order[M.k]];
-    const first = S.teams[M.order[0]].name;
+    const M = S.math, pts = CONFIG.mathPts || 3;
+    const board = el('div', { class: 'body', style: 'margin-top:16px' }, S.teams.map((x, i) => `${x.name}: ${M.correct[i] || 0} right`).join(' · '));
     if (M.phase === 'intro') return screen({
-      eyebrow: S.games[S.round] || '', title: `${N} teams, one by one`,
-      body: `${M.dur} seconds each, the same sums for every team. The captain types answers on their phone. ${CONFIG.mathPts || 3} points for each right answer, no penalty.`,
-      primary: `Next: ${first}`, onPrimary: () => cmd('mathNext'), upnext: `Up next: ${first} gets ready`,
+      eyebrow: S.games[S.round] || '', title: 'All teams at once',
+      body: `${M.dur} seconds. Every team gets the same sums. Captains type answers on their phones. ${pts} points for each right answer, no penalty.`,
+      primary: 'Get ready', onPrimary: () => cmd('mathNext'), upnext: 'Up next: captains get their phones ready',
     });
-    const sc = (i) => (M.correct[i] || 0) * (CONFIG.mathPts || 3);
-    const totals = el('div', { class: 'body', style: 'margin-top:16px' }, S.teams.map((x, i) => `${x.name}: ${sc(i)}`).join(' · '));
     if (M.phase === 'ready') return screen({
-      eyebrow: `Team ${M.k + 1} of ${N}`, title: t.name, body: 'Captain: have your phone ready. Press start when they are.',
-      extra: [totals], primary: 'Start the minute', onPrimary: () => cmd('mathNext'), upnext: 'The sums appear on the TV',
+      eyebrow: 'SkaičOK', title: 'Ready?', body: 'Tell the captains to have their phones ready, then start.',
+      primary: 'Start the minute', onPrimary: () => cmd('mathNext'), upnext: 'The sums appear on the TV',
     });
     if (M.phase === 'play') return screen({
-      eyebrow: `Team ${M.k + 1} of ${N}`, title: t.name, body: `${M.correct[M.order[M.k]]} right so far. The TV stops by itself when time is up.`,
-      extra: [totals], primary: null, upnext: 'Nothing to press now',
+      eyebrow: 'SkaičOK', title: 'Minute running', body: 'The TV stops by itself when time is up.',
+      extra: [board], primary: null, upnext: 'Nothing to press now',
     });
-    const last = M.k + 1 >= N, nx = last ? null : S.teams[M.order[M.k + 1]].name;
     return screen({
-      eyebrow: `Team ${M.k + 1} of ${N}`, title: `${t.name}: ${M.correct[M.order[M.k]]} right`, body: `+${sc(M.order[M.k])} points`,
-      extra: [totals], primary: last ? 'Show results' : `Next team: ${nx}`, onPrimary: () => cmd('mathNext'), upnext: last ? 'Up next: round results and standings' : `Up next: ${nx}`,
+      eyebrow: 'SkaičOK', title: 'Time is up', body: S.teams.map((x, i) => `${x.name}: ${M.correct[i] || 0} right = ${(M.correct[i] || 0) * pts}`).join('\n'),
+      primary: 'Show results', onPrimary: () => cmd('mathNext'), upnext: 'Up next: round results and standings',
     });
   }
 

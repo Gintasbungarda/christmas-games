@@ -103,7 +103,7 @@ window.STR = {
   emojiOut: 'OUT',
   emojiIntro: (n, s) => `${n} SONGS · ${s} SECONDS EACH`,
   emojiPoints: 'Points',
-  mathIntro: (s, p) => `${s} seconds per team · ${p} points for every right answer`,
+  mathIntro: (s, p) => `${s} seconds · all teams at once · ${p} points for every right answer`,
   mathReady: 'Get ready!',
   mathDone: 'Time is up!',
   turnsIntro: (n, per) => `${n} turns · ${per} for each team`,

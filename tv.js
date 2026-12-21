@@ -909,40 +909,37 @@
   };
 
 
-  /* ---------------- SkaičOK: one minute of sums per team, same questions for everyone ---------------- */
+  /* ---------------- SkaičOK: all teams solve the same sums at the same time ---------------- */
   const mathPts = () => CONFIG.mathPts || 3;
   const mathScores = () => S.teams.map((t, i) => ((S.math && S.math.correct[i]) || 0) * mathPts());
   const mathLeftMs = () => { const M = S.math; return Math.max(0, M.startAt + M.dur * 1000 - now()); };
-  const mathQ = () => { const qs = CONFIG.mathQs || []; return qs[S.math.q % qs.length]; };
+  const mathQ = (i) => { const qs = CONFIG.mathQs || []; return qs[S.math.q[i] % qs.length]; };
   function mathView(ti) {
     const M = S.math;
-    if (!M || S.stage !== 'math') return null;
-    const a = M.order[M.k];
-    return { phase: M.phase, active: a, mine: a === ti, name: a != null && S.teams[a] ? S.teams[a].name : '', startAt: M.startAt, dur: M.dur, q: M.q, correct: M.correct[ti] || 0, last: M.last, pts: mathPts(), paused: !!S.codes };
+    if (!M || S.stage !== 'math' || !S.teams[ti]) return null;
+    return { phase: M.phase, startAt: M.startAt, dur: M.dur, q: M.q[ti] || 0, correct: M.correct[ti] || 0, last: M.last[ti] || null, pts: mathPts(), paused: !!S.codes };
   }
   function startMath() {
     S.round = S.rounds.length;
-    S.math = { phase: 'intro', order: S.teams.map((t, i) => i), k: -1, q: 0, startAt: 0, dur: CONFIG.mathDuration || 60, correct: S.teams.map(() => 0), last: null };
+    S.math = { phase: 'intro', startAt: 0, dur: CONFIG.mathDuration || 60, q: S.teams.map(() => 0), correct: S.teams.map(() => 0), last: S.teams.map(() => null) };
     go('math', { cascade: true });
   }
   function mathNext() {
     const M = S.math;
     if (S.stage !== 'math' || !M || S.codes) return;
-    if (M.phase === 'intro') { M.k = 0; M.phase = 'ready'; }
-    else if (M.phase === 'ready') { M.phase = 'play'; M.q = 0; M.last = null; M.startAt = now(); }
-    else if (M.phase === 'done') {
-      if (M.k + 1 >= M.order.length) { saveScores(mathScores()); return; }
-      M.k++; M.phase = 'ready'; M.last = null;
-    } else return;
+    if (M.phase === 'intro') M.phase = 'ready';
+    else if (M.phase === 'ready') { M.phase = 'play'; M.startAt = now(); }
+    else if (M.phase === 'done') { saveScores(mathScores()); return; }
+    else return;
     commit(); show('math', true); sounds.softBell();
   }
   function mathAns(ti, v, q) {
     const M = S.math;
-    if (S.stage !== 'math' || !M || M.phase !== 'play' || S.codes || M.order[M.k] !== ti || q !== M.q || mathLeftMs() <= 0) return;
+    if (S.stage !== 'math' || !M || M.phase !== 'play' || S.codes || q !== M.q[ti] || mathLeftMs() <= 0) return;
     const n = Number(String(v).replace(',', '.').replace(/\s/g, ''));
-    const ok = Number.isFinite(n) && Math.abs(n - mathQ().a) < 1e-9;
+    const ok = Number.isFinite(n) && Math.abs(n - mathQ(ti).a) < 1e-9;
     if (ok) { M.correct[ti]++; sounds.pop(); } else sounds.tick();
-    M.q++; M.last = { ok, n: M.q };
+    M.q[ti]++; M.last[ti] = { ok, n: M.q[ti] };
     commit(); show('math', false);
   }
   renderers.math = (sec, animate) => {
@@ -956,31 +953,25 @@
       if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
       return;
     }
-    const ti = M.order[M.k], t = S.teams[ti], sc = mathScores();
-    const chips = el('div', { class: 'emchips' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === ti ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x.symbol), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, M.k > 0 || i === ti || M.correct[i] ? String(sc[i]) : '–'))));
-    if (M.phase === 'play') {
-      const left = Math.ceil(mathLeftMs() / 1000);
-      sec.append(el('div', { class: 'qhead eyebrow' }, t.name),
-        el('div', { class: 'empill', id: 'mtime' }, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`),
-        el('div', { class: 'mq' + (M.last ? (M.last.ok ? ' ok' : ' no') : '') }, mathQ().q + ' = ?'),
-        el('div', { class: 'tncap caption', style: 'top:700px' }, `${M.correct[ti]} ✓ · ${sc[ti]}`), chips);
-      return;
-    }
-    // ready / done
-    const done = M.phase === 'done';
-    sec.append(el('div', { class: 'qhead eyebrow' }, STR.turnOf(M.k + 1, M.order.length)),
-      el('div', { class: 'tnmascot' }, mascotImg(t.symbol)),
-      el('div', { class: 'tnname', style: `color:${teamColor(t)}` }, t.name),
-      el('div', { class: 'tncap caption' }, done ? STR.mathDone : STR.mathReady),
-      el('div', { class: 'tnpts' }, done ? '+' + sc[ti] : ''), chips);
-    if (animate) sec.querySelector('.tnname').animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+    const sc = mathScores(), left = Math.ceil(mathLeftMs() / 1000);
+    const cards = el('div', { class: 'mcards' }, ...S.teams.map((t, i) => {
+      let mid;
+      if (M.phase === 'play') { const qq = mathQ(i).q + ' = ?', fs = Math.max(48, Math.min(92, Math.floor(((1728 - 24 * (S.teams.length - 1)) / S.teams.length - 48) / (Math.min(qq.length, 12) * 0.56)))); mid = el('div', { class: 'msum' + (M.last[i] ? (M.last[i].ok ? ' ok' : ' no') : ''), style: `font-size:${fs}px` }, qq); }
+      else if (M.phase === 'ready') mid = el('div', { class: 'msum small' }, STR.mathReady);
+      else mid = el('div', { class: 'msum' }, '+' + sc[i]);
+      return el('div', { class: 'mcard', style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('div', { class: 'mname' }, t.name), mid,
+        el('div', { class: 'mcnt' }, M.phase === 'ready' ? '' : `${M.correct[i]} ✓${M.phase === 'play' ? ' · ' + sc[i] : ''}`));
+    }));
+    sec.append(el('div', { class: 'qhead eyebrow' }, M.phase === 'done' ? STR.mathDone : (S.games[S.round] || '')),
+      el('div', { class: 'empill', id: 'mtime' }, M.phase === 'play' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : `${Math.floor(M.dur / 60)}:${String(M.dur % 60).padStart(2, '0')}`), cards);
+    if (animate) cards.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
   };
   let lastMLeft = -1;
   setInterval(() => {
     const M = S.math;
     if (S.stage !== 'math' || !M || M.phase !== 'play' || S.codes) return;
     const ms = mathLeftMs();
-    if (ms <= 0) { M.phase = 'done'; M.last = null; commit(); show('math', true); sounds.fanfare ? sounds.fanfare() : sounds.medium(); return; }
+    if (ms <= 0) { M.phase = 'done'; commit(); show('math', true); sounds.fanfare ? sounds.fanfare() : sounds.medium(); return; }
     const left = Math.ceil(ms / 1000);
     if (left !== lastMLeft) {
       lastMLeft = left;

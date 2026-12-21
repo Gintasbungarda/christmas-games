@@ -97,10 +97,8 @@
     let v;
     if (z.phase === 'intro') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Get ready'), el('div', { class: 'title', style: 'font-size:48px;line-height:56px' }, 'SkaičOK'),
       el('div', { class: 'body' }, `One team at a time answers sums for ${z.dur} seconds. Each right answer is ${z.pts} points.`), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
-    else if (!z.mine) v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, z.phase === 'play' ? 'Now playing' : z.phase === 'done' ? 'Finished' : 'Get ready'), el('div', { class: 'title' }, z.name),
-      el('div', { class: 'body' }, 'Watch the TV. Your turn comes later.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
-    else if (z.phase === 'ready') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Your team is up'), el('div', { class: 'title' }, 'Get ready!'),
-      el('div', { class: 'body' }, 'The sums appear on the TV. Type each answer here and press Send.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    else if (z.phase === 'ready') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Get ready'), el('div', { class: 'title' }, 'Almost time!'),
+      el('div', { class: 'body' }, 'Your sums appear on the TV in your team card. Type each answer here and press Send.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
     else if (z.phase === 'done') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Time is up'), el('div', { class: 'big', style: 'font-size:96px' }, String(z.correct)),
       el('div', { class: 'body' }, `right answers · +${z.correct * z.pts} points`), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
     else {
@@ -150,7 +148,7 @@
   function render() {
     if (!S || !pick) return;
     if (S.mz) {
-      const z = S.mz, key = [z.phase, z.active, z.q, z.correct, z.paused].join('|');
+      const z = S.mz, key = [z.phase, z.q, z.correct, z.paused].join('|');
       if (mathShown && key === lastMKey) return;
       lastMKey = key; mathShown = true; clearInterval(qTimer); clearInterval(eTimer); clearInterval(mTimer); return renderMath();
     }
