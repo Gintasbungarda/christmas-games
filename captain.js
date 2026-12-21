@@ -10,6 +10,7 @@
 
   let S = null;
   let themeShown = false;
+  let mathShown = false, lastMKey = '', mTimer = null;
   let emojiShown = false, lastEKey = '', eTimer = null;
   let sentAns = null; // my last answer: survives a state message that was sent before the TV had it
   let step = 0; // 0 welcome, 1 name, 2 color, 3 symbol, 4 success
@@ -43,7 +44,7 @@
         pick = { name: t.name, color: t.color, symbol: t.symbol };
         step = t.ready ? 4 : 0;
         render();
-      } else if (S.ez || emojiShown || S.qz || S.stage === 'theme' || themeShown || step >= 2 || quizShown) render(); // taken colours/symbols and the quiz change live
+      } else if (S.mz || mathShown || S.ez || emojiShown || S.qz || S.stage === 'theme' || themeShown || step >= 2 || quizShown) render(); // taken colours/symbols and the quiz change live
     },
   });
   const send = (extra) => client.send({ t: 'cmd', c: 'setTeam', ...extra });
@@ -90,6 +91,33 @@
     app.replaceChildren(v);
   }
 
+  function renderMath() {
+    const z = S.mz, t = team(), hex = COLORS[t.color].hex;
+    const top = el('div', { class: 'qz-top', style: `--tc:${hex}` }, el('i'), el('span', {}, t.name));
+    let v;
+    if (z.phase === 'intro') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Get ready'), el('div', { class: 'title', style: 'font-size:48px;line-height:56px' }, 'SkaičOK'),
+      el('div', { class: 'body' }, `One team at a time answers sums for ${z.dur} seconds. Each right answer is ${z.pts} points.`), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    else if (!z.mine) v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, z.phase === 'play' ? 'Now playing' : z.phase === 'done' ? 'Finished' : 'Get ready'), el('div', { class: 'title' }, z.name),
+      el('div', { class: 'body' }, 'Watch the TV. Your turn comes later.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    else if (z.phase === 'ready') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Your team is up'), el('div', { class: 'title' }, 'Get ready!'),
+      el('div', { class: 'body' }, 'The sums appear on the TV. Type each answer here and press Send.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    else if (z.phase === 'done') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Time is up'), el('div', { class: 'big', style: 'font-size:96px' }, String(z.correct)),
+      el('div', { class: 'body' }, `right answers · +${z.correct * z.pts} points`), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    else {
+      const left = el('div', { class: 'big', style: 'font-size:64px;text-align:center' }, '');
+      const inp = el('input', { class: 'ans-in', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '?', style: 'width:100%;font-size:56px;text-align:center;padding:16px;border-radius:24px;border:3px solid #C9A45C;background:rgba(242,239,230,.1);color:#F2EFE6;box-sizing:border-box' });
+      const go2 = () => { const val = inp.value.trim(); if (!val) return; if (navigator.vibrate) navigator.vibrate(20); if (!client.send({ t: 'cmd', c: 'mathAns', v: val, q: z.q })) { alert('Reconnecting to the TV. Try again.'); return; } inp.value = ''; inp.disabled = true; };
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go2(); });
+      const fb = z.last ? el('div', { class: 'eyebrow', style: `text-align:center;color:${z.last.ok ? '#7BE0A0' : '#E0705F'}` }, z.last.ok ? '✓ Right!' : '✗ Not quite') : el('div', { class: 'eyebrow', style: 'text-align:center' }, 'Look at the TV');
+      v = el('div', { class: 'view center' }, top, left, el('div', { class: 'spacer' }), fb, el('div', { style: 'height:12px' }), inp, el('div', { style: 'height:16px' }), el('button', { class: 'btn', onclick: go2 }, 'Send'),
+        el('div', { class: 'body', style: 'margin-top:12px' }, `${z.correct} right so far`), el('div', { class: 'spacer' }));
+      const tick = () => { const s = Math.ceil(Math.max(0, z.startAt + z.dur * 1000 - tvNow()) / 1000); left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+      tick(); mTimer = setInterval(tick, 250);
+      setTimeout(() => inp.focus(), 50);
+    }
+    app.replaceChildren(v);
+  }
+
   function renderEmoji() {
     const z = S.ez, t = team(), hex = COLORS[t.color].hex;
     const top = el('div', { class: 'qz-top', style: `--tc:${hex}` }, el('i'), el('span', {}, t.name));
@@ -121,6 +149,12 @@
 
   function render() {
     if (!S || !pick) return;
+    if (S.mz) {
+      const z = S.mz, key = [z.phase, z.active, z.q, z.correct, z.paused].join('|');
+      if (mathShown && key === lastMKey) return;
+      lastMKey = key; mathShown = true; clearInterval(qTimer); clearInterval(eTimer); clearInterval(mTimer); return renderMath();
+    }
+    if (mathShown) { mathShown = false; lastMKey = ''; clearInterval(mTimer); }
     if (S.ez) {
       const z = S.ez, key = [z.phase, z.idx, z.buzzed, z.out, z.paused, z.gained].join('|');
       if (emojiShown && key === lastEKey) return;

@@ -192,6 +192,7 @@
   const normName = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const isQuizName = (g) => { const n = normName(g); return n === normName(CONFIG.quizName) || n === 'quiz'; };
   const isTurnsName = (g) => normName(g) === normName(CONFIG.turnsName || 'Rėk Muč Pūstukas');
+  const isMathName = (g) => normName(g) === normName(CONFIG.mathName || 'SkaičOK');
   const isEmojiName = (g) => normName(g) === normName(CONFIG.emojiName || 'EmojiMedia');
   const symbolFor = (g) => (CONFIG.gameSymbols || {})[normName(g)] || '';
   if (Array.isArray(S.games)) S.games = S.games.map((g) => (isQuizName(g) ? CONFIG.quizName : g));
@@ -201,6 +202,7 @@
   if ((S.emojiSongs.length === 2 && /On Fire/.test(S.emojiSongs[0].title)) || (S.emojiSongs.length === 6 && !S.emojiSongs.some((x) => x.mult) && /Sisters on Wire/.test(S.emojiSongs[0].title))) S.emojiSongs = JSON.parse(JSON.stringify(CONFIG.emojiSongs || [])); // replace the old placeholders
   if (S.emoji === undefined) S.emoji = null;
   if (S.turns === undefined) S.turns = null;
+  if (S.math === undefined) S.math = null;
   if (!Array.isArray(S.themes)) { S.themes = parseThemes(CONFIG.themes).th; S.themeGames = parseThemes(CONFIG.themes).gm; }
   if (!Array.isArray(S.themeGames) || S.themeGames.length !== S.themes.length) S.themeGames = S.themes.slice();
   if (!Array.isArray(S.themesUsed)) S.themesUsed = [];
@@ -230,7 +232,7 @@
     s.now = now();
     s.ver = XG.VERSION;
     s.leaders = leaders();
-    if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; delete s.emojiSongs; delete s.emoji; s.qz = quizView(c ? c.team : -1); s.ez = emojiView(c ? c.team : -1); }
+    if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; delete s.emojiSongs; delete s.emoji; delete s.math; s.mz = mathView(c ? c.team : -1); s.qz = quizView(c ? c.team : -1); s.ez = emojiView(c ? c.team : -1); }
     return s;
   }
   function quizView(ti) {
@@ -310,6 +312,7 @@
         commit(); break;
       case 'pickTheme': pickTheme('host', m.i); break;
       case 'setEmojiSongs': { if (!Array.isArray(m.songs)) return; S.emojiSongs = m.songs.map((x) => ({ emoji: String((x && x.emoji) || '').trim().slice(0, 200), title: String((x && x.title) || '').trim().slice(0, 100), mult: Math.min(5, Math.max(1, Number(x && x.mult) || 1)) })).filter((x) => x.emoji && x.title).slice(0, 40); commit(); break; }
+      case 'mathNext': mathNext(); break;
       case 'turnNext': turnNext(); break;
       case 'turnPts': turnPts(m.d); break;
       case 'emojiNext': emojiNext(); break;
@@ -375,6 +378,7 @@
     const gap = Math.max(0, now() - S.codes);
     if (S.quiz && S.quiz.phase === 'q') S.quiz.startAt += gap;
     if (S.emoji && S.emoji.phase === 'play') S.emoji.startAt += gap;
+    if (S.math && S.math.phase === 'play') S.math.startAt += gap;
     S.codes = 0;
     commit();
     if (S.quiz && S.quiz.phase === 'q' && S.teams.every((t, i) => S.quiz.answers[i])) setTimeout(quizReveal, 600);
@@ -386,6 +390,7 @@
     if (m.c === 'answer') { quizAnswer(ti, m.a); return; }
     if (m.c === 'pickTheme') { pickTheme(ti, m.i); return; }
     if (m.c === 'buzz') { emojiBuzz(ti); return; }
+    if (m.c === 'mathAns') { mathAns(ti, m.v, m.q); return; }
     if (m.c === 'setTeam') {
       if (typeof m.name === 'string') t.name = m.name.trim().slice(0, 22) || t.name;
       if (m.color && COLORS[m.color] && !S.teams.some((o) => o !== t && o.color === m.color)) t.color = m.color;
@@ -482,6 +487,7 @@
     if (isQuizName(S.games[next]) && S.quizQs.length) { startQuiz(); return; }
     if (isEmojiName(S.games[next]) && S.emojiSongs.length) { startEmoji(); return; }
     if (isTurnsName(S.games[next])) { startTurns(); return; }
+    if (isMathName(S.games[next]) && (CONFIG.mathQs || []).length) { startMath(); return; }
     S.round = next;
     go('intro', { cascade: true });
   }
@@ -521,7 +527,7 @@
   /* ---------------- rendering ---------------- */
   const screens = $('#screens');
   let current = null;
-  const glowAt = { turns: [410, -120], countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], emoji: [410, 40], theme: [410, 40], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
+  const glowAt = { turns: [410, -120], math: [410, -120], countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], emoji: [410, 40], theme: [410, 40], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
   function show(name, animate) {
     if (typeof clearDrawTimers === 'function') clearDrawTimers();
     if (typeof confetti !== 'undefined' && name !== 'podium') confetti.stop();
@@ -902,6 +908,87 @@
     if (chosen && lead.length) { /* highlight stays on the tile */ }
   };
 
+
+  /* ---------------- SkaičOK: one minute of sums per team, same questions for everyone ---------------- */
+  const mathPts = () => CONFIG.mathPts || 3;
+  const mathScores = () => S.teams.map((t, i) => ((S.math && S.math.correct[i]) || 0) * mathPts());
+  const mathLeftMs = () => { const M = S.math; return Math.max(0, M.startAt + M.dur * 1000 - now()); };
+  const mathQ = () => { const qs = CONFIG.mathQs || []; return qs[S.math.q % qs.length]; };
+  function mathView(ti) {
+    const M = S.math;
+    if (!M || S.stage !== 'math') return null;
+    const a = M.order[M.k];
+    return { phase: M.phase, active: a, mine: a === ti, name: a != null && S.teams[a] ? S.teams[a].name : '', startAt: M.startAt, dur: M.dur, q: M.q, correct: M.correct[ti] || 0, last: M.last, pts: mathPts(), paused: !!S.codes };
+  }
+  function startMath() {
+    S.round = S.rounds.length;
+    S.math = { phase: 'intro', order: S.teams.map((t, i) => i), k: -1, q: 0, startAt: 0, dur: CONFIG.mathDuration || 60, correct: S.teams.map(() => 0), last: null };
+    go('math', { cascade: true });
+  }
+  function mathNext() {
+    const M = S.math;
+    if (S.stage !== 'math' || !M || S.codes) return;
+    if (M.phase === 'intro') { M.k = 0; M.phase = 'ready'; }
+    else if (M.phase === 'ready') { M.phase = 'play'; M.q = 0; M.last = null; M.startAt = now(); }
+    else if (M.phase === 'done') {
+      if (M.k + 1 >= M.order.length) { saveScores(mathScores()); return; }
+      M.k++; M.phase = 'ready'; M.last = null;
+    } else return;
+    commit(); show('math', true); sounds.softBell();
+  }
+  function mathAns(ti, v, q) {
+    const M = S.math;
+    if (S.stage !== 'math' || !M || M.phase !== 'play' || S.codes || M.order[M.k] !== ti || q !== M.q || mathLeftMs() <= 0) return;
+    const n = Number(String(v).replace(',', '.').replace(/\s/g, ''));
+    const ok = Number.isFinite(n) && Math.abs(n - mathQ().a) < 1e-9;
+    if (ok) { M.correct[ti]++; sounds.pop(); } else sounds.tick();
+    M.q++; M.last = { ok, n: M.q };
+    commit(); show('math', false);
+  }
+  renderers.math = (sec, animate) => {
+    const M = S.math; if (!M) return;
+    const sy = symbolFor(S.games[S.round]);
+    if (M.phase === 'intro') {
+      const h = el('div', { class: 'headline' }, S.games[S.round] || '');
+      const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.roundOf(S.round + 1, S.games.length)), h, el('div', { class: 'caption' }, STR.mathIntro(M.dur, mathPts())));
+      if (sy) sec.append(el('img', { class: 'gsym', src: sy, alt: '' }));
+      sec.append(msg, strip(12)); fitHeadline(h);
+      if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+      return;
+    }
+    const ti = M.order[M.k], t = S.teams[ti], sc = mathScores();
+    const chips = el('div', { class: 'emchips' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === ti ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x.symbol), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, M.k > 0 || i === ti || M.correct[i] ? String(sc[i]) : '–'))));
+    if (M.phase === 'play') {
+      const left = Math.ceil(mathLeftMs() / 1000);
+      sec.append(el('div', { class: 'qhead eyebrow' }, t.name),
+        el('div', { class: 'empill', id: 'mtime' }, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`),
+        el('div', { class: 'mq' + (M.last ? (M.last.ok ? ' ok' : ' no') : '') }, mathQ().q + ' = ?'),
+        el('div', { class: 'tncap caption', style: 'top:700px' }, `${M.correct[ti]} ✓ · ${sc[ti]}`), chips);
+      return;
+    }
+    // ready / done
+    const done = M.phase === 'done';
+    sec.append(el('div', { class: 'qhead eyebrow' }, STR.turnOf(M.k + 1, M.order.length)),
+      el('div', { class: 'tnmascot' }, mascotImg(t.symbol)),
+      el('div', { class: 'tnname', style: `color:${teamColor(t)}` }, t.name),
+      el('div', { class: 'tncap caption' }, done ? STR.mathDone : STR.mathReady),
+      el('div', { class: 'tnpts' }, done ? '+' + sc[ti] : ''), chips);
+    if (animate) sec.querySelector('.tnname').animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+  };
+  let lastMLeft = -1;
+  setInterval(() => {
+    const M = S.math;
+    if (S.stage !== 'math' || !M || M.phase !== 'play' || S.codes) return;
+    const ms = mathLeftMs();
+    if (ms <= 0) { M.phase = 'done'; M.last = null; commit(); show('math', true); sounds.fanfare ? sounds.fanfare() : sounds.medium(); return; }
+    const left = Math.ceil(ms / 1000);
+    if (left !== lastMLeft) {
+      lastMLeft = left;
+      const p = current && current.querySelector('#mtime');
+      if (p) p.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+      if (left <= 5) sounds.tickSoft();
+    }
+  }, 150);
 
   /* ---------------- Live turn game (Rėk Muč Pūstukas): each team plays 3 turns, host enters points ---------------- */
   const turnTotals = () => { const T = S.turns; const tot = S.teams.map(() => 0); if (T) T.order.forEach((ti, k) => { tot[ti] += T.pts[k] || 0; }); return tot; };

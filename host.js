@@ -244,6 +244,7 @@
     if (st === 'quiz') return quizScreen();
     if (st === 'emoji' && S.emoji) return emojiScreen();
     if (st === 'turns' && S.turns) return turnsScreen();
+    if (st === 'math' && S.math) return mathScreen();
     if (st === 'captains') {
       const ready = S.teams.filter((t) => t.ready).length;
       return screen({
@@ -667,6 +668,31 @@
     });
   }
 
+
+  function mathScreen() {
+    const M = S.math, N = M.order.length, t = S.teams[M.order[M.k]];
+    const first = S.teams[M.order[0]].name;
+    if (M.phase === 'intro') return screen({
+      eyebrow: S.games[S.round] || '', title: `${N} teams, one by one`,
+      body: `${M.dur} seconds each, the same sums for every team. The captain types answers on their phone. ${CONFIG.mathPts || 3} points for each right answer, no penalty.`,
+      primary: `Next: ${first}`, onPrimary: () => cmd('mathNext'), upnext: `Up next: ${first} gets ready`,
+    });
+    const sc = (i) => (M.correct[i] || 0) * (CONFIG.mathPts || 3);
+    const totals = el('div', { class: 'body', style: 'margin-top:16px' }, S.teams.map((x, i) => `${x.name}: ${sc(i)}`).join(' · '));
+    if (M.phase === 'ready') return screen({
+      eyebrow: `Team ${M.k + 1} of ${N}`, title: t.name, body: 'Captain: have your phone ready. Press start when they are.',
+      extra: [totals], primary: 'Start the minute', onPrimary: () => cmd('mathNext'), upnext: 'The sums appear on the TV',
+    });
+    if (M.phase === 'play') return screen({
+      eyebrow: `Team ${M.k + 1} of ${N}`, title: t.name, body: `${M.correct[M.order[M.k]]} right so far. The TV stops by itself when time is up.`,
+      extra: [totals], primary: null, upnext: 'Nothing to press now',
+    });
+    const last = M.k + 1 >= N, nx = last ? null : S.teams[M.order[M.k + 1]].name;
+    return screen({
+      eyebrow: `Team ${M.k + 1} of ${N}`, title: `${t.name}: ${M.correct[M.order[M.k]]} right`, body: `+${sc(M.order[M.k])} points`,
+      extra: [totals], primary: last ? 'Show results' : `Next team: ${nx}`, onPrimary: () => cmd('mathNext'), upnext: last ? 'Up next: round results and standings' : `Up next: ${nx}`,
+    });
+  }
 
   function turnsScreen() {
     const T = S.turns, N = T.order.length;

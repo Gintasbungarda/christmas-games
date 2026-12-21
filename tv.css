@@ -301,3 +301,7 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .tnname { position: absolute; left: 96px; right: 96px; top: 430px; text-align: center; font: 400 132px/150px var(--serif); text-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
 .tncap { position: absolute; left: 0; right: 0; top: 600px; text-align: center; }
 .tnpts { position: absolute; left: 0; right: 0; top: 670px; text-align: center; font: 400 150px/170px var(--serif); color: #C9A45C; font-variant-numeric: tabular-nums; }
+
+.mq { position: absolute; left: 96px; right: 96px; top: 330px; text-align: center; font: 400 230px/260px var(--serif); color: var(--snow); font-variant-numeric: tabular-nums; transition: color .25s ease; }
+.mq.ok { color: #8FE3AE; } .mq.no { color: #E8A094; }
+.screen[data-s='math'] .qhead { left: 0; right: 0; top: 80px; text-align: center; }
