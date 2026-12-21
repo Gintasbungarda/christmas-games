@@ -155,28 +155,38 @@
         body.append(input, el('button', { class: 'btn', disabled: locked ? 'disabled' : null, onclick: send }, locked ? 'Sent' : 'Send answer'));
       } else {
         if (z.type === 'order') {
-          // Tap the items in the right order: 1st, 2nd, 3rd... Tap a numbered item to undo it.
-          if (orKey !== z.idx) { orKey = z.idx; ord = []; }
+          // Drag the tiles into the right order. Starts shuffled; Send always works.
+          if (orKey !== z.idx) { orKey = z.idx; ord = z.perm.slice(); }
           const n = z.options.length;
-          const picks = z.answered ? z.mine.slice() : ord;
           const list = el('div', { class: 'qz-order' });
-          const sendBtn = el('button', { class: 'btn', onclick: () => { if (z.answered || ord.length !== n) return; if (navigator.vibrate) navigator.vibrate(20); const a = ord.slice(); if (!client.send({ t: 'cmd', c: 'answer', a })) { alert('Reconnecting to the TV. Wait a moment and tap again.'); return; } z.answered = true; z.mine = a; sentAns = { idx: z.idx, a: a, at: Date.now() }; render(); } });
+          const sendBtn = el('button', { class: 'btn', disabled: locked ? 'disabled' : null, onclick: () => { if (z.answered) return; if (navigator.vibrate) navigator.vibrate(20); const a = ord.slice(); if (!client.send({ t: 'cmd', c: 'answer', a })) { alert('Reconnecting to the TV. Wait a moment and tap again.'); return; } z.answered = true; z.mine = a; sentAns = { idx: z.idx, a, at: Date.now() }; render(); } }, locked ? 'Sent' : 'Send this order');
           const draw = () => {
             const cur = z.answered ? z.mine : ord;
-            list.replaceChildren(...z.options.map((txt, k) => {
-              const id = z.perm[k]; const pos = cur.indexOf(id);
-              return el('button', { class: 'qz-opt qz-or' + (pos >= 0 ? ' mine' : ''), disabled: locked ? 'disabled' : null,
-                onclick: () => { if (z.answered) return; const at = ord.indexOf(id); if (at >= 0) ord.splice(at, 1); else ord.push(id); if (navigator.vibrate) navigator.vibrate(10); draw(); } },
-                el('b', { class: pos >= 0 ? 'c' + (pos % 4) : 'empty' }, pos >= 0 ? String(pos + 1) : ''), el('span', {}, txt));
+            list.replaceChildren(...cur.map((id, pos) => {
+              const txt = z.options[z.perm.indexOf(id)];
+              const item = el('div', { class: 'qz-opt qz-or' + (locked ? ' off' : '') }, el('b', { class: 'c' + (pos % 4) }, String(pos + 1)), el('span', {}, txt), locked ? null : el('em', { class: 'grip' }, '⋮⋮'));
+              if (!locked) item.addEventListener('pointerdown', (e) => {
+                e.preventDefault(); item.setPointerCapture(e.pointerId);
+                const kids = Array.from(list.children); const h = item.offsetHeight + 10; const y0 = e.clientY; let tgt = pos;
+                item.classList.add('drag');
+                kids.forEach((k) => { if (k !== item) k.classList.add('slide'); });
+                const move = (ev) => {
+                  const dy = ev.clientY - y0; item.style.transform = `translateY(${dy}px)`;
+                  tgt = Math.max(0, Math.min(n - 1, Math.round(pos + dy / h)));
+                  kids.forEach((k, j) => { if (k === item) return; k.style.transform = (pos < j && j <= tgt) ? `translateY(${-h}px)` : (tgt <= j && j < pos) ? `translateY(${h}px)` : ''; });
+                };
+                const up = () => {
+                  item.removeEventListener('pointermove', move); item.removeEventListener('pointerup', up); item.removeEventListener('pointercancel', up);
+                  if (tgt !== pos) { const [m] = ord.splice(pos, 1); ord.splice(tgt, 0, m); if (navigator.vibrate) navigator.vibrate(10); }
+                  draw();
+                };
+                item.addEventListener('pointermove', move); item.addEventListener('pointerup', up); item.addEventListener('pointercancel', up);
+              });
+              return item;
             }));
-            const left = n - cur.length;
-            sendBtn.disabled = locked || left > 0;
-            sendBtn.textContent = z.answered ? 'Sent' : left > 0 ? `Tap ${left} more` : 'Send this order';
-            reset.style.visibility = !z.answered && ord.length ? 'visible' : 'hidden';
           };
-          const reset = el('button', { class: 'link', onclick: () => { ord = []; draw(); } }, 'Start over');
           draw();
-          body.append(el('div', { class: 'hint', style: 'text-align:center;font-size:15px' }, 'Tap the items in the right order: 1st, 2nd, 3rd…'), list, sendBtn, reset);
+          body.append(el('div', { class: 'qz-how' }, el('b', {}, 'Drag the tiles'), el('span', {}, ' into the right order: first at the top, last at the bottom. Then press Send.')), list, sendBtn);
         } else if (z.multi) {
           if (msKey !== z.idx) { msKey = z.idx; msel = new Set(); }
           const sel = z.answered ? new Set(z.mine) : msel;
@@ -190,7 +200,7 @@
           el('b', { class: 'c' + k }, 'ABCDEF'[k]), el('span', {}, o))));
       }
       v = el('div', { class: 'view' }, top, head, el('div', { class: 'qz-q' }, z.q), body, el('div', { class: 'spacer' }),
-        el('div', { class: 'hint', style: 'text-align:center' }, locked ? 'Answer locked in. Watch the TV!' : 'Tap an answer. Faster is worth more.'));
+        el('div', { class: 'hint', style: 'text-align:center' }, locked ? 'Answer locked in. Watch the TV!' : z.type === 'order' ? 'Take your time to get the order right.' : 'Tap an answer. Faster is worth more.'));
       const tick = () => {
         const sec = Math.max(0, Math.ceil((z.startAt + z.dur * 1000 - tvNow()) / 1000));
         left.textContent = sec + 's'; left.classList.toggle('low', sec <= 5);

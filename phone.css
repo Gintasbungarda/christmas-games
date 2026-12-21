@@ -178,3 +178,10 @@ select.qin option { color: #0B2A17; }
 .list > button { height: auto; min-height: 56px; padding: 14px 20px; line-height: 22px; }
 
 .bkwarn { align-self: stretch; margin: 0 0 8px; padding: 10px 14px; border-radius: 14px; background: rgba(201,164,92,.22); color: #F2EFE6; font: 400 13px/18px var(--sans); text-align: center; box-shadow: inset 0 0 0 1.5px #C9A45C; }
+.qz-or { cursor: grab; touch-action: none; }
+.qz-or .grip { margin-left: auto; font-style: normal; font: 500 22px/1 var(--sans); opacity: .6; letter-spacing: -2px; }
+.qz-or span { flex: 1; }
+.qz-or.slide { transition: transform .15s ease; }
+.qz-or.drag { z-index: 2; position: relative; transition: none; background: rgba(28,168,81,.3); box-shadow: inset 0 0 0 3px #1CA851, 0 12px 24px rgba(0,0,0,.4); transform: scale(1.02); }
+.qz-how { text-align: center; font: 400 15px/22px var(--sans); color: rgba(242,239,230,.9); padding: 0 8px; }
+.qz-how b { font-weight: 600; color: var(--snow); }

@@ -897,7 +897,7 @@
     }
     q.idx++; q.phase = 'q'; q.startAt = now(); q.answers = {}; q.gained = [];
     const Qn = S.quizQs[q.idx];
-    q.dur = Qn && Qn.type === 'music' ? (CONFIG.quizMusicDuration || 40) : (CONFIG.quizDuration || 20);
+    q.dur = Qn && Qn.type === 'music' ? (CONFIG.quizMusicDuration || 40) : Qn && Qn.type === 'order' ? (CONFIG.quizOrderDuration || 30) : (CONFIG.quizDuration || 20);
     q.perm = null;
     if (Qn && Qn.type === 'order') {
       const ids = Qn.options.map((o, i) => i);
@@ -918,7 +918,7 @@
     if (q.phase === 'reveal') q.scores = q.scores.map((v, i) => v - (q.gained[i] || 0));
     q.phase = 'q'; q.startAt = now(); q.answers = {}; q.gained = [];
     const Q = S.quizQs[q.idx];
-    q.dur = Q.type === 'music' ? (CONFIG.quizMusicDuration || 40) : (CONFIG.quizDuration || 20);
+    q.dur = Q.type === 'music' ? (CONFIG.quizMusicDuration || 40) : Q.type === 'order' ? (CONFIG.quizOrderDuration || 30) : (CONFIG.quizDuration || 20);
     commit();
     show('quiz', true);
     if (Q.type === 'music') setTimeout(() => { if (S.quiz === q && q.phase === 'q') playQ(Q); }, 700); else sounds.pop();
