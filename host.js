@@ -461,9 +461,10 @@
     const ac = new AC();
     const src = await ac.decodeAudioData(await file.arrayBuffer());
     ac.close && ac.close();
-    const rate = 22050;
     start = Math.max(0, Math.min(start, Math.max(0, src.duration - 1)));
+    if (!len) len = Math.min(360, src.duration - start); // 0 = the whole song (up to 6 min)
     len = Math.min(len, src.duration - start);
+    const rate = len > 120 ? 16000 : 22050;
     const off = new OfflineAudioContext(1, Math.max(1, Math.floor(len * rate)), rate);
     const node = off.createBufferSource(); node.buffer = src; node.connect(off.destination); node.start(0, start, len);
     const out = (await off.startRendering()).getChannelData(0);
@@ -545,14 +546,14 @@
       const info = el('div', { class: 'body', style: 'margin-top:8px' }, d.aud ? 'Your song is saved for this question.' : 'No song uploaded yet.');
       const file = el('input', { type: 'file', accept: 'audio/*', style: 'display:none' });
       const startIn = el('input', { class: 'qin', type: 'number', min: '0', value: String(d.start || 0), style: 'max-width:120px' });
-      const lenSel = el('select', { class: 'qin', style: 'max-width:140px' }, ...[10, 20, 30].map((n) => el('option', { value: n, selected: (d.len || 20) === n ? 'selected' : null }, n + ' s')));
+      const lenSel = el('select', { class: 'qin', style: 'max-width:140px' }, ...[[0, 'Whole song'], [10, '10 s'], [20, '20 s'], [30, '30 s']].map(([n, l]) => el('option', { value: n, selected: (d.len === undefined ? 0 : d.len) === n ? 'selected' : null }, l)));
       file.addEventListener('change', async () => {
         const f = file.files[0]; if (!f) return;
         info.textContent = 'Preparing the clip…';
         try {
-          const buf = await clipAudio(f, Number(startIn.value) || 0, Number(lenSel.value) || 20);
-          d._buf = buf; d.aud = d.aud && d._buf ? d.aud : null; d.audNew = true; d.start = Number(startIn.value) || 0; d.len = Number(lenSel.value) || 20;
-          info.textContent = `Ready: ${f.name} (${d.len} s clip). Save the question to keep it.`;
+          const buf = await clipAudio(f, Number(startIn.value) || 0, Number(lenSel.value) || 0);
+          d._buf = buf; d.aud = d.aud && d._buf ? d.aud : null; d.audNew = true; d.start = Number(startIn.value) || 0; d.len = Number(lenSel.value) || 0;
+          info.textContent = `Ready: ${f.name} (${d.len ? d.len + ' s clip' : 'whole song'}). Save the question to keep it.`;
           const u = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); const a = new Audio(u); a.play().catch(() => {}); setTimeout(() => a.pause(), 3000);
         } catch (err) { info.textContent = 'That file could not be read. Try an mp3, m4a or wav.'; }
       });

@@ -888,6 +888,7 @@
   function quizNext() {
     const q = S.quiz;
     if (S.stage !== 'quiz' || !q || q.phase === 'q' || q.phase === 'done' || S.codes) return;
+    stopAudio();
     if (q.phase === 'reveal' && q.idx + 1 >= S.quizQs.length) { finishQuiz(); return; }
     // Standings table after question 5 (CONFIG.quizBoardAfter), then carry on.
     const ba = CONFIG.quizBoardAfter || 5;
@@ -942,7 +943,6 @@
     commit();
     sounds.tickSoft();
     updateQuizChips();
-    if (S.teams.every((t, i) => q.answers[i])) stopAudio();
     if (S.teams.every((t, i) => q.answers[i])) setTimeout(() => { if (S.quiz === q && q.phase === 'q') quizReveal(); }, 1000);
   }
   function quizReveal() {
@@ -968,7 +968,6 @@
       } else q.gained[i] = 0;
     });
     q.phase = 'reveal';
-    stopAudio();
     commit();
     show('quiz', true);
     setTimeout(() => (q.gained.some((g) => g > 0) ? (sounds.softBell(), setTimeout(() => sounds.medium(), 150)) : sounds.tick()), 350);
@@ -1014,7 +1013,7 @@
       renderers.standings(sec, animate, { tot: q.scores.slice(), gained: (q.gained || []).slice(), eyebrow: STR.quizBoardEyebrow(q.idx + 1, S.quizQs.length), title: STR.quizBoardTitle });
       return;
     }
-    if (q.phase !== 'q') stopAudio();
+    if (q.phase !== 'q' && q.phase !== 'reveal') stopAudio();
     const Q = S.quizQs[q.idx];
     const reveal = q.phase === 'reveal';
     sec.classList.add('quizsec');
