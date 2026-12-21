@@ -797,7 +797,8 @@
     const forming = mode === 'forming';
     const maxM = Math.max(1, ...S.teams.map((t) => t.members.length));
     const cardH = 32 + 14 + 20 + 170 + 20 + 80 + 20 + maxM * 54 - 10 + 32;
-    const row = el('div', { class: 'cards', style: `top:${Math.max(260, Math.min(280, 1000 - cardH - 80))}px` });
+    const top0 = Math.max(240, Math.min(280, 1000 - cardH - 80)), sc = Math.min(1, (950 - top0) / cardH);
+    const row = el('div', { class: 'cards', style: `top:${top0}px;` + (sc < 1 ? `transform:scale(${sc.toFixed(3)});transform-origin:50% 0` : '') });
     S.teams.forEach((t, i) => {
       const mem = el('div', { class: 'members' });
       for (let k = 0; k < maxM; k++) {

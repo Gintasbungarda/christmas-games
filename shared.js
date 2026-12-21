@@ -5,7 +5,7 @@
 const XG = (() => {
   // STUN finds a direct path; the free public TURN relay is the fallback when phone and TV are on different networks.
   const ICE = { iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' },
+    { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun1.l.google.com:19302' },
     { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
   ], sdpSemantics: 'unified-plan' };
   const PREFIX = 'xmasgames26-';
@@ -132,6 +132,7 @@ const XG = (() => {
     let conn = null;
     let timer = null;
     let lastData = Date.now();
+    let lastErr = '';
 
     function connect() {
       clearTimeout(timer);
@@ -142,11 +143,12 @@ const XG = (() => {
         peer.on('open', dial);
         peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
         peer.on('error', (err) => {
+          lastErr = err.type;
           if (err.type === 'peer-unavailable') { statusCb('notv'); schedule(2500); }
           else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
             try { peer.destroy(); } catch (e) {}
             schedule(2000);
-          }
+          } else { try { peer.destroy(); } catch (e) {} schedule(2500); }
         });
       } else if (peer.open) {
         dial();
@@ -170,7 +172,7 @@ const XG = (() => {
       });
       c.on('data', (d) => { lastData = Date.now(); handlers.onMessage(d); });
       c.on('close', () => { if (conn === c) { sendFn = null; statusCb('connecting'); schedule(800); } });
-      c.on('error', () => { if (conn === c) { sendFn = null; schedule(1500); } });
+      c.on('error', (e) => { lastErr = (e && e.type) || 'conn'; if (conn === c) { sendFn = null; schedule(1500); } });
     }
     // Phones sleep their tabs. When the page comes back, check the link.
     document.addEventListener('visibilitychange', () => {
@@ -181,7 +183,7 @@ const XG = (() => {
     // Some phones wake without a visibility event: redial on focus, online and pageshow too.
     ['focus', 'online', 'pageshow'].forEach((ev) => window.addEventListener(ev, () => { if (!sendFn || !conn || !conn.open || Date.now() - lastData > 4500) connect(); }));
     connect();
-    return { send: (m) => { if (!sendFn || !conn || !conn.open) { connect(); return false; } sendFn(m); return true; }, reconnect: connect, ready: () => !!(sendFn && conn && conn.open), sendQuiet: (m) => { if (sendFn && conn && conn.open) { sendFn(m); return true; } return false; } };
+    return { send: (m) => { if (!sendFn || !conn || !conn.open) { connect(); return false; } sendFn(m); return true; }, reconnect: connect, error: () => lastErr, ready: () => !!(sendFn && conn && conn.open), sendQuiet: (m) => { if (sendFn && conn && conn.open) { sendFn(m); return true; } return false; } };
   }
 
   /* ---------------- sounds (all synthesized, no files) ---------------- */
@@ -573,7 +575,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '60';
+  const VERSION = '61';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   // Reload once per version with a unique URL, so a cached page can't keep us on the old build (and never loops).
   function bust(ver) {

@@ -20,11 +20,23 @@
   let skew = 0, quizShown = false, qTimer = null, lastQKey = '';
   const tvNow = () => Date.now() + skew;
 
+  let lastSt = 'connecting'; const t0 = Date.now();
+  function connView() {
+    if (S) return;
+    const slow = Date.now() - t0 > 10000;
+    const msg = lastSt === 'notv' ? 'The TV is not answering yet.' : lastSt === 'online' ? 'Connected. Waiting for the TV to reply…' : 'Connecting to the TV…';
+    let err = ''; try { err = client.error(); } catch (e) {}
+    app.replaceChildren(el('div', { class: 'view center' }, el('div', { class: 'title' }, msg),
+      slow ? el('div', { class: 'body' }, 'Make sure the phone is on the same Wi‑Fi as the TV (not mobile data or a guest network) and the TV page is open.' + (err ? ' [' + err + ']' : '')) : null,
+      slow ? el('button', { class: 'btn', style: 'margin-top:24px', onclick: () => { try { client.reconnect(); } catch (e) { location.reload(); } } }, 'Try again') : null));
+  }
+  setInterval(() => { if (!S) connView(); }, 3000);
   const client = XG.createClient(ROOM, {
     onStatus(st) {
       const c = $('#conn');
       c.classList.toggle('on', st === 'online');
       c.lastChild.textContent = st === 'online' ? 'Connected' : st === 'notv' ? 'Looking for the TV…' : 'Connecting…';
+      lastSt = st; if (!S) connView();
     },
     onOpen() { client.send({ t: 'hello', role: 'captain', team: TEAM, key: KEY }); },
     onMessage(m) {
@@ -371,5 +383,5 @@
     }
     app.replaceChildren(v);
   }
-  app.replaceChildren(el('div', { class: 'view center' }, el('div', { class: 'title' }, 'Connecting to the TV…')));
+  connView();
 })();
