@@ -194,3 +194,13 @@ select.qin option { color: #0B2A17; }
 .buzz:active:not(:disabled) { transform: scale(.96); }
 .buzz.mine { background: #1CA851; }
 .buzz.off { background: rgba(242, 239, 230, .14); color: rgba(242, 239, 230, .6); box-shadow: none; }
+
+.xbadge { align-self: center; margin: 8px 0; padding: 6px 20px; border-radius: 40px; background: #C9A45C; color: #0B2A17; font: 700 14px/20px var(--sans); letter-spacing: .08em; }
+
+.krow5 { display: flex; gap: 9px; justify-content: center; margin-top: 12px; }
+.kslot5 { width: 58px; height: 58px; border-radius: 10px; border: 2px dashed rgba(242, 239, 230, .3); background: rgba(242, 239, 230, .08); box-sizing: border-box; }
+.ktile { width: 58px; height: 58px; border-radius: 10px; background-size: 100% 100%; flex: none; }
+.ktile.ok { box-shadow: 0 0 0 3px #8FE3AE; } .ktile.no { box-shadow: 0 0 0 3px #E0705F; opacity: .6; }
+.kpal { display: grid; grid-template-columns: repeat(4, 72px); gap: 12px; justify-content: center; }
+.kpal .ktile { width: 72px; height: 72px; border-radius: 12px; }
+.kpal .ktile.used { opacity: .3; }

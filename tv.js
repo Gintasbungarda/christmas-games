@@ -190,6 +190,8 @@
     const p = parseThemes(CONFIG.themes); S.themes = p.th; S.themeGames = p.gm;
     S.games = [CONFIG.quizName || (CONFIG.games || [])[0]].concat(p.gm).filter(Boolean);
   }
+  // Songs saved before lyrics existed get them from config.js (matched by title).
+  if (Array.isArray(S.emojiSongs)) S.emojiSongs.forEach((x) => { if (!x.lyrics) { const c = (CONFIG.emojiSongs || []).find((y) => y.title === x.title); if (c && c.lyrics) x.lyrics = c.lyrics; } });
   if (!Array.isArray(S.quizQs) || JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz))) S.quizQs = defaultQs();
   const OLD_SAMPLE = 'Agnė|Tomas|Rūta|Mindaugas|Eglė|Darius|Ieva|Paulius|Gabija|Lukas|Vilma|Kęstutis';
   if (Array.isArray(S.players) && S.players.join('|') === OLD_SAMPLE && !S.draw) S.players = CONFIG.players.slice();
@@ -198,6 +200,7 @@
   const isQuizName = (g) => { const n = normName(g); return n === normName(CONFIG.quizName) || n === 'quiz'; };
   const isTurnsName = (g) => normName(g) === normName(CONFIG.turnsName || 'Rėk Muč Pūstukas');
   const isMathName = (g) => normName(g) === normName(CONFIG.mathName || 'SkaičOK');
+  const isTilesName = (g) => normName(g) === normName(CONFIG.tilesName || 'Kalėdų eilutė');
   const isEmojiName = (g) => normName(g) === normName(CONFIG.emojiName || 'EmojiMedia');
   const symbolFor = (g) => (CONFIG.gameSymbols || {})[normName(g)] || '';
   if (Array.isArray(S.games)) S.games = S.games.map((g) => (isQuizName(g) ? CONFIG.quizName : g));
@@ -208,6 +211,7 @@
   if (S.emoji === undefined) S.emoji = null;
   if (S.turns === undefined) S.turns = null;
   if (S.math === undefined) S.math = null;
+  if (S.tiles === undefined) S.tiles = null;
   if (!Array.isArray(S.themes)) { S.themes = parseThemes(CONFIG.themes).th; S.themeGames = parseThemes(CONFIG.themes).gm; }
   if (!Array.isArray(S.themeGames) || S.themeGames.length !== S.themes.length) S.themeGames = S.themes.slice();
   if (!Array.isArray(S.themesUsed)) S.themesUsed = [];
@@ -238,7 +242,7 @@
     s.now = now();
     s.ver = XG.VERSION;
     s.leaders = leaders();
-    if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; delete s.emojiSongs; delete s.emoji; delete s.math; delete s.testBackup; s.mz = mathView(c ? c.team : -1); s.qz = quizView(c ? c.team : -1); s.ez = emojiView(c ? c.team : -1); }
+    if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; delete s.emojiSongs; delete s.emoji; delete s.math; delete s.tiles; s.kz = tilesView(c ? c.team : -1); delete s.testBackup; s.mz = mathView(c ? c.team : -1); s.qz = quizView(c ? c.team : -1); s.ez = emojiView(c ? c.team : -1); }
     return s;
   }
   function quizView(ti) {
@@ -317,7 +321,9 @@
         { const played = S.rounds.length; const keep = S.games.slice(0, Math.max(1, played)); const rest = S.themeGames.filter((g) => !keep.includes(g)); S.games = keep.concat(rest).slice(0, 30); }
         commit(); break;
       case 'pickTheme': pickTheme('host', m.i); break;
-      case 'setEmojiSongs': { if (!Array.isArray(m.songs)) return; S.emojiSongs = m.songs.map((x) => ({ emoji: String((x && x.emoji) || '').trim().slice(0, 200), title: String((x && x.title) || '').trim().slice(0, 100), mult: Math.min(5, Math.max(1, Number(x && x.mult) || 1)) })).filter((x) => x.emoji && x.title).slice(0, 40); commit(); break; }
+      case 'setEmojiSongs': { if (!Array.isArray(m.songs)) return; S.emojiSongs = m.songs.map((x) => ({ emoji: String((x && x.emoji) || '').trim().slice(0, 200), title: String((x && x.title) || '').trim().slice(0, 100), lyrics: String((x && x.lyrics) || '').trim().slice(0, 500), mult: Math.min(5, Math.max(1, Number(x && x.mult) || 1)) })).filter((x) => x.emoji && x.title).slice(0, 40); commit(); break; }
+      case 'tilesNext': tilesNext(); break;
+      case 'tilesEnd': tilesReveal(); break;
       case 'mathNext': mathNext(); break;
       case 'turnNext': turnNext(); break;
       case 'turnPts': turnPts(m.d); break;
@@ -387,6 +393,8 @@
     if (S.quiz && S.quiz.phase === 'q') S.quiz.startAt += gap;
     if (S.emoji && S.emoji.phase === 'play') S.emoji.startAt += gap;
     if (S.math && S.math.phase === 'play') S.math.startAt += gap;
+    if (S.tiles && S.tiles.phase === 'build') S.tiles.startAt += gap;
+    if (S.tiles && S.tiles.phase === 'watch') S.tiles.watchAt += gap;
     S.codes = 0;
     commit();
     if (S.quiz && S.quiz.phase === 'q' && S.teams.every((t, i) => S.quiz.answers[i])) setTimeout(quizReveal, 600);
@@ -399,6 +407,7 @@
     if (m.c === 'pickTheme') { pickTheme(ti, m.i); return; }
     if (m.c === 'buzz') { emojiBuzz(ti); return; }
     if (m.c === 'mathAns') { mathAns(ti, m.v, m.q); return; }
+    if (m.c === 'tilesSend') { tilesSend(ti, m.row); return; }
     if (m.c === 'setTeam') {
       if (typeof m.name === 'string') t.name = m.name.trim().slice(0, 22) || t.name;
       if (m.color && COLORS[m.color] && !S.teams.some((o) => o !== t && o.color === m.color)) t.color = m.color;
@@ -488,12 +497,12 @@
     autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'teams') go('captains', { cascade: true }); }, 10000);
   }
   /* Test one game on its own: borrows the state, then endTest puts everything back. */
-  const TEST_KEYS = ['games', 'rounds', 'round', 'teams', 'pickedFor', 'themesUsed', 'stage', 'th', 'quiz', 'emoji', 'turns', 'math', 'podium', 'draw'];
+  const TEST_KEYS = ['games', 'rounds', 'round', 'teams', 'pickedFor', 'themesUsed', 'stage', 'th', 'quiz', 'emoji', 'turns', 'math', 'tiles', 'podium', 'draw'];
   function testGame(name) {
     if (!name || S.codes) return;
     if (!S.testBackup) { const b = {}; TEST_KEYS.forEach((k) => { b[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); }); S.testBackup = b; }
     if (!S.teams.length || S.teams.some((x) => !x.ready)) { S.teams = makeTeams(S.teamCount); S.teams.forEach((x, i) => { x.ready = true; x.members = shuffle(S.players).filter((p, k) => k % S.teams.length === i); }); }
-    S.games = [name]; S.rounds = []; S.round = -1; S.pickedFor = -1; S.themesUsed = []; S.th = null; S.quiz = null; S.emoji = null; S.turns = null; S.math = null;
+    S.games = [name]; S.rounds = []; S.round = -1; S.pickedFor = -1; S.themesUsed = []; S.th = null; S.quiz = null; S.emoji = null; S.turns = null; S.math = null; S.tiles = null;
     startRound();
   }
   function endTest() {
@@ -514,6 +523,7 @@
     if (isEmojiName(S.games[next]) && S.emojiSongs.length) { startEmoji(); return; }
     if (isTurnsName(S.games[next])) { startTurns(); return; }
     if (isMathName(S.games[next]) && (CONFIG.mathQs || []).length) { startMath(); return; }
+    if (isTilesName(S.games[next])) { startTiles(); return; }
     S.round = next;
     go('intro', { cascade: true });
   }
@@ -553,7 +563,7 @@
   /* ---------------- rendering ---------------- */
   const screens = $('#screens');
   let current = null;
-  const glowAt = { turns: [410, -120], math: [410, -120], countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], emoji: [410, 40], theme: [410, 40], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
+  const glowAt = { tiles: [410, -120], turns: [410, -120], math: [410, -120], countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], emoji: [410, 40], theme: [410, 40], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
   function show(name, animate) {
     if (typeof clearDrawTimers === 'function') clearDrawTimers();
     if (typeof confetti !== 'undefined' && name !== 'podium') confetti.stop();
@@ -943,7 +953,7 @@
   function mathView(ti) {
     const M = S.math;
     if (!M || S.stage !== 'math' || !S.teams[ti]) return null;
-    return { phase: M.phase, startAt: M.startAt, dur: M.dur, q: M.q[ti] || 0, correct: M.correct[ti] || 0, last: M.last[ti] || null, pts: mathPts(), paused: !!S.codes };
+    return { phase: M.phase, startAt: M.startAt, dur: M.dur, q: M.q[ti] || 0, qt: mathQ(ti).q, correct: M.correct[ti] || 0, last: M.last[ti] || null, pts: mathPts(), paused: !!S.codes };
   }
   function startMath() {
     S.round = S.rounds.length;
@@ -982,11 +992,11 @@
     const sc = mathScores(), left = Math.ceil(mathLeftMs() / 1000);
     const cards = el('div', { class: 'mcards' }, ...S.teams.map((t, i) => {
       let mid;
-      if (M.phase === 'play') { const qq = mathQ(i).q + ' = ?', fs = Math.max(48, Math.min(92, Math.floor(((1728 - 24 * (S.teams.length - 1)) / S.teams.length - 48) / (Math.min(qq.length, 12) * 0.56)))); mid = el('div', { class: 'msum' + (M.last[i] ? (M.last[i].ok ? ' ok' : ' no') : ''), style: `font-size:${fs}px` }, qq); }
+      if (M.phase === 'play') mid = el('div', { class: 'msum big' + (M.last[i] ? (M.last[i].ok ? ' ok' : ' no') : '') }, String(M.correct[i]));
       else if (M.phase === 'ready') mid = el('div', { class: 'msum small' }, STR.mathReady);
       else mid = el('div', { class: 'msum' }, '+' + sc[i]);
       return el('div', { class: 'mcard', style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('div', { class: 'mname' }, t.name), mid,
-        el('div', { class: 'mcnt' }, M.phase === 'ready' ? '' : `${M.correct[i]} ✓${M.phase === 'play' ? ' · ' + sc[i] : ''}`));
+        el('div', { class: 'mcnt' }, M.phase === 'ready' ? '' : M.phase === 'play' ? `${sc[i]} points` : `${M.correct[i]} ${STR.mathRight}`));
     }));
     sec.append(el('div', { class: 'qhead eyebrow' }, M.phase === 'done' ? STR.mathDone : (S.games[S.round] || '')),
       el('div', { class: 'empill', id: 'mtime' }, M.phase === 'play' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : `${Math.floor(M.dur / 60)}:${String(M.dur % 60).padStart(2, '0')}`), cards);
@@ -1004,6 +1014,109 @@
       const p = current && current.querySelector('#mtime');
       if (p) p.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
       if (left <= 5) sounds.tickSoft();
+    }
+  }, 150);
+
+  /* ---------------- Kalėdų eilutė: remember a row of tiles, rebuild it on the phones ---------------- */
+  const PAL = ['wreath', 'diagonal', 'halfmoon', 'arcs', 'sparkle', 'gift', 'sprigs', 'snowflake'];
+  const tlen = () => CONFIG.tilesLen || 5;
+  const tileEl = (k, cls) => el('div', { class: 'tl ' + (cls || ''), style: `background-image:${XG.tileUrl[PAL[k]]}` });
+  function tilesLeftMs() { const T = S.tiles; return Math.max(0, T.startAt + T.dur * 1000 - now()); }
+  function tilesScoreRow(row, seq) { let ok = 0; seq.forEach((v, i) => { if (row && row[i] === v) ok++; }); return { ok, pts: ok * (CONFIG.tilesPoints || 5) + (ok === seq.length ? (CONFIG.tilesBonus || 5) : 0) }; }
+  function tilesView(ti) {
+    const T = S.tiles;
+    if (!T || S.stage !== 'tiles' || !S.teams[ti]) return null;
+    const v = { phase: T.phase, r: T.r, rounds: T.seqs.length, len: tlen(), shown: T.shown, startAt: T.startAt, dur: T.dur, sent: !!T.sent[ti], paused: !!S.codes, gained: T.gained[ti] || 0, score: T.scores[ti] || 0, pal: PAL.length };
+    if (T.sent[ti]) v.row = T.sent[ti];
+    if (T.phase === 'reveal' || T.phase === 'board') v.seq = T.seqs[T.r];
+    return v;
+  }
+  function makeSeq() { const idx = shuffle(PAL.map((p, i) => i)); return idx.slice(0, tlen()); }
+  function startTiles() {
+    S.round = S.rounds.length;
+    const n = CONFIG.tilesRounds || 3;
+    S.tiles = { phase: 'intro', r: -1, seqs: Array.from({ length: n }, makeSeq), shown: 0, watchAt: 0, startAt: 0, dur: CONFIG.tilesDur || 30, sent: S.teams.map(() => null), gained: S.teams.map(() => 0), scores: S.teams.map(() => 0) };
+    go('tiles', { cascade: true });
+  }
+  function tilesNext() {
+    const T = S.tiles;
+    if (S.stage !== 'tiles' || !T || S.codes) return;
+    if (T.phase === 'reveal') { T.phase = 'board'; commit(); show('tiles', true); sounds.softBell(); setTimeout(() => sounds.medium(), 200); return; }
+    if (T.phase === 'board' && T.r + 1 >= T.seqs.length) { saveScores(T.scores.slice()); return; }
+    if (T.phase === 'watch' || T.phase === 'build') return;
+    T.r++; T.phase = 'watch'; T.shown = 0; T.watchAt = now(); T.sent = S.teams.map(() => null); T.gained = S.teams.map(() => 0);
+    commit(); show('tiles', true); sounds.softBell();
+  }
+  function tilesSend(ti, row) {
+    const T = S.tiles;
+    if (S.stage !== 'tiles' || !T || T.phase !== 'build' || S.codes || !S.teams[ti] || T.sent[ti]) return;
+    if (!Array.isArray(row)) return;
+    const clean = row.map(Number).filter((v, i, a) => Number.isInteger(v) && v >= 0 && v < PAL.length && a.indexOf(v) === i).slice(0, tlen());
+    T.sent[ti] = clean; sounds.pop();
+    commit(); show('tiles', false);
+    if (S.teams.every((x, i) => T.sent[i])) setTimeout(tilesReveal, 700);
+  }
+  function tilesReveal() {
+    const T = S.tiles;
+    if (S.stage !== 'tiles' || !T || T.phase !== 'build') return;
+    const seq = T.seqs[T.r];
+    S.teams.forEach((t, i) => { const g = tilesScoreRow(T.sent[i], seq).pts; T.gained[i] = g; T.scores[i] += g; });
+    T.phase = 'reveal'; commit(); show('tiles', true); sounds.fanfare ? sounds.fanfare() : sounds.medium();
+  }
+  renderers.tiles = (sec, animate) => {
+    const T = S.tiles; if (!T) return;
+    const sy = symbolFor(S.games[S.round]);
+    const n = tlen();
+    if (T.phase === 'intro') {
+      const h = el('div', { class: 'headline' }, S.games[S.round] || '');
+      const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.roundOf(S.round + 1, S.games.length)), h, el('div', { class: 'caption' }, STR.tilesIntro(T.seqs.length, n)));
+      if (sy) sec.append(el('img', { class: 'gsym', src: sy, alt: '' }));
+      sec.append(msg, strip(12)); fitHeadline(h);
+      if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+      return;
+    }
+    const head = el('div', { class: 'qhead eyebrow' }, STR.tilesRound(T.r + 1, T.seqs.length));
+    if (T.phase === 'board') {
+      renderers.standings(sec, animate, { tot: T.scores.slice(), gained: T.gained.slice(), eyebrow: STR.tilesRound(T.r + 1, T.seqs.length), title: STR.emojiPoints });
+      return;
+    }
+    if (T.phase === 'watch') {
+      const row = el('div', { class: 'ktiles' }, ...Array.from({ length: n }, (_, i) => i < T.shown ? tileEl(T.seqs[T.r][i], i === T.shown - 1 ? 'newest' : '') : el('div', { class: 'kslot dashed' })));
+      sec.append(head, el('div', { class: 'kcount' }, `${T.shown} / ${n}`), row, el('div', { class: 'kcap caption' }, '{ ' + STR.tilesWatch + ' }'));
+      return;
+    }
+    if (T.phase === 'build') {
+      const left = Math.ceil(tilesLeftMs() / 1000);
+      const row = el('div', { class: 'ktiles' }, ...Array.from({ length: n }, (_, i) => el('div', { class: 'kslot dashed' }, el('span', {}, String(i + 1)))));
+      const chips = el('div', { class: 'emchips' }, ...S.teams.map((t, i) => el('div', { class: 'emchip', style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('span', {}, t.name), T.sent[i] ? el('em', { style: 'color:#8FE3AE' }, '✓ ' + STR.tilesReady) : null)));
+      sec.append(head, el('div', { class: 'empill', id: 'ktime' }, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`), row, el('div', { class: 'kcap caption' }, '{ ' + STR.tilesBuild + ' }'), chips);
+      return;
+    }
+    // reveal
+    const seq = T.seqs[T.r];
+    const ans = el('div', { class: 'kans' }, ...seq.map((k) => tileEl(k)));
+    const rows = el('div', { class: 'krows' }, ...S.teams.map((t, i) => {
+      const row = T.sent[i] || [];
+      return el('div', { class: 'krow', style: `--tc:${teamColor(t)}` }, el('div', { class: 'kname' }, t.name),
+        el('div', { class: 'kpicks' }, ...seq.map((v, k) => { const has = row[k] != null; const ok = row[k] === v; return has ? tileEl(row[k], ok ? 'ok' : 'no') : el('div', { class: 'kslot dashed no' }); })),
+        el('div', { class: 'kpts' }, '+' + (T.gained[i] || 0)));
+    }));
+    sec.append(head, ans, rows);
+  };
+  let lastKLeft = -1;
+  setInterval(() => {
+    const T = S.tiles;
+    if (S.stage !== 'tiles' || !T || S.codes) return;
+    if (T.phase === 'watch') {
+      const w = CONFIG.tilesWatchMs || 1500, n = tlen();
+      const shown = Math.min(n, 1 + Math.floor((now() - T.watchAt) / w));
+      if (shown !== T.shown) { T.shown = shown; commit(); show('tiles', false); sounds.pop(); }
+      if (T.shown >= n && now() - T.watchAt >= (n + 1) * w) { T.phase = 'build'; T.startAt = now(); T.dur = CONFIG.tilesDur || 30; commit(); show('tiles', true); sounds.softBell(); }
+    } else if (T.phase === 'build') {
+      const ms = tilesLeftMs();
+      if (ms <= 0) { tilesReveal(); return; }
+      const left = Math.ceil(ms / 1000);
+      if (left !== lastKLeft) { lastKLeft = left; const p = current && current.querySelector('#ktime'); if (p) p.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; if (left <= 5) sounds.tickSoft(); }
     }
   }, 150);
 
@@ -1130,8 +1243,10 @@
     if (E.phase === 'reveal') {
       if (sy) sec.append(el('img', { class: 'gsym rv', src: sy, alt: '' }));
       const w = E.winner;
-      sec.append(el('div', { class: 'emrev' }, el('div', { class: 'eyebrow' }, STR.emojiWas), el('div', { class: 'emtitle' }, song ? song.title : ''),
-        el('div', { class: 'emline', style: w != null ? `color:${teamColor(S.teams[w])}` : '' }, w != null ? `${S.teams[w].name} · +${(CONFIG.emojiRight || 20) * emMult()}` : STR.emojiNobody)));
+      const ly = song && song.lyrics ? song.lyrics : '';
+      const winLine = el('div', { class: 'emline' }, w != null ? `${S.teams[w].name} · +${(CONFIG.emojiRight || 20) * emMult()}` : STR.emojiNobody);
+      if (ly) sec.append(el('div', { class: 'emrev withly' }, el('div', { class: 'eyebrow' }, STR.emojiWas), el('div', { class: 'emtitle small' }, song.title), el('div', { class: 'emlyrics' + (ly.split('\n').length > 4 ? ' long' : '') }, ly), winLine));
+      else sec.append(el('div', { class: 'emrev' }, el('div', { class: 'eyebrow' }, STR.emojiWas), el('div', { class: 'emtitle' }, song ? song.title : ''), winLine));
       return;
     }
     // play / buzzed
@@ -1142,7 +1257,8 @@
       const buzzed = E.buzz === i, out = E.out.includes(i);
       return el('div', { class: 'emchip' + (buzzed ? ' on' : '') + (out ? ' out' : ''), style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('span', {}, t.name), out ? el('em', {}, STR.emojiOut) : null);
     }));
-    sec.append(el('div', { class: 'qhead eyebrow' }, STR.emojiSong(E.idx + 1, n) + (emMult() > 1 ? ' · ×' + emMult() : '')), pill, card);
+    sec.append(el('div', { class: 'qhead eyebrow' }, STR.emojiSong(E.idx + 1, n)), pill, card);
+    if (emMult() > 1) sec.append(el('div', { class: 'embadge' }, emMult() === 2 ? STR.doublePoints : emMult() === 3 ? STR.triplePoints : '×' + emMult() + ' POINTS'));
     if (sy) sec.append(el('img', { class: 'gsym wm', src: sy, alt: '' }));
     if (E.phase === 'buzzed') sec.append(el('div', { class: 'embuzz' }, mascotImg(S.teams[E.buzz].symbol), el('span', {}, STR.emojiBuzzed(S.teams[E.buzz].name))));
     else sec.append(el('div', { class: 'emcap caption' }, STR.emojiPlayCaption));
@@ -1613,7 +1729,7 @@
   /* The TV updates itself: when a newer build is published it reloads (only between games, state is kept). */
   setInterval(async () => {
     try {
-      if (['quiz', 'emoji', 'math', 'turns', 'theme', 'drawing', 'podium'].includes(S.stage) || S.codes) return;
+      if (['quiz', 'emoji', 'math', 'tiles', 'turns', 'theme', 'drawing', 'podium'].includes(S.stage) || S.codes) return;
       const r = await fetch('shared.js?nc=' + Date.now(), { cache: 'no-store' });
       const m = /VERSION = '(\d+)'/.exec(await r.text());
       if (!m || m[1] === XG.VERSION) return;

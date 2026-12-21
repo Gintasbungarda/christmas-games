@@ -125,7 +125,7 @@ const XG = (() => {
       };
       window.addEventListener('beforeunload', () => bc.postMessage({ from: me, to: 'host', kind: 'close' }));
       setTimeout(open, 50);
-      return { send: (m) => sendFn && sendFn(m) };
+      return { send: (m) => sendFn && sendFn(m), ready: () => !!sendFn, sendQuiet: (m) => { if (sendFn) { sendFn(m); return true; } return false; } };
     }
 
     let peer = null;
@@ -181,7 +181,7 @@ const XG = (() => {
     // Some phones wake without a visibility event: redial on focus, online and pageshow too.
     ['focus', 'online', 'pageshow'].forEach((ev) => window.addEventListener(ev, () => { if (!sendFn || !conn || !conn.open || Date.now() - lastData > 4500) connect(); }));
     connect();
-    return { send: (m) => { if (!sendFn || !conn || !conn.open) { connect(); return false; } sendFn(m); return true; }, reconnect: connect };
+    return { send: (m) => { if (!sendFn || !conn || !conn.open) { connect(); return false; } sendFn(m); return true; }, reconnect: connect, ready: () => !!(sendFn && conn && conn.open), sendQuiet: (m) => { if (sendFn && conn && conn.open) { sendFn(m); return true; } return false; } };
   }
 
   /* ---------------- sounds (all synthesized, no files) ---------------- */
@@ -573,7 +573,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '53';
+  const VERSION = '55';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   // Reload once per version with a unique URL, so a cached page can't keep us on the old build (and never loops).
   function bust(ver) {

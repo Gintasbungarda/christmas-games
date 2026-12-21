@@ -313,3 +313,34 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .msum { flex: 1; display: flex; align-items: center; justify-content: center; font: 400 92px/104px var(--serif); color: var(--snow); font-variant-numeric: tabular-nums; text-align: center; transition: color .25s ease; }
 .msum.small { font-size: 56px; line-height: 64px; } .msum.ok { color: #8FE3AE; } .msum.no { color: #E8A094; }
 .mcnt { min-height: 48px; font: 300 36px/48px var(--sans); color: #C9C3B4; }
+
+.embadge { position: absolute; left: calc(50% + 150px); top: 146px; padding: 8px 32px; border-radius: 60px; background: #C9A45C; color: #0B2A17; font: 700 34px/46px var(--sans); letter-spacing: .08em; transform: rotate(-4deg); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.emrev.withly { top: 150px; gap: 20px; }
+.emtitle.small { font-size: 64px; }
+.emlyrics { white-space: pre-line; font: 400 68px/1.25 var(--serif); max-width: 1600px; text-shadow: var(--depth); }
+.emlyrics.long { font-size: 52px; line-height: 1.25; }
+.msum.big { font-size: 190px; line-height: 200px; }
+
+/* Kalėdų eilutė */
+.screen[data-s='tiles'] .qhead { left: 0; right: 0; top: 80px; text-align: center; }
+.tl { width: 232px; height: 232px; background-size: 100% 100%; border-radius: 17%; flex: none; position: relative; }
+.ktiles { position: absolute; left: 0; right: 0; top: 380px; display: flex; justify-content: center; gap: 32px; }
+.kslot { width: 232px; height: 232px; border-radius: 17%; box-sizing: border-box; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 3px rgba(242, 239, 230, .3); display: flex; align-items: center; justify-content: center; flex: none; }
+.kslot.dashed { box-shadow: none; border: 3px dashed rgba(242, 239, 230, .3); }
+.kslot span { font: 400 96px/110px var(--serif); opacity: .25; }
+.tl.newest { box-shadow: 0 0 0 6px #C9A45C; animation: kpop .5s cubic-bezier(.2,.8,.2,1); }
+@keyframes kpop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+.kcount { position: absolute; left: 0; right: 0; top: 150px; text-align: center; font: 400 96px/110px var(--serif); }
+.kcap { position: absolute; left: 0; right: 0; top: 700px; text-align: center; }
+.screen[data-s='tiles'] .empill { top: 140px; }
+.kans { position: absolute; left: 0; right: 0; top: 150px; display: flex; justify-content: center; gap: 24px; }
+.kans .tl { width: 130px; height: 130px; }
+.krows { position: absolute; left: 210px; right: 210px; top: 340px; display: flex; flex-direction: column; gap: 20px; }
+.krow { display: flex; align-items: center; height: 130px; padding: 0 40px; box-sizing: border-box; border-radius: 56px; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 4px var(--tc); }
+.kname { width: 420px; font: 300 28px/36px var(--sans); text-transform: uppercase; letter-spacing: .08em; }
+.kpicks { display: flex; gap: 16px; flex: 1; }
+.kpicks .tl, .kpicks .kslot { width: 90px; height: 90px; }
+.tl.ok { box-shadow: 0 0 0 5px #8FE3AE; } .tl.no { box-shadow: 0 0 0 5px #E0705F; opacity: .5; }
+.kslot.no { border-color: #E0705F; }
+.kpts { font: 400 72px/80px var(--serif); color: #C9A45C; min-width: 160px; text-align: right; }
+.emrev.withly ~ .gsym.rv, .screen[data-s='emoji'] .gsym.rv { opacity: .3; }

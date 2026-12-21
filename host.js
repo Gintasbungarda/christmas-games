@@ -245,6 +245,7 @@
     if (st === 'emoji' && S.emoji) return emojiScreen();
     if (st === 'turns' && S.turns) return turnsScreen();
     if (st === 'math' && S.math) return mathScreen();
+    if (st === 'tiles' && S.tiles) return tilesScreen();
     if (st === 'captains') {
       const ready = S.teams.filter((t) => t.ready).length;
       return screen({
@@ -691,6 +692,30 @@
     });
   }
 
+  function tilesScreen() {
+    const T = S.tiles, N = T.seqs.length, pts = CONFIG.tilesPoints || 5, bonus = CONFIG.tilesBonus || 5;
+    const sentTxt = S.teams.map((x, i) => `${x.name}: ${T.sent[i] ? 'sent' : '…'}`).join(' · ');
+    if (T.phase === 'intro') return screen({
+      eyebrow: S.games[S.round] || '', title: `${N} rounds`,
+      body: `The TV shows ${CONFIG.tilesLen || 5} tiles one by one. Teams remember the order and rebuild it on their phones in ${T.dur} seconds. ${pts} points for each tile in the right place, +${bonus} for a perfect row.`,
+      primary: 'Start round 1', onPrimary: () => cmd('tilesNext'), upnext: 'Up next: the tiles appear on the TV',
+    });
+    if (T.phase === 'watch') return screen({ eyebrow: `Round ${T.r + 1} of ${N}`, title: 'Tiles are appearing', body: 'Everyone watches the TV.', primary: null, upnext: 'Nothing to press now' });
+    if (T.phase === 'build') return screen({
+      eyebrow: `Round ${T.r + 1} of ${N}`, title: 'Teams are building', body: sentTxt, primary: null,
+      secondary: 'End the round now', onSecondary: () => cmd('tilesEnd'), upnext: 'It ends by itself when time is up or everyone has sent',
+    });
+    if (T.phase === 'reveal') return screen({
+      eyebrow: `Round ${T.r + 1} of ${N}`, title: 'The right order is on the TV', body: S.teams.map((x, i) => `${x.name}: +${T.gained[i] || 0}`).join(' · '),
+      primary: 'Show points', onPrimary: () => cmd('tilesNext'), upnext: 'Up next: the points on the TV',
+    });
+    const last = T.r + 1 >= N;
+    return screen({
+      eyebrow: `After round ${T.r + 1} of ${N}`, title: 'Points are on the TV', body: 'Let everyone look, then continue.',
+      primary: last ? 'Finish the game' : `Start round ${T.r + 2}`, onPrimary: () => cmd('tilesNext'), upnext: last ? 'Up next: round results and standings' : `Up next: round ${T.r + 2}`,
+    });
+  }
+
   function turnsScreen() {
     const T = S.turns, N = T.order.length;
     if (T.phase === 'intro') return screen({
@@ -749,13 +774,13 @@
   }
   function emojiEditor() {
     const ta = el('textarea', { spellcheck: 'false', style: 'min-height:340px' });
-    ta.value = S.emojiSongs.map((s) => s.emoji + '\n= ' + s.title + (s.mult > 1 ? ' x' + s.mult : '')).join('\n\n');
+    ta.value = S.emojiSongs.map((s) => s.emoji + '\n= ' + s.title + (s.mult > 1 ? ' x' + s.mult : '') + (s.lyrics ? '\n' + s.lyrics.split('\n').map((l) => '> ' + l).join('\n') : '')).join('\n\n');
     return screen({
       center: false, eyebrow: 'EmojiMedia', title: 'Songs',
-      body: 'One song per block, blocks separated by an empty line. The emoji lines first, then a line starting with = and the answer. Add x2 or x3 at the end of that line for multiplied points.',
+      body: 'One song per block, blocks separated by an empty line. The emoji lines first, then a line starting with = and the answer. Add x2 or x3 at the end of that line for multiplied points. Optional: the real lyrics on lines starting with >.',
       extra: [ta],
       primary: 'Save songs', onPrimary: () => {
-        const songs = ta.value.split(/\n\s*\n/).map((b) => { const lines = b.split('\n').map((x) => x.trim()).filter(Boolean); const ti = lines.findIndex((x) => x.startsWith('=')); if (ti < 0) return null; let t = lines[ti].replace(/^=\s*/, ''); let mult = 1; const mm = t.match(/\s+[x×](\d)$/i); if (mm) { mult = +mm[1]; t = t.slice(0, mm.index); } return { emoji: lines.filter((x, i) => i !== ti).join('\n'), title: t, mult }; }).filter(Boolean);
+        const songs = ta.value.split(/\n\s*\n/).map((b) => { const all = b.split('\n').map((x) => x.trim()).filter(Boolean); const lyrics = all.filter((x) => x.startsWith('>')).map((x) => x.replace(/^>\s*/, '')).join('\n'); const lines = all.filter((x) => !x.startsWith('>')); const ti = lines.findIndex((x) => x.startsWith('=')); if (ti < 0) return null; let t = lines[ti].replace(/^=\s*/, ''); let mult = 1; const mm = t.match(/\s+[x×](\d)$/i); if (mm) { mult = +mm[1]; t = t.slice(0, mm.index); } return { emoji: lines.filter((x, i) => i !== ti).join('\n'), title: t, lyrics, mult }; }).filter(Boolean);
         cmd('setEmojiSongs', { songs }); local = null; render(true);
       },
       secondary: 'Cancel', onSecondary: () => { local = null; render(true); },

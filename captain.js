@@ -10,6 +10,7 @@
 
   let S = null;
   let themeShown = false;
+  let tilesShown = false, lastKKey = '', kTimer = null, kRow = [], kRound = -1;
   let mathShown = false, lastMKey = '', mTimer = null;
   let emojiShown = false, lastEKey = '', eTimer = null;
   let sentAns = null; // my last answer: survives a state message that was sent before the TV had it
@@ -44,9 +45,15 @@
         pick = { name: t.name, color: t.color, symbol: t.symbol };
         step = t.ready ? 4 : 0;
         render();
-      } else if (S.mz || mathShown || S.ez || emojiShown || S.qz || S.stage === 'theme' || themeShown || step >= 2 || quizShown) render(); // taken colours/symbols and the quiz change live
+      } else if (S.kz || tilesShown || S.mz || mathShown || S.ez || emojiShown || S.qz || S.stage === 'theme' || themeShown || step >= 2 || quizShown) render(); // taken colours/symbols and the quiz change live
     },
   });
+  // Send a command and keep retrying for up to 10 s while the link comes back (no alert, no lost taps).
+  function sendReliable(msg, onFail) {
+    if (client.send(msg)) return;
+    let tries = 0;
+    const iv = setInterval(() => { if (client.sendQuiet(msg)) { clearInterval(iv); return; } if (++tries > 33) { clearInterval(iv); onFail && onFail(); } }, 300);
+  }
   const send = (extra) => client.send({ t: 'cmd', c: 'setTeam', ...extra });
   const team = () => S.teams[TEAM];
   const locked = () => S && !['captains', 'teams', 'drawing'].includes(S.stage);
@@ -91,6 +98,41 @@
     app.replaceChildren(v);
   }
 
+  function renderTiles(still) {
+    const z = S.kz, t = team(), hex = COLORS[t.color].hex;
+    const top = el('div', { class: 'qz-top', style: `--tc:${hex}` }, el('i'), el('span', {}, t.name));
+    const tile = (k, cls) => el('div', { class: 'ktile ' + (cls || ''), style: `background-image:${XG.tileUrl[['wreath', 'diagonal', 'halfmoon', 'arcs', 'sparkle', 'gift', 'sprigs', 'snowflake'][k]]}` });
+    const slots = (row, cb) => el('div', { class: 'krow5' }, ...Array.from({ length: z.len }, (_, i) => row[i] != null ? Object.assign(tile(row[i]), { onclick: cb ? () => cb(i) : null }) : el('div', { class: 'kslot5' })));
+    let v;
+    if (z.round !== undefined) {}
+    if (kRound !== z.r) { kRow = []; kRound = z.r; }
+    if (z.phase === 'intro') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Get ready'), el('div', { class: 'title', style: 'font-size:44px;line-height:52px' }, 'Kalėdų eilutė'),
+      el('div', { class: 'body' }, `Remember the order of ${z.len} tiles shown on the TV, then rebuild it here. ${z.rounds} rounds.`), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    else if (z.phase === 'watch') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, `Round ${z.r + 1} of ${z.rounds}`), el('div', { class: 'title' }, 'Watch the TV'),
+      el('div', { class: 'big', style: 'font-size:64px;margin-top:16px' }, `${z.shown} / ${z.len}`), el('div', { class: 'body' }, 'Remember the order!'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    else if (z.phase === 'build' && !z.sent) {
+      const left = el('div', { class: 'eyebrow', style: 'text-align:center' }, '');
+      const row = slots(kRow, (i) => { kRow.splice(i, 1); renderTiles(true); });
+      const pal = el('div', { class: 'kpal' }, ...Array.from({ length: z.pal }, (_, k) => { const used = kRow.includes(k); const b = tile(k, used ? 'used' : ''); b.onclick = () => { if (used || kRow.length >= z.len) return; if (navigator.vibrate) navigator.vibrate(10); kRow.push(k); renderTiles(true); }; return b; }));
+      const sendBtn = el('button', { class: 'btn', onclick: () => { if (!kRow.length) return; sendBtn.disabled = true; sendReliable({ t: 'cmd', c: 'tilesSend', row: kRow.slice() }, () => { sendBtn.disabled = false; }); } }, 'Send my row');
+      v = el('div', { class: 'view' }, top, left, el('div', { class: 'title', style: 'font-size:34px;line-height:40px;margin-top:8px' }, 'Your row'), row,
+        el('div', { class: 'hint', style: 'text-align:left;margin:10px 0 16px' }, 'Tap a tile below to add it. Tap a tile in your row to remove it.'), pal, el('div', { class: 'spacer' }), el('div', { class: 'actions' }, sendBtn));
+      const tick = () => { const s = Math.ceil(Math.max(0, z.startAt + z.dur * 1000 - tvNow()) / 1000); left.textContent = `KALĖDŲ EILUTĖ · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+      tick(); clearInterval(kTimer); kTimer = setInterval(tick, 250);
+    } else if (z.phase === 'build') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'title' }, 'Row sent!'), slots(z.row || [], null), el('div', { class: 'body', style: 'margin-top:16px' }, 'Waiting for the other teams. Look at the TV.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    else {
+      const g = z.gained;
+      const rr = z.row || [];
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'The right order'), slots(z.seq || [], null),
+        el('div', { class: 'eyebrow', style: 'margin-top:20px' }, 'Your row'), el('div', { class: 'krow5' }, ...Array.from({ length: z.len }, (_, i) => rr[i] != null ? tile(rr[i], rr[i] === (z.seq || [])[i] ? 'ok' : 'no') : el('div', { class: 'kslot5' }))),
+        el('div', { class: 'big', style: `font-size:72px;margin-top:16px;color:#7BE0A0` }, '+' + g),
+        el('div', { class: 'card', style: 'margin-top:16px;min-width:220px' }, el('div', { class: 'eyebrow' }, 'Total'), el('div', { class: 'title', style: 'margin-top:4px' }, String(z.score))),
+        el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    }
+    if (still) v.style.animation = 'none';
+    app.replaceChildren(v);
+  }
+
   function renderMath() {
     const z = S.mz, t = team(), hex = COLORS[t.color].hex;
     const top = el('div', { class: 'qz-top', style: `--tc:${hex}` }, el('i'), el('span', {}, t.name));
@@ -104,10 +146,11 @@
     else {
       const left = el('div', { class: 'big', style: 'font-size:64px;text-align:center' }, '');
       const inp = el('input', { class: 'ans-in', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '?', style: 'width:100%;font-size:56px;text-align:center;padding:16px;border-radius:24px;border:3px solid #C9A45C;background:rgba(242,239,230,.1);color:#F2EFE6;box-sizing:border-box' });
-      const go2 = () => { const val = inp.value.trim(); if (!val) return; if (navigator.vibrate) navigator.vibrate(20); if (!client.send({ t: 'cmd', c: 'mathAns', v: val, q: z.q })) { alert('Reconnecting to the TV. Try again.'); return; } inp.value = ''; inp.disabled = true; };
+      const go2 = () => { const val = inp.value.trim(); if (!val) return; if (navigator.vibrate) navigator.vibrate(20); sendReliable({ t: 'cmd', c: 'mathAns', v: val, q: z.q }); inp.value = ''; inp.disabled = true; };
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go2(); });
-      const fb = z.last ? el('div', { class: 'eyebrow', style: `text-align:center;color:${z.last.ok ? '#7BE0A0' : '#E0705F'}` }, z.last.ok ? '✓ Right!' : '✗ Not quite') : el('div', { class: 'eyebrow', style: 'text-align:center' }, 'Look at the TV');
-      v = el('div', { class: 'view center' }, top, left, el('div', { class: 'spacer' }), fb, el('div', { style: 'height:12px' }), inp, el('div', { style: 'height:16px' }), el('button', { class: 'btn', onclick: go2 }, 'Send'),
+      const fb = z.last ? el('div', { class: 'eyebrow', style: `text-align:center;color:${z.last.ok ? '#7BE0A0' : '#E0705F'}` }, z.last.ok ? '✓ Right!' : '✗ Not quite') : el('div', { class: 'eyebrow', style: 'text-align:center' }, 'Type your answer');
+      const sum = el('div', { class: 'big', style: 'font-size:56px;text-align:center;margin-top:8px' }, z.qt + ' = ?');
+      v = el('div', { class: 'view center' }, top, left, sum, el('div', { class: 'spacer' }), fb, el('div', { style: 'height:12px' }), inp, el('div', { style: 'height:16px' }), el('button', { class: 'btn', onclick: go2 }, 'Send'),
         el('div', { class: 'body', style: 'margin-top:12px' }, `${z.correct} right so far`), el('div', { class: 'spacer' }));
       const tick = () => { const s = Math.ceil(Math.max(0, z.startAt + z.dur * 1000 - tvNow()) / 1000); left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
       tick(); mTimer = setInterval(tick, 250);
@@ -126,13 +169,14 @@
         el('div', { class: 'body' }, 'The TV shows a song in emoji. Press the button when your team knows it. Right +20, wrong −10 and you are out for that song.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
     } else if (z.phase === 'play' || z.phase === 'buzzed') {
       const left = el('div', { class: 'big', style: 'font-size:64px;text-align:center' }, '');
+      const mb = z.mult > 1 ? el('div', { class: 'xbadge' }, z.mult === 2 ? 'DOUBLE POINTS!' : z.mult === 3 ? 'TRIPLE POINTS!' : '×' + z.mult + ' POINTS') : null;
       let cls = 'buzz', label = 'I KNOW IT!', hint = 'Press when your team knows the song. Be first!', dis = false;
       if (z.paused) { cls = 'buzz off'; label = 'PAUSED'; hint = 'Game paused. Back in a moment.'; dis = true; }
       else if (z.phase === 'buzzed' && z.mine) { cls = 'buzz mine'; label = 'YOUR TURN'; hint = 'Say the song out loud. The host decides if it is right.'; dis = true; }
       else if (z.phase === 'buzzed') { cls = 'buzz off'; label = 'WAIT'; hint = `${z.buzzName} buzzed first. If they are wrong, the button comes back.`; dis = true; }
       else if (z.out) { cls = 'buzz off'; label = 'YOU ARE OUT'; hint = 'Your team answered wrong. Wait for the next song.'; dis = true; }
-      const b = el('button', { class: cls, disabled: dis ? 'disabled' : null, onclick: () => { if (navigator.vibrate) navigator.vibrate(40); b.disabled = true; if (!client.send({ t: 'cmd', c: 'buzz' })) { b.disabled = false; alert('Reconnecting to the TV. Wait a moment and tap again.'); } } }, label);
-      v = el('div', { class: 'view center' }, top, el('div', { class: 'eyebrow' }, `EmojiMedia · song ${z.idx + 1} of ${z.total}` + (z.mult > 1 ? ` · ×${z.mult} points` : '')), left, el('div', { class: 'spacer' }), b, el('div', { class: 'spacer' }), el('div', { class: 'body', style: 'min-height:66px' }, hint), el('div', { class: 'spacer' }));
+      const b = el('button', { class: cls, disabled: dis ? 'disabled' : null, onclick: () => { if (navigator.vibrate) navigator.vibrate(40); b.disabled = true; sendReliable({ t: 'cmd', c: 'buzz' }, () => { b.disabled = false; }); } }, label);
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'eyebrow' }, `EmojiMedia · song ${z.idx + 1} of ${z.total}`), mb, left, el('div', { class: 'spacer' }), b, el('div', { class: 'spacer' }), el('div', { class: 'body', style: 'min-height:66px' }, hint), el('div', { class: 'spacer' }));
       const tick = () => { const ms = z.phase === 'buzzed' ? z.pausedLeft : Math.max(0, z.startAt + z.dur * 1000 - tvNow()); const s = Math.ceil(ms / 1000); left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
       tick(); eTimer = setInterval(tick, 250);
     } else {
@@ -147,6 +191,12 @@
 
   function render() {
     if (!S || !pick) return;
+    if (S.kz) {
+      const z = S.kz, key = [z.phase, z.r, z.sent, z.paused, z.shown, z.gained].join('|');
+      if (tilesShown && key === lastKKey) return;
+      lastKKey = key; tilesShown = true; clearInterval(qTimer); clearInterval(eTimer); clearInterval(mTimer); return renderTiles();
+    }
+    if (tilesShown) { tilesShown = false; lastKKey = ''; clearInterval(kTimer); }
     if (S.mz) {
       const z = S.mz, key = [z.phase, z.q, z.correct, z.paused].join('|');
       if (mathShown && key === lastMKey) return;
