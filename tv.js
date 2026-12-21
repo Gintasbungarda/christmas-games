@@ -211,6 +211,7 @@
   if (S.emoji === undefined) S.emoji = null;
   if (S.turns === undefined) S.turns = null;
   if (S.math === undefined) S.math = null;
+  if (!Array.isArray(S.adj)) S.adj = [];
   if (S.tiles === undefined) S.tiles = null;
   if (!Array.isArray(S.themes)) { S.themes = parseThemes(CONFIG.themes).th; S.themeGames = parseThemes(CONFIG.themes).gm; }
   if (!Array.isArray(S.themeGames) || S.themeGames.length !== S.themes.length) S.themeGames = S.themes.slice();
@@ -322,6 +323,7 @@
         commit(); break;
       case 'pickTheme': pickTheme('host', m.i); break;
       case 'setEmojiSongs': { if (!Array.isArray(m.songs)) return; S.emojiSongs = m.songs.map((x) => ({ emoji: String((x && x.emoji) || '').trim().slice(0, 200), title: String((x && x.title) || '').trim().slice(0, 100), lyrics: String((x && x.lyrics) || '').trim().slice(0, 500), mult: Math.min(5, Math.max(1, Number(x && x.mult) || 1)) })).filter((x) => x.emoji && x.title).slice(0, 40); commit(); break; }
+      case 'adjustPts': adjustPts(m.team, m.d); break;
       case 'tilesNext': tilesNext(); break;
       case 'tilesEnd': tilesReveal(); break;
       case 'mathNext': mathNext(); break;
@@ -518,6 +520,7 @@
     if (!S.teams.length) return;
     const next = S.rounds.length; // the next unplayed game
     if (next >= S.games.length) return;
+    if (S.round !== next) S.adj = S.teams.map(() => 0);
     if (S.rounds.length >= 1 && S.pickedFor !== next && S.themes.some((n, i) => n && !S.themesUsed.includes(i))) { startTheme(); return; }
     if (isQuizName(S.games[next]) && S.quizQs.length) { startQuiz(); return; }
     if (isEmojiName(S.games[next]) && S.emojiSongs.length) { startEmoji(); return; }
@@ -546,9 +549,20 @@
     sounds.softBell(); setTimeout(() => sounds.medium(), 150);
     autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'theme') startRound(); }, 3500);
   }
+  /* Host penalties / bonuses for the current game (e.g. cheating). Applied when the round is saved, or straight to the saved round. */
+  function adjustPts(ti, d) {
+    ti = Number(ti); d = Math.round(Number(d) || 0);
+    if (!S.teams[ti] || !d) return;
+    while (S.adj.length < S.teams.length) S.adj.push(0);
+    S.adj[ti] += d;
+    if (S.round >= 0 && S.rounds.length > S.round) S.rounds[S.round].scores[ti] += d;
+    commit(); sounds.tick();
+    if (['results', 'standings', 'final'].includes(S.stage)) show(S.stage, false);
+  }
+
   function saveScores(scores) {
     if (!Array.isArray(scores) || S.round < 0) return;
-    const clean = S.teams.map((t, i) => Math.max(-9999, Math.min(99999, Math.round(Number(scores[i]) || 0))));
+    const clean = S.teams.map((t, i) => Math.max(-9999, Math.min(99999, Math.round(Number(scores[i]) || 0) + (S.rounds.length > S.round ? 0 : (S.adj[i] || 0)))));
     const entry = { game: S.games[S.round] || '', scores: clean, at: now() };
     if (S.rounds.length > S.round) S.rounds[S.round] = entry; else S.rounds.push(entry);
     go('results');

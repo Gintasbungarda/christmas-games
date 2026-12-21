@@ -112,6 +112,7 @@
     },
   });
   const cmd = (c, extra = {}) => { client.send({ t: 'cmd', c, ...extra }); if (navigator.vibrate) navigator.vibrate(15); };
+  if ($('#penBtn')) $('#penBtn').addEventListener('click', () => { if (!S || !S.teams || !S.teams.length) return alert('No teams yet.'); local = local === 'adjust' ? null : 'adjust'; render(true); });
   $('#menuBtn').addEventListener('click', () => { menuSub = null; local = local === 'menu' ? null : 'menu'; render(true); });
 
   const tvNow = () => Date.now() + skew;
@@ -193,6 +194,7 @@
     if (local === 'links') return linksScreen();
     if (S.codes && (!local || local === 'menu')) return pausedScreen();
     if (local === 'menu') return menu();
+    if (local === 'adjust') return adjustScreen();
     if (local === 'kickoff') return kickoffEditor();
     if (local === 'setup') return setupEditor();
     if (local === 'emojisongs') return emojiEditor();
@@ -804,6 +806,21 @@
     });
   }
 
+  function adjustScreen() {
+    const adj = (i) => (S.adj && S.adj[i]) || 0;
+    const rows = el('div', { class: 'scores' });
+    S.teams.forEach((t, i) => {
+      let cur = adj(i);
+      const fmt = () => (cur > 0 ? '+' : '') + cur;
+      const val = el('div', { class: 'sval', style: 'text-align:center;line-height:48px;min-width:56px;width:56px;font-size:30px' }, fmt());
+      const b = (d) => el('button', { class: 'step', style: 'width:48px;height:48px;font-size:15px', onclick: () => { if (navigator.vibrate) navigator.vibrate(8); cmd('adjustPts', { team: i, d }); cur += d; val.textContent = fmt(); } }, (d > 0 ? '+' : '−') + Math.abs(d));
+      rows.append(el('div', { class: 'srow' }, el('div', { class: 'shead' }, el('i', { class: 'sdot', style: `background:${COLORS[t.color].hex}` }), el('div', { class: 'sname' }, t.name)),
+        el('div', { class: 'sctrl', style: 'gap:6px' }, b(-10), b(-5), b(-1), val, b(1))));
+    });
+    return screen({ center: false, eyebrow: 'Host control', title: 'Adjust points', extra: [rows],
+      body: 'Take points off a team that cheated (or give some back). It counts for the current game.',
+      secondary: 'Close', onSecondary: () => { local = null; render(true); }, upnext: S.rounds.length > S.round && S.round >= 0 ? 'The saved round is updated right away' : 'Added to the round when it is saved' });
+  }
   let menuSub = null;
   function menu() {
     const go = (stage) => () => { cmd('goto', { stage }); local = null; menuSub = null; render(true); };
