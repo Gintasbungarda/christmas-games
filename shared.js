@@ -181,7 +181,7 @@ const XG = (() => {
     // Some phones wake without a visibility event: redial on focus, online and pageshow too.
     ['focus', 'online', 'pageshow'].forEach((ev) => window.addEventListener(ev, () => { if (!sendFn || !conn || !conn.open || Date.now() - lastData > 4500) connect(); }));
     connect();
-    return { send: (m) => sendFn && sendFn(m), reconnect: connect };
+    return { send: (m) => { if (!sendFn || !conn || !conn.open) { connect(); return false; } sendFn(m); return true; }, reconnect: connect };
   }
 
   /* ---------------- sounds (all synthesized, no files) ---------------- */
@@ -573,7 +573,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '35';
+  const VERSION = '36';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   function checkVersion(tvVer) {
     if (!tvVer || tvVer === VERSION) return;
