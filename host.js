@@ -243,6 +243,7 @@
     }
     if (st === 'quiz') return quizScreen();
     if (st === 'emoji' && S.emoji) return emojiScreen();
+    if (st === 'turns' && S.turns) return turnsScreen();
     if (st === 'captains') {
       const ready = S.teams.filter((t) => t.ready).length;
       return screen({
@@ -666,6 +667,32 @@
     });
   }
 
+
+  function turnsScreen() {
+    const T = S.turns, N = T.order.length;
+    if (T.phase === 'intro') return screen({
+      eyebrow: S.games[S.round] || '', title: `${N} turns`,
+      body: `Each team plays ${CONFIG.turnsPerTeam || 3} turns, one team after another. You enter the points after every turn.`,
+      primary: 'Start turn 1', onPrimary: () => cmd('turnNext'), upnext: `Up next: ${S.teams[T.order[0]].name}`,
+    });
+    const ti = T.order[T.idx], t = S.teams[ti], last = T.idx + 1 >= N, p = T.pts[T.idx] || 0;
+    const val = el('input', { class: 'sval', type: 'number', inputmode: 'numeric', value: String(p), style: 'font-size:64px;height:96px' });
+    const send = (d) => { val.value = d; cmd('turnPts', { d }); if (navigator.vibrate) navigator.vibrate(8); };
+    val.addEventListener('change', () => send(parseInt(val.value, 10) || 0));
+    val.addEventListener('focus', () => val.select());
+    const bump = (d) => send((parseInt(val.value, 10) || 0) + d);
+    const row = el('div', { class: 'sctrl', style: 'justify-content:center;gap:10px;margin-top:16px' },
+      ...[-5, -1].map((d) => el('button', { class: 'step', onclick: () => bump(d) }, '−' + Math.abs(d))), ...[1, 5].map((d) => el('button', { class: 'step', onclick: () => bump(d) }, '+' + d)));
+    const tot = {}; T.order.forEach((x, k) => { tot[x] = (tot[x] || 0) + (T.pts[k] || 0); });
+    const totals = el('div', { class: 'body', style: 'margin-top:16px' }, S.teams.map((x, i) => `${x.name}: ${tot[i] || 0}`).join(' · '));
+    const nxt = last ? null : S.teams[T.order[T.idx + 1]].name;
+    return screen({
+      eyebrow: `Turn ${T.idx + 1} of ${N}`, title: t.name, body: 'Points for this turn (shown live on the TV).',
+      extra: [val, row, totals],
+      primary: last ? 'End the game' : `Next team: ${nxt}`, onPrimary: () => { if (last && !confirm('End the game and show the standings?')) return; cmd('turnNext'); },
+      upnext: last ? 'Up next: round results and standings' : `Up next: ${nxt}`,
+    });
+  }
 
   function emojiScreen() {
     const E = S.emoji, n = S.emojiSongs.length, song = S.emojiSongs[E.idx];

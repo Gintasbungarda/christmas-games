@@ -191,6 +191,7 @@
   // The quiz round is recognised by name, ignoring capitals, accents and punctuation ("Quiz" and "(š)Protmūšis" both count).
   const normName = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const isQuizName = (g) => { const n = normName(g); return n === normName(CONFIG.quizName) || n === 'quiz'; };
+  const isTurnsName = (g) => normName(g) === normName(CONFIG.turnsName || 'Rėk Muč Pūstukas');
   const isEmojiName = (g) => normName(g) === normName(CONFIG.emojiName || 'EmojiMedia');
   const symbolFor = (g) => (CONFIG.gameSymbols || {})[normName(g)] || '';
   if (Array.isArray(S.games)) S.games = S.games.map((g) => (isQuizName(g) ? CONFIG.quizName : g));
@@ -199,6 +200,7 @@
   if (!Array.isArray(S.emojiSongs)) S.emojiSongs = JSON.parse(JSON.stringify(CONFIG.emojiSongs || []));
   if ((S.emojiSongs.length === 2 && /On Fire/.test(S.emojiSongs[0].title)) || (S.emojiSongs.length === 6 && !S.emojiSongs.some((x) => x.mult) && /Sisters on Wire/.test(S.emojiSongs[0].title))) S.emojiSongs = JSON.parse(JSON.stringify(CONFIG.emojiSongs || [])); // replace the old placeholders
   if (S.emoji === undefined) S.emoji = null;
+  if (S.turns === undefined) S.turns = null;
   if (!Array.isArray(S.themes)) { S.themes = parseThemes(CONFIG.themes).th; S.themeGames = parseThemes(CONFIG.themes).gm; }
   if (!Array.isArray(S.themeGames) || S.themeGames.length !== S.themes.length) S.themeGames = S.themes.slice();
   if (!Array.isArray(S.themesUsed)) S.themesUsed = [];
@@ -308,6 +310,8 @@
         commit(); break;
       case 'pickTheme': pickTheme('host', m.i); break;
       case 'setEmojiSongs': { if (!Array.isArray(m.songs)) return; S.emojiSongs = m.songs.map((x) => ({ emoji: String((x && x.emoji) || '').trim().slice(0, 200), title: String((x && x.title) || '').trim().slice(0, 100), mult: Math.min(5, Math.max(1, Number(x && x.mult) || 1)) })).filter((x) => x.emoji && x.title).slice(0, 40); commit(); break; }
+      case 'turnNext': turnNext(); break;
+      case 'turnPts': turnPts(m.d); break;
       case 'emojiNext': emojiNext(); break;
       case 'emojiJudge': emojiJudge(!!m.ok); break;
       case 'emojiGiveUp': emojiReveal(null); break;
@@ -477,6 +481,7 @@
     if (S.rounds.length >= 1 && S.pickedFor !== next && S.themes.some((n, i) => n && !S.themesUsed.includes(i))) { startTheme(); return; }
     if (isQuizName(S.games[next]) && S.quizQs.length) { startQuiz(); return; }
     if (isEmojiName(S.games[next]) && S.emojiSongs.length) { startEmoji(); return; }
+    if (isTurnsName(S.games[next])) { startTurns(); return; }
     S.round = next;
     go('intro', { cascade: true });
   }
@@ -516,7 +521,7 @@
   /* ---------------- rendering ---------------- */
   const screens = $('#screens');
   let current = null;
-  const glowAt = { countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], emoji: [410, 40], theme: [410, 40], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
+  const glowAt = { turns: [410, -120], countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], emoji: [410, 40], theme: [410, 40], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
   function show(name, animate) {
     if (typeof clearDrawTimers === 'function') clearDrawTimers();
     if (typeof confetti !== 'undefined' && name !== 'podium') confetti.stop();
@@ -897,6 +902,54 @@
     if (chosen && lead.length) { /* highlight stays on the tile */ }
   };
 
+
+  /* ---------------- Live turn game (Rėk Muč Pūstukas): each team plays 3 turns, host enters points ---------------- */
+  const turnTotals = () => { const T = S.turns; const tot = S.teams.map(() => 0); if (T) T.order.forEach((ti, k) => { tot[ti] += T.pts[k] || 0; }); return tot; };
+  function startTurns() {
+    S.round = S.rounds.length;
+    const per = CONFIG.turnsPerTeam || 3, order = [];
+    for (let r = 0; r < per; r++) S.teams.forEach((t, i) => order.push(i));
+    S.turns = { idx: -1, phase: 'intro', order, pts: order.map(() => 0) };
+    go('turns', { cascade: true });
+  }
+  function turnNext() {
+    const T = S.turns;
+    if (S.stage !== 'turns' || !T || S.codes) return;
+    if (T.idx + 1 >= T.order.length) { if (T.phase === 'intro') return; saveScores(turnTotals()); return; }
+    T.idx++; T.phase = 'play';
+    commit(); show('turns', true); sounds.softBell();
+  }
+  function turnPts(d) {
+    const T = S.turns;
+    if (S.stage !== 'turns' || !T || T.phase !== 'play') return;
+    T.pts[T.idx] = Math.max(-999, Math.min(999, Math.round(Number(d) || 0) ));
+    commit(); show('turns', false);
+    if (T.pts[T.idx] > 0) sounds.tick();
+  }
+  renderers.turns = (sec, animate) => {
+    const T = S.turns; if (!T) return;
+    const sy = symbolFor(S.games[S.round]);
+    if (T.phase === 'intro') {
+      const h = el('div', { class: 'headline' }, S.games[S.round] || '');
+      const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.roundOf(S.round + 1, S.games.length)), h, el('div', { class: 'caption' }, STR.turnsIntro(T.order.length, CONFIG.turnsPerTeam || 3)));
+      if (sy) sec.append(el('img', { class: 'gsym', src: sy, alt: '' }));
+      sec.append(msg, strip(12)); fitHeadline(h);
+      if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+      return;
+    }
+    const ti = T.order[T.idx], t = S.teams[ti], tot = turnTotals();
+    const mine = T.order.filter((x, k) => x === ti && k <= T.idx).length;
+    const p = T.pts[T.idx] || 0;
+    if (sy) sec.append(el('img', { class: 'gsym wm', src: sy, alt: '' }));
+    sec.append(
+      el('div', { class: 'qhead eyebrow' }, STR.turnOf(T.idx + 1, T.order.length)),
+      el('div', { class: 'tnmascot' }, mascotImg(t.symbol)),
+      el('div', { class: 'tnname', style: `color:${teamColor(t)}` }, t.name),
+      el('div', { class: 'tncap caption' }, STR.turnTeamOf(mine, CONFIG.turnsPerTeam || 3)),
+      el('div', { class: 'tnpts' }, (p > 0 ? '+' : '') + p),
+      el('div', { class: 'emchips' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === ti ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x.symbol), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, String(tot[i]))))));
+    if (animate) sec.querySelector('.tnname').animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+  };
 
   /* ---------------- EmojiMedia: guess the song from emoji lyrics ---------------- */
   const EM = () => S.emoji;

@@ -18,6 +18,7 @@ window.CONFIG = {
   multiWrong: 5,
   quizBoardAfter: 5,
   emojiName: 'EmojiMedia',                 // a game with this name is played as the emoji-song round
+  turnsName: 'Rėk Muč Pūstukas', turnsPerTeam: 3,
   emojiDuration: 60, emojiRight: 20, emojiWrong: 10,
   // Symbol shown behind each game's name (key = the game name in lower case, no accents or punctuation)
   gameSymbols: { sprotmusis: 'assets/games/sprotmusis.webp', twerkitout: 'assets/games/twerk.webp', pitabeerpongas: 'assets/games/pita-beer-pong.webp', emojimedia: 'assets/games/emojimedia.webp', rekmucpustukas: 'assets/games/rek-muc-pustukas.webp', skaicok: 'assets/games/skaicok.webp', kaledueilute: 'assets/games/kaledu-eilute.webp' },
@@ -59,6 +60,9 @@ window.STR = {
   emojiOut: 'OUT',
   emojiIntro: (n, s) => `${n} SONGS · ${s} SECONDS EACH`,
   emojiPoints: 'Points',
+  turnsIntro: (n, per) => `${n} turns · ${per} for each team`,
+  turnOf: (i, n) => `Turn ${i} of ${n}`,
+  turnTeamOf: (i, per) => `Team's turn ${i} of ${per}`,
   emojiAfter: (a, b) => `After song ${a} of ${b}`,
   // Countdown (Lithuanian, as in Figma)
   hours: 'Valandos', minutes: 'Minutės', seconds: 'Sekundės',
