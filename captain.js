@@ -70,7 +70,7 @@
     const mine = lead.includes(TEAM);
     let v;
     if (th.pick >= 0) {
-      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Next game'), el('div', { class: 'title' }, S.themes[th.pick]),
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Theme chosen'), el('div', { class: 'title' }, S.themes[th.pick]),
         el('div', { class: 'body' }, 'Watch the TV!'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
     } else if (mine) {
       const list = el('div', { class: 'th-list' });

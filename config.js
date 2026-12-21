@@ -17,7 +17,7 @@ window.CONFIG = {
   multiRight: 10,
   multiWrong: 5,
   quizBoardAfter: 5,
-  themes: ['Theme 1', 'Theme 2', 'Theme 3', 'Theme 4', 'Theme 5', 'Theme 6'], // the leader picks one after each game; rename here or in the host menu
+  themes: ['Theme 1 | Game 2', 'Theme 2 | Game 3', 'Theme 3 | Game 4', 'Theme 4 | Game 5', 'Theme 5 | Game 6', 'Theme 6 | Game 7'], // "Theme | Game name": the leader picks a theme, then its game is played
   quizBase: 20,                    // points for a correct answer; each full second left adds 1
   // Starting questions. You can change, add, reorder and delete them on the host phone
   // (Menu > Quiz questions). Types: choice, music, image, text. bonus = double points.
@@ -63,7 +63,7 @@ window.STR = {
   quizBoardTitle: 'Standings',
   themeEyebrow: 'The leaders choose',
   themeTitle: 'Pick the next game',
-  themePicked: 'Next game',
+  themePicked: 'Theme chosen',
   themeChoosing: 'is choosing on their phone',
   themePlayed: 'Played',
   paused: 'Game paused',

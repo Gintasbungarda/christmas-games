@@ -95,14 +95,14 @@
   async function makeBackup() {
     const audio = {};
     for (const Q of S.quizQs) if (Q.aud && audioUrls[Q.aud] && !audio[Q.aud]) { try { audio[Q.aud] = b64(await (await fetch(audioUrls[Q.aud])).arrayBuffer()); } catch (e) {} }
-    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, themes: S.themes, teamCount: S.teamCount };
+    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, themes: S.themes.map((n, i) => n + ' | ' + (S.themeGames[i] || n)), teamCount: S.teamCount };
   }
   function restoreBackup(d) {
     if (!d || d.app !== 'christmas-games') return;
     Object.entries(d.audio || {}).forEach(([id, str]) => { try { const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); storeAudio(id, u.buffer); } catch (e) {} });
     const l = cleanQuiz(d.quizQs); if (l.length) S.quizQs = l;
     if (Array.isArray(d.players) && !S.draw) S.players = d.players.map((x) => String(x).trim()).filter(Boolean).slice(0, 40);
-    if (Array.isArray(d.themes) && d.themes.length) S.themes = d.themes.map((x) => String(x).trim()).filter(Boolean).slice(0, 6);
+    if (Array.isArray(d.themes) && d.themes.length) { const p = parseThemes(d.themes); S.themes = p.th; S.themeGames = p.gm; }
     if (Array.isArray(d.games) && !S.rounds.length) S.games = d.games.map((x) => String(x).trim()).filter(Boolean).slice(0, 30);
     commit();
   }
@@ -153,6 +153,8 @@
     });
     return out;
   }
+  // Themes are written "Theme | Game name". The theme is what gets picked, the game is what is then played.
+  const parseThemes = (lines) => { const th = [], gm = []; lines.forEach((s) => { const [a, b] = String(s).split('|'); const n = (a || '').trim().slice(0, 40); if (n) { th.push(n); gm.push(((b || '').trim() || n).slice(0, 40)); } }); return { th: th.slice(0, 6), gm: gm.slice(0, 6) }; };
   function freshState() {
     return {
       v: 1,
@@ -167,7 +169,8 @@
       round: -1,           // index into games of the current/last round
       rounds: [],          // [{ game, scores:[...] }]
       podium: 0,           // reveal step
-      themes: CONFIG.themes.slice(),
+      themes: parseThemes(CONFIG.themes).th,
+      themeGames: parseThemes(CONFIG.themes).gm,
       themesUsed: [],
       th: null,            // theme pick: { pick: index or -1 }
       pickedFor: -1,       // game index whose theme is already picked
@@ -188,7 +191,8 @@
   if (Array.isArray(S.games)) S.games = S.games.map((g) => (isQuizName(g) ? CONFIG.quizName : g));
   if (!S.rounds.length && Array.isArray(S.games) && !S.games.some(isQuizName)) S.games.unshift(CONFIG.quizName);
   if (S.quiz === undefined) S.quiz = null;
-  if (!Array.isArray(S.themes)) S.themes = CONFIG.themes.slice();
+  if (!Array.isArray(S.themes)) { S.themes = parseThemes(CONFIG.themes).th; S.themeGames = parseThemes(CONFIG.themes).gm; }
+  if (!Array.isArray(S.themeGames) || S.themeGames.length !== S.themes.length) S.themeGames = S.themes.slice();
   if (!Array.isArray(S.themesUsed)) S.themesUsed = [];
   if (typeof S.pickedFor !== 'number') S.pickedFor = -1;
   if (S.th === undefined) S.th = null;
@@ -203,7 +207,8 @@
   }
   const teamColor = (t) => COLORS[t.color].hex;
   const totals = () => S.teams.map((t, i) => S.rounds.reduce((a, r) => a + (r.scores[i] || 0), 0));
-  const leaders = () => { const tot = totals(); const mx = Math.max(...tot); return tot.map((v, i) => i).filter((i) => tot[i] === mx); };
+  const rawLeaders = () => { const tot = totals(); const mx = Math.max(...tot); return tot.map((v, i) => i).filter((i) => tot[i] === mx); };
+  const leaders = () => (S.stage === 'theme' && S.th && S.th.chooser != null ? [S.th.chooser] : rawLeaders());
 
   /* ---------------- transport ---------------- */
   const clients = new Map(); // peerId -> {role, team}
@@ -289,7 +294,7 @@
         commit(); break;
       case 'setThemes':
         if (!Array.isArray(m.themes)) return;
-        S.themes = m.themes.map((s) => String(s).trim().slice(0, 40)).filter(Boolean).slice(0, 6);
+        { const p = parseThemes(m.themes); S.themes = p.th; S.themeGames = p.gm; }
         commit(); break;
       case 'pickTheme': pickTheme('host', m.i); break;
       case 'setTeamCount':
@@ -460,7 +465,8 @@
   }
   /* Theme pick: after each game the leading team chooses the next game from the themes. */
   function startTheme() {
-    S.th = { pick: -1 };
+    const rl = rawLeaders();
+    S.th = { pick: -1, chooser: rl[Math.floor(Math.random() * rl.length)] };
     go('theme');
     sounds.softBell(); setTimeout(() => sounds.medium(), 200);
   }
@@ -471,10 +477,10 @@
     if (who !== 'host' && !leaders().includes(who)) return;
     const next = S.rounds.length;
     S.themesUsed.push(i); S.th.pick = i; S.th.by = who;
-    S.games[next] = S.themes[i]; S.pickedFor = next;
+    S.games[next] = S.themeGames[i] || S.themes[i]; S.pickedFor = next;
     commit(); show('theme', true);
     sounds.softBell(); setTimeout(() => sounds.medium(), 150);
-    autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'theme') startRound(); }, 5000);
+    autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'theme') startRound(); }, 3500);
   }
   function saveScores(scores) {
     if (!Array.isArray(scores) || S.round < 0) return;
