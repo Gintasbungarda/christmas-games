@@ -204,3 +204,4 @@ select.qin option { color: #0B2A17; }
 .kpal { display: grid; grid-template-columns: repeat(4, 72px); gap: 12px; justify-content: center; }
 .kpal .ktile { width: 72px; height: 72px; border-radius: 12px; }
 .kpal .ktile.used { opacity: .3; }
+.krow5 { flex-wrap: wrap; }

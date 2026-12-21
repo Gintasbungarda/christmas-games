@@ -101,19 +101,24 @@
   function renderTiles(still) {
     const z = S.kz, t = team(), hex = COLORS[t.color].hex;
     const top = el('div', { class: 'qz-top', style: `--tc:${hex}` }, el('i'), el('span', {}, t.name));
-    const tile = (k, cls) => el('div', { class: 'ktile ' + (cls || ''), style: `background-image:${XG.tileUrl[['wreath', 'diagonal', 'halfmoon', 'arcs', 'sparkle', 'gift', 'sprigs', 'snowflake'][k]]}` });
-    const slots = (row, cb) => el('div', { class: 'krow5' }, ...Array.from({ length: z.len }, (_, i) => row[i] != null ? Object.assign(tile(row[i]), { onclick: cb ? () => cb(i) : null }) : el('div', { class: 'kslot5' })));
+    const szs0 = () => `width:${ps0()}px;height:${ps0()}px`;
+    const ps0 = () => (z.len >= 7 ? 58 : Math.min(58, Math.floor((326 - 8 * (z.len - 1)) / z.len)));
+    const tile = (k, cls, big) => el('div', { class: 'ktile ' + (cls || ''), style: (big ? '' : szs0()) + `;background-image:${XG.tileUrl[['wreath', 'diagonal', 'halfmoon', 'arcs', 'sparkle', 'gift', 'sprigs', 'snowflake'][k]]}` });
+    const ps = z.len >= 7 ? 58 : Math.min(58, Math.floor((326 - 8 * (z.len - 1)) / z.len));
+    const rowStyle = z.len >= 7 ? `max-width:${4 * 58 + 3 * 9 + 6}px;margin-left:auto;margin-right:auto` : '';
+    const szs = `width:${ps}px;height:${ps}px`;
+    const slots = (row, cb) => el('div', { class: 'krow5', style: rowStyle }, ...Array.from({ length: z.len }, (_, i) => row[i] != null ? Object.assign(tile(row[i]), { onclick: cb ? () => cb(i) : null }) : el('div', { class: 'kslot5', style: szs })));
     let v;
     if (z.round !== undefined) {}
     if (kRound !== z.r) { kRow = []; kRound = z.r; }
     if (z.phase === 'intro') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Get ready'), el('div', { class: 'title', style: 'font-size:44px;line-height:52px' }, 'Kalėdų eilutė'),
-      el('div', { class: 'body' }, `Remember the order of ${z.len} tiles shown on the TV, then rebuild it here. ${z.rounds} rounds.`), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+      el('div', { class: 'body' }, `Remember the order of the tiles shown on the TV, then rebuild it here. ${z.rounds} rounds: ${z.lens.join(', ')} tiles.`), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
     else if (z.phase === 'watch') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, `Round ${z.r + 1} of ${z.rounds}`), el('div', { class: 'title' }, 'Watch the TV'),
       el('div', { class: 'big', style: 'font-size:64px;margin-top:16px' }, `${z.shown} / ${z.len}`), el('div', { class: 'body' }, 'Remember the order!'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
     else if (z.phase === 'build' && !z.sent) {
       const left = el('div', { class: 'eyebrow', style: 'text-align:center' }, '');
       const row = slots(kRow, (i) => { kRow.splice(i, 1); renderTiles(true); });
-      const pal = el('div', { class: 'kpal' }, ...Array.from({ length: z.pal }, (_, k) => { const used = kRow.includes(k); const b = tile(k, used ? 'used' : ''); b.onclick = () => { if (used || kRow.length >= z.len) return; if (navigator.vibrate) navigator.vibrate(10); kRow.push(k); renderTiles(true); }; return b; }));
+      const pal = el('div', { class: 'kpal' }, ...Array.from({ length: z.pal }, (_, k) => { const used = kRow.includes(k); const b = tile(k, used ? 'used' : '', true); b.onclick = () => { if (used || kRow.length >= z.len) return; if (navigator.vibrate) navigator.vibrate(10); kRow.push(k); renderTiles(true); }; return b; }));
       const sendBtn = el('button', { class: 'btn', onclick: () => { if (!kRow.length) return; sendBtn.disabled = true; sendReliable({ t: 'cmd', c: 'tilesSend', row: kRow.slice() }, () => { sendBtn.disabled = false; }); } }, 'Send my row');
       v = el('div', { class: 'view' }, top, left, el('div', { class: 'title', style: 'font-size:34px;line-height:40px;margin-top:8px' }, 'Your row'), row,
         el('div', { class: 'hint', style: 'text-align:left;margin:10px 0 16px' }, 'Tap a tile below to add it. Tap a tile in your row to remove it.'), pal, el('div', { class: 'spacer' }), el('div', { class: 'actions' }, sendBtn));
@@ -124,7 +129,7 @@
       const g = z.gained;
       const rr = z.row || [];
       v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'The right order'), slots(z.seq || [], null),
-        el('div', { class: 'eyebrow', style: 'margin-top:20px' }, 'Your row'), el('div', { class: 'krow5' }, ...Array.from({ length: z.len }, (_, i) => rr[i] != null ? tile(rr[i], rr[i] === (z.seq || [])[i] ? 'ok' : 'no') : el('div', { class: 'kslot5' }))),
+        el('div', { class: 'eyebrow', style: 'margin-top:20px' }, 'Your row'), el('div', { class: 'krow5', style: rowStyle }, ...Array.from({ length: z.len }, (_, i) => rr[i] != null ? tile(rr[i], rr[i] === (z.seq || [])[i] ? 'ok' : 'no') : el('div', { class: 'kslot5', style: szs }))),
         el('div', { class: 'big', style: `font-size:72px;margin-top:16px;color:#7BE0A0` }, '+' + g),
         el('div', { class: 'card', style: 'margin-top:16px;min-width:220px' }, el('div', { class: 'eyebrow' }, 'Total'), el('div', { class: 'title', style: 'margin-top:4px' }, String(z.score))),
         el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));

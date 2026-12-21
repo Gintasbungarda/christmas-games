@@ -1019,23 +1019,25 @@
 
   /* ---------------- Kalėdų eilutė: remember a row of tiles, rebuild it on the phones ---------------- */
   const PAL = ['wreath', 'diagonal', 'halfmoon', 'arcs', 'sparkle', 'gift', 'sprigs', 'snowflake'];
-  const tlen = () => CONFIG.tilesLen || 5;
+  const tlenAt = (r) => (CONFIG.tilesLens || [3, 4, 5, 6, 8])[Math.max(0, r)] || 5;
+  const tlen = () => (S.tiles && S.tiles.seqs[S.tiles.r] ? S.tiles.seqs[S.tiles.r].length : tlenAt(0));
+  const tsz = (n) => Math.min(232, Math.floor((1728 - 32 * (n - 1)) / n));
   const tileEl = (k, cls) => el('div', { class: 'tl ' + (cls || ''), style: `background-image:${XG.tileUrl[PAL[k]]}` });
   function tilesLeftMs() { const T = S.tiles; return Math.max(0, T.startAt + T.dur * 1000 - now()); }
   function tilesScoreRow(row, seq) { let ok = 0; seq.forEach((v, i) => { if (row && row[i] === v) ok++; }); return { ok, pts: ok * (CONFIG.tilesPoints || 5) + (ok === seq.length ? (CONFIG.tilesBonus || 5) : 0) }; }
   function tilesView(ti) {
     const T = S.tiles;
     if (!T || S.stage !== 'tiles' || !S.teams[ti]) return null;
-    const v = { phase: T.phase, r: T.r, rounds: T.seqs.length, len: tlen(), shown: T.shown, startAt: T.startAt, dur: T.dur, sent: !!T.sent[ti], paused: !!S.codes, gained: T.gained[ti] || 0, score: T.scores[ti] || 0, pal: PAL.length };
+    const v = { phase: T.phase, r: T.r, rounds: T.seqs.length, lens: T.seqs.map((s) => s.length), len: T.seqs[Math.max(0, T.r)].length, shown: T.shown, startAt: T.startAt, dur: T.dur, sent: !!T.sent[ti], paused: !!S.codes, gained: T.gained[ti] || 0, score: T.scores[ti] || 0, pal: PAL.length };
     if (T.sent[ti]) v.row = T.sent[ti];
     if (T.phase === 'reveal' || T.phase === 'board') v.seq = T.seqs[T.r];
     return v;
   }
-  function makeSeq() { const idx = shuffle(PAL.map((p, i) => i)); return idx.slice(0, tlen()); }
+  function makeSeq(len) { const idx = shuffle(PAL.map((p, i) => i)); return idx.slice(0, Math.min(len, PAL.length)); }
   function startTiles() {
     S.round = S.rounds.length;
-    const n = CONFIG.tilesRounds || 3;
-    S.tiles = { phase: 'intro', r: -1, seqs: Array.from({ length: n }, makeSeq), shown: 0, watchAt: 0, startAt: 0, dur: CONFIG.tilesDur || 30, sent: S.teams.map(() => null), gained: S.teams.map(() => 0), scores: S.teams.map(() => 0) };
+    const lens = CONFIG.tilesLens || [3, 4, 5, 6, 8];
+    S.tiles = { phase: 'intro', r: -1, seqs: lens.map(makeSeq), shown: 0, watchAt: 0, startAt: 0, dur: CONFIG.tilesDur || 30, sent: S.teams.map(() => null), gained: S.teams.map(() => 0), scores: S.teams.map(() => 0) };
     go('tiles', { cascade: true });
   }
   function tilesNext() {
@@ -1051,7 +1053,7 @@
     const T = S.tiles;
     if (S.stage !== 'tiles' || !T || T.phase !== 'build' || S.codes || !S.teams[ti] || T.sent[ti]) return;
     if (!Array.isArray(row)) return;
-    const clean = row.map(Number).filter((v, i, a) => Number.isInteger(v) && v >= 0 && v < PAL.length && a.indexOf(v) === i).slice(0, tlen());
+    const clean = row.map(Number).filter((v, i, a) => Number.isInteger(v) && v >= 0 && v < PAL.length && a.indexOf(v) === i).slice(0, T.seqs[T.r].length);
     T.sent[ti] = clean; sounds.pop();
     commit(); show('tiles', false);
     if (S.teams.every((x, i) => T.sent[i])) setTimeout(tilesReveal, 700);
@@ -1066,10 +1068,10 @@
   renderers.tiles = (sec, animate) => {
     const T = S.tiles; if (!T) return;
     const sy = symbolFor(S.games[S.round]);
-    const n = tlen();
+    const n = T.r >= 0 ? T.seqs[T.r].length : tlenAt(0);
     if (T.phase === 'intro') {
       const h = el('div', { class: 'headline' }, S.games[S.round] || '');
-      const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.roundOf(S.round + 1, S.games.length)), h, el('div', { class: 'caption' }, STR.tilesIntro(T.seqs.length, n)));
+      const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.roundOf(S.round + 1, S.games.length)), h, el('div', { class: 'caption' }, STR.tilesIntro(T.seqs.map((s) => s.length))));
       if (sy) sec.append(el('img', { class: 'gsym', src: sy, alt: '' }));
       sec.append(msg, strip(12)); fitHeadline(h);
       if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
@@ -1081,13 +1083,13 @@
       return;
     }
     if (T.phase === 'watch') {
-      const row = el('div', { class: 'ktiles' }, ...Array.from({ length: n }, (_, i) => i < T.shown ? tileEl(T.seqs[T.r][i], i === T.shown - 1 ? 'newest' : '') : el('div', { class: 'kslot dashed' })));
+      const row = el('div', { class: 'ktiles', style: `--ts:${tsz(n)}px` }, ...Array.from({ length: n }, (_, i) => i < T.shown ? tileEl(T.seqs[T.r][i], i === T.shown - 1 ? 'newest' : '') : el('div', { class: 'kslot dashed' })));
       sec.append(head, el('div', { class: 'kcount' }, `${T.shown} / ${n}`), row, el('div', { class: 'kcap caption' }, '{ ' + STR.tilesWatch + ' }'));
       return;
     }
     if (T.phase === 'build') {
       const left = Math.ceil(tilesLeftMs() / 1000);
-      const row = el('div', { class: 'ktiles' }, ...Array.from({ length: n }, (_, i) => el('div', { class: 'kslot dashed' }, el('span', {}, String(i + 1)))));
+      const row = el('div', { class: 'ktiles', style: `--ts:${tsz(n)}px` }, ...Array.from({ length: n }, (_, i) => el('div', { class: 'kslot dashed' }, el('span', {}, String(i + 1)))));
       const chips = el('div', { class: 'emchips' }, ...S.teams.map((t, i) => el('div', { class: 'emchip', style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('span', {}, t.name), T.sent[i] ? el('em', { style: 'color:#8FE3AE' }, '✓ ' + STR.tilesReady) : null)));
       sec.append(head, el('div', { class: 'empill', id: 'ktime' }, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`), row, el('div', { class: 'kcap caption' }, '{ ' + STR.tilesBuild + ' }'), chips);
       return;
@@ -1108,7 +1110,7 @@
     const T = S.tiles;
     if (S.stage !== 'tiles' || !T || S.codes) return;
     if (T.phase === 'watch') {
-      const w = CONFIG.tilesWatchMs || 1500, n = tlen();
+      const w = CONFIG.tilesWatchMs || 1500, n = T.seqs[T.r].length;
       const shown = Math.min(n, 1 + Math.floor((now() - T.watchAt) / w));
       if (shown !== T.shown) { T.shown = shown; commit(); show('tiles', false); sounds.pop(); }
       if (T.shown >= n && now() - T.watchAt >= (n + 1) * w) { T.phase = 'build'; T.startAt = now(); T.dur = CONFIG.tilesDur || 30; commit(); show('tiles', true); sounds.softBell(); }

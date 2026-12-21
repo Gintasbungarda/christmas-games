@@ -323,9 +323,9 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 
 /* Kalėdų eilutė */
 .screen[data-s='tiles'] .qhead { left: 0; right: 0; top: 80px; text-align: center; }
-.tl { width: 232px; height: 232px; background-size: 100% 100%; border-radius: 17%; flex: none; position: relative; }
+.tl { width: var(--ts, 232px); height: var(--ts, 232px); background-size: 100% 100%; border-radius: 17%; flex: none; position: relative; }
 .ktiles { position: absolute; left: 0; right: 0; top: 380px; display: flex; justify-content: center; gap: 32px; }
-.kslot { width: 232px; height: 232px; border-radius: 17%; box-sizing: border-box; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 3px rgba(242, 239, 230, .3); display: flex; align-items: center; justify-content: center; flex: none; }
+.kslot { width: var(--ts, 232px); height: var(--ts, 232px); border-radius: 17%; box-sizing: border-box; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 3px rgba(242, 239, 230, .3); display: flex; align-items: center; justify-content: center; flex: none; }
 .kslot.dashed { box-shadow: none; border: 3px dashed rgba(242, 239, 230, .3); }
 .kslot span { font: 400 96px/110px var(--serif); opacity: .25; }
 .tl.newest { box-shadow: 0 0 0 6px #C9A45C; animation: kpop .5s cubic-bezier(.2,.8,.2,1); }
