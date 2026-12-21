@@ -72,6 +72,16 @@
     });
     return need;
   };
+  /* Safety net: photos and songs that were baked into the app as files (assets/q-<id>.jpg, assets/s-<id>.wav) load even if this browser lost its storage. */
+  async function loadBaked() {
+    try {
+      const n = missingAssets();
+      await Promise.all([
+        ...n.img.map(async (id) => { try { const r = await fetch('assets/q-' + id + '.jpg'); if (r.ok) { const b = await r.blob(); imgStore[id] = await new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); }); } } catch (e) {} }),
+        ...n.aud.map(async (id) => { try { const r = await fetch('assets/s-' + id + '.wav'); if (r.ok) addUrl(id, await r.arrayBuffer()); } catch (e) {} }),
+      ]);
+    } catch (e) {}
+  }
   function resolveImgs() {
     if (typeof S === 'undefined' || !S || !Array.isArray(S.quizQs)) return;
     let changed = false;
@@ -79,9 +89,9 @@
     if (changed && typeof broadcast === 'function') broadcast();
     if (changed && S.stage === 'quiz' && typeof show === 'function' && S.quiz && S.quiz.phase !== 'intro') show('quiz', false);
   }
-  idb.then((db) => { if (!db) return; const st = db.transaction('a').objectStore('a'); const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { if (String(c.key).startsWith('img:')) { imgStore[String(c.key).slice(4)] = c.value; imgPersisted[String(c.key).slice(4)] = 1; } else addUrl(c.key, c.value); c.continue(); } else setTimeout(() => { resolveImgs(); assetsLoaded = true; if (typeof broadcast === 'function') broadcast(); }, 0); }; }, () => {}); idb.then((db) => { if (!db) setTimeout(() => { assetsLoaded = true; }, 0); });
+  idb.then((db) => { if (!db) return; const st = db.transaction('a').objectStore('a'); const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { if (String(c.key).startsWith('img:')) { imgStore[String(c.key).slice(4)] = c.value; imgPersisted[String(c.key).slice(4)] = 1; } else addUrl(c.key, c.value); c.continue(); } else setTimeout(() => { loadBaked().then(() => { resolveImgs(); assetsLoaded = true; if (typeof broadcast === 'function') broadcast(); }); }, 0); }; }, () => {}); idb.then((db) => { if (!db) setTimeout(() => { loadBaked().then(() => { resolveImgs(); assetsLoaded = true; }); }, 0); });
   function storeAudio(id, buf) {
-    if (!/^[a-z0-9]{6,24}$/.test(String(id || '')) || !buf || !(buf.byteLength > 1000 && buf.byteLength < 4e6)) return;
+    if (!/^[a-z0-9]{6,24}$/.test(String(id || '')) || !buf || !(buf.byteLength > 1000 && buf.byteLength < 24e6)) return;
     addUrl(id, buf);
     idb.then((db) => { if (db) db.transaction('a', 'readwrite').objectStore('a').put(buf, id); });
   }

@@ -572,7 +572,7 @@
         try {
           const buf = await clipAudio(f, Number(startIn.value) || 0, Number(lenSel.value) || 0);
           d._buf = buf; d.aud = d.aud && d._buf ? d.aud : null; d.audNew = true; d.start = Number(startIn.value) || 0; d.len = Number(lenSel.value) || 0;
-          info.textContent = `Ready: ${f.name} (${d.len ? d.len + ' s clip' : 'whole song'}). Save the question to keep it.`;
+          const secs = Math.round((buf.byteLength - 44) / (new DataView(buf).getUint32(28, true))); info.textContent = `Ready: ${f.name}, ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} long (${d.len ? d.len + ' s clip' : 'whole song'}). Save the question to keep it.`;
           const u = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); const a = new Audio(u); a.play().catch(() => {}); setTimeout(() => a.pause(), 3000);
         } catch (err) { info.textContent = 'That file could not be read. Try an mp3, m4a or wav.'; }
       });
