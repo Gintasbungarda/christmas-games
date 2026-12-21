@@ -229,10 +229,11 @@
     if (!c || c.role !== 'host') s.teams.forEach((t) => delete t.key);
     if (c && c.role === 'host') s.need = assetsLoaded ? missingAssets() : { img: [], aud: [] };
     if (c && c.role === 'host') s.qsDefault = JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz));
+    if (s.testBackup) { s.inTest = true; delete s.testBackup; }
     s.now = now();
     s.ver = XG.VERSION;
     s.leaders = leaders();
-    if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; delete s.emojiSongs; delete s.emoji; delete s.math; s.mz = mathView(c ? c.team : -1); s.qz = quizView(c ? c.team : -1); s.ez = emojiView(c ? c.team : -1); }
+    if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; delete s.emojiSongs; delete s.emoji; delete s.math; delete s.testBackup; s.mz = mathView(c ? c.team : -1); s.qz = quizView(c ? c.team : -1); s.ez = emojiView(c ? c.team : -1); }
     return s;
   }
   function quizView(ti) {
@@ -327,6 +328,8 @@
       case 'showRoster': go('roster'); break;
       case 'startDraw': startDraw(); break;
       case 'drawAll': drawAll(); break;
+      case 'testGame': testGame(m.name); break;
+      case 'endTest': endTest(); break;
       case 'spin': spin(); break;
       case 'nextPlayer': nextPlayer(); break;
       case 'startRound': startRound(); break;
@@ -479,6 +482,24 @@
     setTimeout(() => sounds.fanfareLong(), 400);
     autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'teams') go('captains', { cascade: true }); }, 10000);
   }
+  /* Test one game on its own: borrows the state, then endTest puts everything back. */
+  const TEST_KEYS = ['games', 'rounds', 'round', 'teams', 'pickedFor', 'themesUsed', 'stage', 'th', 'quiz', 'emoji', 'turns', 'math', 'podium', 'draw'];
+  function testGame(name) {
+    if (!name || S.codes) return;
+    if (!S.testBackup) { const b = {}; TEST_KEYS.forEach((k) => { b[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); }); S.testBackup = b; }
+    if (!S.teams.length || S.teams.some((x) => !x.ready)) { S.teams = makeTeams(S.teamCount); S.teams.forEach((x, i) => { x.ready = true; x.members = shuffle(S.players).filter((p, k) => k % S.teams.length === i); }); }
+    S.games = [name]; S.rounds = []; S.round = -1; S.pickedFor = -1; S.themesUsed = []; S.th = null; S.quiz = null; S.emoji = null; S.turns = null; S.math = null;
+    startRound();
+  }
+  function endTest() {
+    const b = S.testBackup; if (!b) return;
+    TEST_KEYS.forEach((k) => { S[k] = b[k]; });
+    S.testBackup = null;
+    clearTimeout(autoTimer);
+    const o = $('#codes'); if (o) o.remove();
+    go(S.stage === 'drawing' || !S.stage ? 'countdown' : S.stage);
+  }
+
   function startRound() {
     if (!S.teams.length) return;
     const next = S.rounds.length; // the next unplayed game

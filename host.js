@@ -795,6 +795,7 @@
         f.click(); }],
     ];
     if (S.teams.length) items.unshift(['Pause and show captain codes', () => { cmd('showCodes'); local = null; render(true); }], ['Captain codes on this phone', () => { local = 'links'; render(true); }]);
+    const names = [CONFIG.quizName, ...(S.themeGames || []), ...(S.games || [])].filter((n, i, a) => n && a.indexOf(n) === i);
     const show = [
       ['Countdown', go('countdown')], ['Player names', go('roster')],
       S.teams.length && ['Teams', go('teams')], S.teams.length && ['Captain codes', go('captains')],
@@ -804,6 +805,9 @@
     ].filter(Boolean);
     const list = el('div', { class: 'list' });
     items.forEach(([t, f]) => list.append(el('button', { onclick: f }, t)));
+    list.append(el('div', { class: 'sub' }, 'Test one game'));
+    if (S.inTest) list.append(el('button', { onclick: () => { cmd('endTest'); local = null; render(true); } }, 'Exit test and restore the night'));
+    names.forEach((n) => list.append(el('button', { onclick: () => { if (confirm(`Start "${n}" on its own with ${S.teams.length ? 'the current teams' : 'quick test teams'}? Your night is saved and can be restored.`)) { cmd('testGame', { name: n }); local = null; render(true); } } }, n)));
     list.append(el('div', { class: 'sub' }, 'Show on the TV'));
     show.forEach(([t, f]) => list.append(el('button', { onclick: f }, t)));
     list.append(el('div', { class: 'sub' }, 'Careful'));
