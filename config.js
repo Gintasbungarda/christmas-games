@@ -23,12 +23,12 @@ window.CONFIG = {
   gameSymbols: { sprotmusis: 'assets/games/sprotmusis.webp', twerkitout: 'assets/games/twerk.webp', pitabeerpongas: 'assets/games/pita-beer-pong.webp', emojimedia: 'assets/games/emojimedia.webp', rekmucpustukas: 'assets/games/rek-muc-pustukas.webp', skaicok: 'assets/games/skaicok.webp', kaledueilute: 'assets/games/kaledu-eilute.webp' },
   // Sample songs: replace them in the host menu (EmojiMedia songs). emoji = the lyrics in emoji, title = the answer.
   emojiSongs: [
-    { emoji: '🔵💙🔵\n🌊💙🌊', title: 'Sisters on Wire – Mėlyna mėlyna' },
-    { emoji: '❤️🕯️✨\n🕯️🌟🙋‍♂️👩', title: 'Edmundas Kučinskas – Meilės žiburys' },
-    { emoji: '🙏🪧👆🙋‍♂️\n💃💖👸 ❓', title: 'Vaidas Baumila – Kunigunda' },
-    { emoji: '🔥🌙🖤🌃\n🔁💡💡\n🌍🌱😊🎵\n🔁💡💡\n🎶↩️😍', title: 'Stasys Povilaitis – Švieski man vėl' },
-    { emoji: '😔🤷‍♀️❓\n💔🤍🚫👂\n💓🏃‍♀️🌊🌊💥⬇️', title: 'Jessica Shy – Žvaigždės' },
-    { emoji: '😮😯😮😯😮🐌⬇️☀️', title: 'Karališka erdvė – Iš lėto leidžiasi saulė' },
+    { emoji: '🔵🔵🔵🌊', title: 'Sisters on Wire – Mėlyna mėlyna', mult: 1 },
+    { emoji: '❤️🕯️💡🙋‍♂️＆🫵', title: 'Edmundas Kučinskas – Meilės žiburys', mult: 1 },
+    { emoji: '🫴🙋‍♂️🪧😮🩷(👨‍⚖️✝️📖🔞🍑👉👌)', title: 'Vaidas Baumila – Kunigunda', mult: 2 },
+    { emoji: '🔥🌚🌃, 👉⚫🌃. 🔁💡🙋‍♂️🔁, 🚰🌍😄😄🎵, 🔁💡🙋‍♂️🔁.', title: 'Stasys Povilaitis – Švieski man vėl', mult: 3 },
+    { emoji: '🤔😔, ❓🤷‍♀️, bet 🙋‍♂️(🥺💔)🫵 . ❤️🚫 vėl 🏃‍♀️,📍🌊＆💥⬇️', title: 'Jessica Shy – Žvaigždės', mult: 3 },
+    { emoji: '😮😯😮😯😮🐌⬇️☀️', title: 'Karališka erdvė – Iš lėto leidžiasi saulė', mult: 1 },
   ],
   themes: ['Theme 1 | Game 2', 'Theme 2 | Game 3', 'Theme 3 | Game 4', 'Theme 4 | Game 5', 'Theme 5 | Game 6', 'Theme 6 | Game 7'], // "Theme | Game name": the leader picks a theme, then its game is played
   quizBase: 20,                    // points for a correct answer; each full second left adds 1

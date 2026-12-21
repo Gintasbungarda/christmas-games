@@ -106,7 +106,7 @@
       else if (z.phase === 'buzzed') { cls = 'buzz off'; label = 'WAIT'; hint = `${z.buzzName} buzzed first. If they are wrong, the button comes back.`; dis = true; }
       else if (z.out) { cls = 'buzz off'; label = 'YOU ARE OUT'; hint = 'Your team answered wrong. Wait for the next song.'; dis = true; }
       const b = el('button', { class: cls, disabled: dis ? 'disabled' : null, onclick: () => { if (navigator.vibrate) navigator.vibrate(40); b.disabled = true; if (!client.send({ t: 'cmd', c: 'buzz' })) { b.disabled = false; alert('Reconnecting to the TV. Wait a moment and tap again.'); } } }, label);
-      v = el('div', { class: 'view center' }, top, el('div', { class: 'eyebrow' }, `EmojiMedia · song ${z.idx + 1} of ${z.total}`), left, el('div', { class: 'spacer' }), b, el('div', { class: 'spacer' }), el('div', { class: 'body', style: 'min-height:66px' }, hint), el('div', { class: 'spacer' }));
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'eyebrow' }, `EmojiMedia · song ${z.idx + 1} of ${z.total}` + (z.mult > 1 ? ` · ×${z.mult} points` : '')), left, el('div', { class: 'spacer' }), b, el('div', { class: 'spacer' }), el('div', { class: 'body', style: 'min-height:66px' }, hint), el('div', { class: 'spacer' }));
       const tick = () => { const ms = z.phase === 'buzzed' ? z.pausedLeft : Math.max(0, z.startAt + z.dur * 1000 - tvNow()); const s = Math.ceil(ms / 1000); left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
       tick(); eTimer = setInterval(tick, 250);
     } else {

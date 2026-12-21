@@ -684,8 +684,8 @@
     });
     if (E.phase === 'buzzed') return screen({
       eyebrow: `Song ${E.idx + 1} of ${n}`, title: `${S.teams[E.buzz].name} buzzed`, body: 'They say the song out loud. Was it right?',
-      extra: [ans, outs].filter(Boolean), primary: 'Correct +20', onPrimary: () => cmd('emojiJudge', { ok: true }),
-      secondary: 'Wrong −10', onSecondary: () => cmd('emojiJudge', { ok: false }), upnext: 'A wrong answer puts the team out and the timer carries on',
+      extra: [ans, outs].filter(Boolean), primary: `Correct +${20 * ((S.emojiSongs[S.emoji.idx] || {}).mult || 1)}`, onPrimary: () => cmd('emojiJudge', { ok: true }),
+      secondary: `Wrong −${10 * ((S.emojiSongs[S.emoji.idx] || {}).mult || 1)}`, onSecondary: () => cmd('emojiJudge', { ok: false }), upnext: 'A wrong answer puts the team out and the timer carries on',
     });
     if (E.phase === 'reveal') return screen({
       eyebrow: `Song ${E.idx + 1} of ${n}`, title: song ? song.title : '', body: E.winner != null ? `${S.teams[E.winner].name} got it.` : 'Nobody got it.',
@@ -699,13 +699,13 @@
   }
   function emojiEditor() {
     const ta = el('textarea', { spellcheck: 'false', style: 'min-height:340px' });
-    ta.value = S.emojiSongs.map((s) => s.emoji + '\n= ' + s.title).join('\n\n');
+    ta.value = S.emojiSongs.map((s) => s.emoji + '\n= ' + s.title + (s.mult > 1 ? ' x' + s.mult : '')).join('\n\n');
     return screen({
       center: false, eyebrow: 'EmojiMedia', title: 'Songs',
-      body: 'One song per block, blocks separated by an empty line. The emoji lines first, then a line starting with = and the answer.',
+      body: 'One song per block, blocks separated by an empty line. The emoji lines first, then a line starting with = and the answer. Add x2 or x3 at the end of that line for multiplied points.',
       extra: [ta],
       primary: 'Save songs', onPrimary: () => {
-        const songs = ta.value.split(/\n\s*\n/).map((b) => { const lines = b.split('\n').map((x) => x.trim()).filter(Boolean); const ti = lines.findIndex((x) => x.startsWith('=')); if (ti < 0) return null; return { emoji: lines.filter((x, i) => i !== ti).join('\n'), title: lines[ti].replace(/^=\s*/, '') }; }).filter(Boolean);
+        const songs = ta.value.split(/\n\s*\n/).map((b) => { const lines = b.split('\n').map((x) => x.trim()).filter(Boolean); const ti = lines.findIndex((x) => x.startsWith('=')); if (ti < 0) return null; let t = lines[ti].replace(/^=\s*/, ''); let mult = 1; const mm = t.match(/\s+[x×](\d)$/i); if (mm) { mult = +mm[1]; t = t.slice(0, mm.index); } return { emoji: lines.filter((x, i) => i !== ti).join('\n'), title: t, mult }; }).filter(Boolean);
         cmd('setEmojiSongs', { songs }); local = null; render(true);
       },
       secondary: 'Cancel', onSecondary: () => { local = null; render(true); },
