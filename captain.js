@@ -9,6 +9,7 @@
   if (!ROOM || !KEY || isNaN(TEAM)) { app.append(el('div', { class: 'body' }, 'This code is missing something. Scan your team code on the TV again.')); return; }
 
   let S = null;
+  let sentAns = null; // my last answer: survives a state message that was sent before the TV had it
   let step = 0; // 0 welcome, 1 name, 2 color, 3 symbol, 4 success
   let pick = null; // { name, color, symbol }
   let sentReady = false;
@@ -29,6 +30,11 @@
       const first = !S;
       S = m.s;
       skew = m.s.now - Date.now();
+      const zz = S.qz;
+      if (zz && zz.phase === 'q' && sentAns && sentAns.idx === zz.idx && !zz.answered) {
+        zz.answered = true; zz.mine = sentAns.a; // keep my answer locked in the UI
+        if (Date.now() - sentAns.at > 1500) { client.send({ t: 'cmd', c: 'answer', a: sentAns.a }); sentAns.at = Date.now(); } // TV still lacks it: resend (duplicates are ignored)
+      }
       const t = S.teams[TEAM];
       if (!t) return;
       if (first) {
@@ -144,7 +150,7 @@
       if (z.paused) body.append(el('div', { class: 'body', style: 'text-align:center' }, 'Game paused. Back in a moment.'));
       if (z.type === 'text') {
         const input = el('input', { class: 'qz-input', placeholder: 'Type your answer', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send', value: locked ? String(z.mine) : '', disabled: locked ? 'disabled' : null });
-        const send = () => { const a = input.value.trim(); if (!a || z.answered) return; if (navigator.vibrate) navigator.vibrate(20); if (!client.send({ t: 'cmd', c: 'answer', a })) { alert('Reconnecting to the TV. Wait a moment and tap again.'); return; } z.answered = true; z.mine = a; render(); };
+        const send = () => { const a = input.value.trim(); if (!a || z.answered) return; if (navigator.vibrate) navigator.vibrate(20); if (!client.send({ t: 'cmd', c: 'answer', a })) { alert('Reconnecting to the TV. Wait a moment and tap again.'); return; } z.answered = true; z.mine = a; sentAns = { idx: z.idx, a: a, at: Date.now() }; render(); };
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
         body.append(input, el('button', { class: 'btn', disabled: locked ? 'disabled' : null, onclick: send }, locked ? 'Sent' : 'Send answer'));
       } else {
@@ -154,7 +160,7 @@
           const n = z.options.length;
           const picks = z.answered ? z.mine.slice() : ord;
           const list = el('div', { class: 'qz-order' });
-          const sendBtn = el('button', { class: 'btn', onclick: () => { if (z.answered || ord.length !== n) return; if (navigator.vibrate) navigator.vibrate(20); const a = ord.slice(); if (!client.send({ t: 'cmd', c: 'answer', a })) { alert('Reconnecting to the TV. Wait a moment and tap again.'); return; } z.answered = true; z.mine = a; render(); } });
+          const sendBtn = el('button', { class: 'btn', onclick: () => { if (z.answered || ord.length !== n) return; if (navigator.vibrate) navigator.vibrate(20); const a = ord.slice(); if (!client.send({ t: 'cmd', c: 'answer', a })) { alert('Reconnecting to the TV. Wait a moment and tap again.'); return; } z.answered = true; z.mine = a; sentAns = { idx: z.idx, a: a, at: Date.now() }; render(); } });
           const draw = () => {
             const cur = z.answered ? z.mine : ord;
             list.replaceChildren(...z.options.map((txt, k) => {
@@ -177,10 +183,10 @@
           const btns = z.options.map((o, k) => el('button', { class: 'qz-opt' + (sel.has(k) ? ' mine' : '') + (locked && !sel.has(k) ? ' off' : ''), disabled: locked ? 'disabled' : null,
             onclick: (e) => { if (z.answered) return; if (msel.has(k)) msel.delete(k); else msel.add(k); e.currentTarget.classList.toggle('mine', msel.has(k)); sendBtn.disabled = !msel.size; if (navigator.vibrate) navigator.vibrate(10); } },
             el('b', { class: 'c' + k }, 'ABCDEF'[k]), el('span', {}, o)));
-          const sendBtn = el('button', { class: 'btn', disabled: locked || !sel.size ? 'disabled' : null, onclick: () => { if (z.answered || !msel.size) return; if (navigator.vibrate) navigator.vibrate(20); const a = [...msel].sort(); if (!client.send({ t: 'cmd', c: 'answer', a })) { alert('Reconnecting to the TV. Wait a moment and tap again.'); return; } z.answered = true; z.mine = a; render(); } }, locked ? 'Sent' : 'Send answer');
+          const sendBtn = el('button', { class: 'btn', disabled: locked || !sel.size ? 'disabled' : null, onclick: () => { if (z.answered || !msel.size) return; if (navigator.vibrate) navigator.vibrate(20); const a = [...msel].sort(); if (!client.send({ t: 'cmd', c: 'answer', a })) { alert('Reconnecting to the TV. Wait a moment and tap again.'); return; } z.answered = true; z.mine = a; sentAns = { idx: z.idx, a: a, at: Date.now() }; render(); } }, locked ? 'Sent' : 'Send answer');
           body.append(el('div', { class: 'hint', style: 'text-align:center' }, 'Select all that apply'), ...btns, sendBtn);
         } else z.options.forEach((o, k) => body.append(el('button', { class: 'qz-opt' + (locked && z.mine === k ? ' mine' : '') + (locked && z.mine !== k ? ' off' : ''), disabled: locked ? 'disabled' : null,
-          onclick: () => { if (z.answered) return; if (navigator.vibrate) navigator.vibrate(20); if (!client.send({ t: 'cmd', c: 'answer', a: k })) { alert('Reconnecting to the TV. Wait a moment and tap again.'); return; } z.answered = true; z.mine = k; render(); } },
+          onclick: () => { if (z.answered) return; if (navigator.vibrate) navigator.vibrate(20); if (!client.send({ t: 'cmd', c: 'answer', a: k })) { alert('Reconnecting to the TV. Wait a moment and tap again.'); return; } z.answered = true; z.mine = k; sentAns = { idx: z.idx, a: k, at: Date.now() }; render(); } },
           el('b', { class: 'c' + k }, 'ABCDEF'[k]), el('span', {}, o))));
       }
       v = el('div', { class: 'view' }, top, head, el('div', { class: 'qz-q' }, z.q), body, el('div', { class: 'spacer' }),
