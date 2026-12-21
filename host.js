@@ -195,6 +195,7 @@
     if (local === 'menu') return menu();
     if (local === 'kickoff') return kickoffEditor();
     if (local === 'setup') return setupEditor();
+    if (local === 'emojisongs') return emojiEditor();
     if (local === 'quizlist') return quizList();
     if (local === 'quizpaste') return quizPaste();
     if (local === 'ghsetup') return ghSetup();
@@ -241,6 +242,7 @@
       });
     }
     if (st === 'quiz') return quizScreen();
+    if (st === 'emoji' && S.emoji) return emojiScreen();
     if (st === 'captains') {
       const ready = S.teams.filter((t) => t.ready).length;
       return screen({
@@ -664,6 +666,52 @@
     });
   }
 
+
+  function emojiScreen() {
+    const E = S.emoji, n = S.emojiSongs.length, song = S.emojiSongs[E.idx];
+    const ans = song ? el('div', { class: 'card', style: 'margin-top:16px' }, el('div', { class: 'eyebrow' }, 'The answer'), el('div', { class: 'title', style: 'font-size:26px;line-height:32px' }, song.title)) : null;
+    const outs = E.out.length ? el('div', { class: 'body', style: 'margin-top:12px' }, 'Out this song: ' + E.out.map((i) => S.teams[i].name).join(', ')) : null;
+    if (E.phase === 'intro') return screen({
+      eyebrow: 'EmojiMedia', title: `${n} songs`,
+      body: 'Captains press their button when they know the song. 1 minute per song. Right +20, wrong −10 and that team is out for the song.',
+      primary: 'Start song 1', onPrimary: () => cmd('emojiNext'), upnext: 'Up next: song 1 on the TV',
+    });
+    if (E.phase === 'play') return screen({
+      eyebrow: `Song ${E.idx + 1} of ${n}`, title: 'Waiting for a buzz', body: 'The TV shows the emoji lyrics. The first captain to press gets to answer.',
+      extra: [ans, outs].filter(Boolean), primary: null,
+      secondary: 'Nobody knows: show the answer', onSecondary: () => cmd('emojiGiveUp'),
+      upnext: 'The TV reveals on its own when the minute is up',
+    });
+    if (E.phase === 'buzzed') return screen({
+      eyebrow: `Song ${E.idx + 1} of ${n}`, title: `${S.teams[E.buzz].name} buzzed`, body: 'They say the song out loud. Was it right?',
+      extra: [ans, outs].filter(Boolean), primary: 'Correct +20', onPrimary: () => cmd('emojiJudge', { ok: true }),
+      secondary: 'Wrong −10', onSecondary: () => cmd('emojiJudge', { ok: false }), upnext: 'A wrong answer puts the team out and the timer carries on',
+    });
+    if (E.phase === 'reveal') return screen({
+      eyebrow: `Song ${E.idx + 1} of ${n}`, title: song ? song.title : '', body: E.winner != null ? `${S.teams[E.winner].name} got it.` : 'Nobody got it.',
+      primary: 'Show points', onPrimary: () => cmd('emojiNext'), upnext: 'Up next: the points on the TV',
+    });
+    const last = E.idx + 1 >= n;
+    return screen({
+      eyebrow: `After song ${E.idx + 1} of ${n}`, title: 'Points are on the TV', body: 'Let everyone look, then continue.',
+      primary: last ? 'Finish the round' : `Start song ${E.idx + 2}`, onPrimary: () => cmd('emojiNext'), upnext: last ? 'Up next: round results' : `Up next: song ${E.idx + 2}`,
+    });
+  }
+  function emojiEditor() {
+    const ta = el('textarea', { spellcheck: 'false', style: 'min-height:340px' });
+    ta.value = S.emojiSongs.map((s) => s.emoji + '\n= ' + s.title).join('\n\n');
+    return screen({
+      center: false, eyebrow: 'EmojiMedia', title: 'Songs',
+      body: 'One song per block, blocks separated by an empty line. The emoji lines first, then a line starting with = and the answer.',
+      extra: [ta],
+      primary: 'Save songs', onPrimary: () => {
+        const songs = ta.value.split(/\n\s*\n/).map((b) => { const lines = b.split('\n').map((x) => x.trim()).filter(Boolean); const ti = lines.findIndex((x) => x.startsWith('=')); if (ti < 0) return null; return { emoji: lines.filter((x, i) => i !== ti).join('\n'), title: lines[ti].replace(/^=\s*/, '') }; }).filter(Boolean);
+        cmd('setEmojiSongs', { songs }); local = null; render(true);
+      },
+      secondary: 'Cancel', onSecondary: () => { local = null; render(true); },
+    });
+  }
+
   function setupEditor() {
     const pl = el('textarea', { spellcheck: 'false' }); pl.value = S.players.join('\n');
     const gm = el('textarea', { spellcheck: 'false' }); gm.value = S.games.join('\n');
@@ -687,6 +735,7 @@
       ['Edit kick-off time', () => { local = 'kickoff'; render(true); }],
       ['Players and games', () => { local = 'setup'; render(true); }],
       ['Quiz questions', () => { local = 'quizlist'; render(true); }],
+      ['EmojiMedia songs', () => { local = 'emojisongs'; render(true); }],
       ['Download backup file', () => cmd('backupReq')],
       ['Online backup setup (GitHub)', () => { local = 'ghsetup'; render(true); }],
       ['Restore from the online backup', async () => { if (!ghCfg()) return alert('Set up the online backup first.'); const d = await ghPull(); if (!d || !d.quizQs) return alert('Could not read the online backup.'); if (confirm(`Restore ${d.quizQs.length} questions from the online backup?`)) { cmd('restore', { data: d }); alert('Restored.'); } }],

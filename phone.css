@@ -189,3 +189,8 @@ select.qin option { color: #0B2A17; }
 .th-list .qz-opt b { background: #C9A45C; }
 .th-list .qz-opt span { font: 400 20px/26px var(--serif); }
 .th-list { margin-top: 20px; } .view > .eyebrow + .title { margin-top: 8px; }
+
+.buzz { width: 280px; height: 280px; border-radius: 50%; border: 0; background: #C9A45C; color: #0B2A17; font: 700 28px/1.2 var(--sans); letter-spacing: .04em; box-shadow: 0 14px 28px rgba(0,0,0,.4); transition: transform .08s ease; }
+.buzz:active:not(:disabled) { transform: scale(.96); }
+.buzz.mine { background: #1CA851; }
+.buzz.off { background: rgba(242, 239, 230, .14); color: rgba(242, 239, 230, .6); box-shadow: none; }

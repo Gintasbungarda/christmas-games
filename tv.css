@@ -267,3 +267,29 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .thtile .tplayed { position: absolute; right: 40px; bottom: 36px; font: 300 28px/34px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
 .thtile.dim { opacity: .3; }
 .thtile.pick { background: rgba(201, 164, 92, .22); box-shadow: inset 0 0 0 5px #C9A45C; transform: scale(1.04); }
+
+/* Game symbol behind the name */
+.gsym { position: absolute; left: 50%; top: 40px; height: 780px; max-width: 1000px; object-fit: contain; transform: translateX(-50%) rotate(-10deg); opacity: .9; pointer-events: none; }
+.gsym.wm { top: 60px; left: auto; right: 80px; height: 520px; transform: rotate(-8deg); opacity: .28; }
+.gsym.rv { opacity: .55; }
+/* EmojiMedia */
+.empill { position: absolute; left: 50%; top: 130px; transform: translateX(-50%); padding: 6px 40px; border-radius: 60px; background: rgba(242, 239, 230, .1); box-shadow: inset 0 0 0 3px #C9A45C; font: 400 72px/88px var(--serif); color: var(--snow); transition: opacity .3s ease; }
+.empill.held { opacity: .5; }
+.emcard { position: absolute; left: 160px; right: 160px; top: 320px; height: 430px; border-radius: 72px; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 2px rgba(242, 239, 230, .18); display: flex; align-items: center; justify-content: center; }
+.emtext { font: 400 108px/1.25 var(--serif); text-align: center; white-space: pre-line; padding: 0 60px; }
+.emcap { position: absolute; left: 0; right: 0; top: 790px; text-align: center; }
+.embuzz { position: absolute; left: 50%; top: 790px; transform: translateX(-50%); display: flex; align-items: center; gap: 24px; padding: 14px 56px 14px 14px; border-radius: 100px; background: rgba(201, 164, 92, .28); box-shadow: inset 0 0 0 5px #C9A45C; font: 400 64px/80px var(--serif); white-space: nowrap; animation: qrise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.embuzz img { width: 96px; height: 96px; padding: 12px; box-sizing: border-box; border-radius: 50%; background: #F2F0E5; object-fit: contain; }
+.emchips { position: absolute; left: 0; right: 0; top: 900px; display: flex; justify-content: center; gap: 24px; }
+.emchip { display: flex; align-items: center; gap: 14px; padding: 3px 28px 3px 3px; border-radius: 999px; box-shadow: inset 0 0 0 3px var(--tc); background: rgba(242, 239, 230, .08); font: 300 28px/40px var(--sans); text-transform: uppercase; letter-spacing: .04em; }
+.emchip img { width: 54px; height: 54px; padding: 7px; box-sizing: border-box; border-radius: 50%; background: rgba(242, 239, 230, .16); object-fit: contain; }
+.emchip.on { background: rgba(201, 164, 92, .3); }
+.emchip.out { opacity: .4; } .emchip em { font-style: normal; color: #E0705F; }
+.emrev { position: absolute; left: 0; right: 0; top: 330px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 24px; }
+.emtitle { font: 400 130px/1.1 var(--serif); max-width: 1700px; text-shadow: var(--depth); }
+.emline { font: 300 40px/48px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #C9A45C; }
+.screen[data-s='emoji'] .qhead { left: 0; right: 0; top: 80px; text-align: center; }
+.emcard { top: 290px; height: 400px; }
+.emcap { top: 735px; }
+.embuzz { top: 730px; left: 0; right: 0; margin: 0 auto; width: fit-content; transform: none; }
+.emchips { top: 925px; }

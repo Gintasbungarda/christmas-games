@@ -10,6 +10,7 @@
 
   let S = null;
   let themeShown = false;
+  let emojiShown = false, lastEKey = '', eTimer = null;
   let sentAns = null; // my last answer: survives a state message that was sent before the TV had it
   let step = 0; // 0 welcome, 1 name, 2 color, 3 symbol, 4 success
   let pick = null; // { name, color, symbol }
@@ -42,7 +43,7 @@
         pick = { name: t.name, color: t.color, symbol: t.symbol };
         step = t.ready ? 4 : 0;
         render();
-      } else if (S.qz || S.stage === 'theme' || themeShown || step >= 2 || quizShown) render(); // taken colours/symbols and the quiz change live
+      } else if (S.ez || emojiShown || S.qz || S.stage === 'theme' || themeShown || step >= 2 || quizShown) render(); // taken colours/symbols and the quiz change live
     },
   });
   const send = (extra) => client.send({ t: 'cmd', c: 'setTeam', ...extra });
@@ -89,8 +90,43 @@
     app.replaceChildren(v);
   }
 
+  function renderEmoji() {
+    const z = S.ez, t = team(), hex = COLORS[t.color].hex;
+    const top = el('div', { class: 'qz-top', style: `--tc:${hex}` }, el('i'), el('span', {}, t.name));
+    const head = (txt) => el('div', { class: 'eyebrow', style: 'text-align:center' }, txt);
+    let v;
+    if (z.phase === 'intro') {
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Get ready'), el('div', { class: 'title', style: 'font-size:48px;line-height:56px' }, 'EmojiMedia'),
+        el('div', { class: 'body' }, 'The TV shows a song in emoji. Press the button when your team knows it. Right +20, wrong −10 and you are out for that song.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    } else if (z.phase === 'play' || z.phase === 'buzzed') {
+      const left = el('div', { class: 'big', style: 'font-size:64px;text-align:center' }, '');
+      let cls = 'buzz', label = 'I KNOW IT!', hint = 'Press when your team knows the song. Be first!', dis = false;
+      if (z.paused) { cls = 'buzz off'; label = 'PAUSED'; hint = 'Game paused. Back in a moment.'; dis = true; }
+      else if (z.phase === 'buzzed' && z.mine) { cls = 'buzz mine'; label = 'YOUR TURN'; hint = 'Say the song out loud. The host decides if it is right.'; dis = true; }
+      else if (z.phase === 'buzzed') { cls = 'buzz off'; label = 'WAIT'; hint = `${z.buzzName} buzzed first. If they are wrong, the button comes back.`; dis = true; }
+      else if (z.out) { cls = 'buzz off'; label = 'YOU ARE OUT'; hint = 'Your team answered wrong. Wait for the next song.'; dis = true; }
+      const b = el('button', { class: cls, disabled: dis ? 'disabled' : null, onclick: () => { if (navigator.vibrate) navigator.vibrate(40); b.disabled = true; if (!client.send({ t: 'cmd', c: 'buzz' })) { b.disabled = false; alert('Reconnecting to the TV. Wait a moment and tap again.'); } } }, label);
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'eyebrow' }, `EmojiMedia · song ${z.idx + 1} of ${z.total}`), left, el('div', { class: 'spacer' }), b, el('div', { class: 'spacer' }), el('div', { class: 'body', style: 'min-height:66px' }, hint), el('div', { class: 'spacer' }));
+      const tick = () => { const ms = z.phase === 'buzzed' ? z.pausedLeft : Math.max(0, z.startAt + z.dur * 1000 - tvNow()); const s = Math.ceil(ms / 1000); left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+      tick(); eTimer = setInterval(tick, 250);
+    } else {
+      const g = z.gained;
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'The song was'), el('div', { class: 'title' }, z.title || ''),
+        el('div', { class: 'big', style: `font-size:72px;margin-top:12px;color:${g > 0 ? '#7BE0A0' : g < 0 ? '#E0705F' : 'inherit'}` }, g > 0 ? '+' + g : g < 0 ? '−' + Math.abs(g) : '0'),
+        el('div', { class: 'card', style: 'margin-top:24px;min-width:220px' }, el('div', { class: 'eyebrow' }, 'EmojiMedia total'), el('div', { class: 'title', style: 'margin-top:4px' }, String(z.score))),
+        el('div', { class: 'spacer' }), el('div', { class: 'spacer' }), el('div', { class: 'hint' }, 'Next song coming up on the TV'));
+    }
+    app.replaceChildren(v);
+  }
+
   function render() {
     if (!S || !pick) return;
+    if (S.ez) {
+      const z = S.ez, key = [z.phase, z.idx, z.buzzed, z.out, z.paused, z.gained].join('|');
+      if (emojiShown && key === lastEKey) return;
+      lastEKey = key; emojiShown = true; clearInterval(qTimer); clearInterval(eTimer); return renderEmoji();
+    }
+    if (emojiShown) { emojiShown = false; lastEKey = ''; clearInterval(eTimer); }
     if (S.stage === 'theme' && S.th) { themeShown = true; clearInterval(qTimer); quizShown = false; lastQKey = ''; return renderTheme(); }
     themeShown = false;
     if (S.qz) {

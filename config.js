@@ -17,6 +17,15 @@ window.CONFIG = {
   multiRight: 10,
   multiWrong: 5,
   quizBoardAfter: 5,
+  emojiName: 'EmojiMedia',                 // a game with this name is played as the emoji-song round
+  emojiDuration: 60, emojiRight: 20, emojiWrong: 10,
+  // Symbol shown behind each game's name (key = the game name in lower case, no accents or punctuation)
+  gameSymbols: { sprotmusis: 'assets/games/sprotmusis.webp', twerkitout: 'assets/games/twerk.webp', pitabeerpongas: 'assets/games/pita-beer-pong.webp', emojimedia: 'assets/games/emojimedia.webp', rekmucpustukas: 'assets/games/rek-muc-pustukas.webp', skaicok: 'assets/games/skaicok.webp', kaledueilute: 'assets/games/kaledu-eilute.webp' },
+  // Sample songs: replace them in the host menu (EmojiMedia songs). emoji = the lyrics in emoji, title = the answer.
+  emojiSongs: [
+    { emoji: '🔥💃🕺\n🎤🌟🔥', title: 'The Roop – On Fire' },
+    { emoji: '🌙🕯️💭\n🥰🎶', title: 'Monika Liu – Sentimentai' },
+  ],
   themes: ['Theme 1 | Game 2', 'Theme 2 | Game 3', 'Theme 3 | Game 4', 'Theme 4 | Game 5', 'Theme 5 | Game 6', 'Theme 6 | Game 7'], // "Theme | Game name": the leader picks a theme, then its game is played
   quizBase: 20,                    // points for a correct answer; each full second left adds 1
   // Starting questions. You can change, add, reorder and delete them on the host phone
@@ -38,6 +47,15 @@ window.CONFIG = {
 };
 
 window.STR = {
+  emojiSong: (a, b) => `SONG ${a} OF ${b}`,
+  emojiPlayCaption: 'GUESS THE SONG · CAPTAINS, PRESS YOUR BUTTON',
+  emojiBuzzed: (n) => `${n} knows it!`,
+  emojiWas: 'THE SONG WAS',
+  emojiNobody: 'NOBODY GOT IT',
+  emojiOut: 'OUT',
+  emojiIntro: (n, s) => `${n} SONGS · ${s} SECONDS EACH`,
+  emojiPoints: 'Points',
+  emojiAfter: (a, b) => `After song ${a} of ${b}`,
   // Countdown (Lithuanian, as in Figma)
   hours: 'Valandos', minutes: 'Minutės', seconds: 'Sekundės',
   kickoffCaption: (time) => `{ Silkėdų žaidynės\nprasideda ${time} }`,
