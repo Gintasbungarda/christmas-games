@@ -250,3 +250,5 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .qnm img { width: 64px; height: 64px; object-fit: contain; flex: none; }
 .qchips { top: 924px; }
 .qchip img { background: rgba(242, 239, 230, .16); border-radius: 50%; padding: 6px; width: 60px; height: 60px; }
+.qchip { padding: 3px 28px 3px 3px; gap: 16px; }
+.qchip img { box-sizing: border-box; width: 54px; height: 54px; margin: 0; padding: 7px; }

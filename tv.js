@@ -758,9 +758,10 @@
 
   /* Overall standings: tile race */
   const TRACK_X = 400, TRACK_MAX = 1220;
-  renderers.standings = (sec, animate) => {
-    const tot = totals();
-    const last = S.rounds[S.rounds.length - 1];
+  renderers.standings = (sec, animate, opts) => {
+    opts = opts || {};
+    const tot = opts.tot || totals();
+    const last = opts.tot ? { scores: opts.gained || [] } : S.rounds[S.rounds.length - 1];
     const prev = tot.map((v, i) => v - (last ? last.scores[i] || 0 : 0));
     const max = Math.max(1, ...tot);
     const widthFor = (v) => 72 + Math.max(0, v) / max * (TRACK_MAX - 72);
@@ -786,7 +787,7 @@
       return { lane, track, token, i };
     });
     const afterN = S.rounds.length;
-    sec.append(heading(STR.afterRound(afterN, S.games.length), STR.overallStandings), lanes);
+    sec.append(opts.eyebrow ? heading(opts.eyebrow, opts.title) : heading(STR.afterRound(afterN, S.games.length), STR.overallStandings), lanes);
     sec.querySelector('.heading').style.top = '64px';
     if (!animate || !last) return;
     // Tokens advance one at a time: lowest round score first, highest last.
@@ -1010,20 +1011,7 @@
       return;
     }
     if (q.phase === 'board') {
-      const order = S.teams.map((t, i) => i).sort((a, b) => q.scores[b] - q.scores[a]);
-      const max = Math.max(1, ...q.scores);
-      const rows = el('div', { class: 'qboard' });
-      order.forEach((i, k) => {
-        const t = S.teams[i];
-        const row = el('div', { class: 'qrow', style: `--tc:${teamColor(t)}` },
-          el('span', { class: 'qpl' }, String(k + 1)),
-          el('span', { class: 'qnm' }, mascotImg(t.symbol), el('span', {}, t.name)),
-          el('div', { class: 'qbar' }, el('div', { class: 'qfill', style: `width:${Math.max(4, (q.scores[i] / max) * 100)}%` })),
-          el('span', { class: 'qsc' }, String(q.scores[i])));
-        row.style.animationDelay = (order.length - 1 - k) * 220 + 'ms';
-        rows.append(row);
-      });
-      sec.append(el('div', { class: 'heading' }, el('div', { class: 'eyebrow' }, STR.quizBoardEyebrow(q.idx + 1, S.quizQs.length)), el('div', { class: 'title' }, STR.quizBoardTitle)), rows);
+      renderers.standings(sec, animate, { tot: q.scores.slice(), gained: (q.gained || []).slice(), eyebrow: STR.quizBoardEyebrow(q.idx + 1, S.quizQs.length), title: STR.quizBoardTitle });
       return;
     }
     if (q.phase !== 'q') stopAudio();
