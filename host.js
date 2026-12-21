@@ -112,7 +112,7 @@
     },
   });
   const cmd = (c, extra = {}) => { client.send({ t: 'cmd', c, ...extra }); if (navigator.vibrate) navigator.vibrate(15); };
-  $('#menuBtn').addEventListener('click', () => { local = local === 'menu' ? null : 'menu'; render(true); });
+  $('#menuBtn').addEventListener('click', () => { menuSub = null; local = local === 'menu' ? null : 'menu'; render(true); });
 
   const tvNow = () => Date.now() + skew;
   const hhmm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -779,41 +779,48 @@
     });
   }
 
+  let menuSub = null;
   function menu() {
-    const go = (stage) => () => { cmd('goto', { stage }); local = null; render(true); };
-    const items = [
-      ['Edit kick-off time', () => { local = 'kickoff'; render(true); }],
-      ['Players and games', () => { local = 'setup'; render(true); }],
-      ['Quiz questions', () => { local = 'quizlist'; render(true); }],
-      ['EmojiMedia songs', () => { local = 'emojisongs'; render(true); }],
-      ['Download backup file', () => cmd('backupReq')],
-      ['Online backup setup (GitHub)', () => { local = 'ghsetup'; render(true); }],
-      ['Restore from the online backup', async () => { if (!ghCfg()) return alert('Set up the online backup first.'); const d = await ghPull(); if (!d || !d.quizQs) return alert('Could not read the online backup.'); if (confirm(`Restore ${d.quizQs.length} questions from the online backup?`)) { cmd('restore', { data: d }); alert('Restored.'); } }],
-      ['Restore the copy saved on this phone', () => { const pc = phoneCopy(); if (!pc) return alert('No copy on this phone yet.'); if (confirm(`Restore ${pc.quizQs.length} questions saved on this phone?`)) { cmd('restore', { data: pc }); alert('Restored.'); } }],
-      ['Restore backup from a file', () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
-        f.onchange = () => { const r = new FileReader(); r.onload = () => { try { const data = JSON.parse(r.result); if (confirm('Replace the questions with this backup?')) { cmd('restore', { data }); alert('Restored.'); } } catch (e) { alert('That file is not a backup.'); } }; r.readAsText(f.files[0]); };
-        f.click(); }],
-    ];
-    if (S.teams.length) items.unshift(['Pause and show captain codes', () => { cmd('showCodes'); local = null; render(true); }], ['Captain codes on this phone', () => { local = 'links'; render(true); }]);
-    const names = [CONFIG.quizName, ...(S.themeGames || []), ...(S.games || [])].filter((n, i, a) => n && a.indexOf(n) === i);
-    const show = [
-      ['Countdown', go('countdown')], ['Player names', go('roster')],
-      S.teams.length && ['Teams', go('teams')], S.teams.length && ['Captain codes', go('captains')],
-      S.round >= 0 && ['Current round title', go('intro')],
-      S.rounds.length && ['Last round results', go('results')], S.rounds.length && ['Overall standings', go('standings')],
-      S.rounds.length && ['Final standings', go('final')],
-    ].filter(Boolean);
+    const go = (stage) => () => { cmd('goto', { stage }); local = null; menuSub = null; render(true); };
+    const open = (l) => () => { local = l; render(true); };
+    const grp = (label, sub, hint) => ['›  ' + label, () => { menuSub = sub; render(true); }, hint];
     const list = el('div', { class: 'list' });
-    items.forEach(([t, f]) => list.append(el('button', { onclick: f }, t)));
-    list.append(el('div', { class: 'sub' }, 'Test one game'));
-    if (S.inTest) list.append(el('button', { onclick: () => { cmd('endTest'); local = null; render(true); } }, 'Exit test and restore the night'));
-    names.forEach((n) => list.append(el('button', { onclick: () => { if (confirm(`Start "${n}" on its own with ${S.teams.length ? 'the current teams' : 'quick test teams'}? Your night is saved and can be restored.`)) { cmd('testGame', { name: n }); local = null; render(true); } } }, n)));
-    list.append(el('div', { class: 'sub' }, 'Show on the TV'));
-    show.forEach(([t, f]) => list.append(el('button', { onclick: f }, t)));
-    list.append(el('div', { class: 'sub' }, 'Careful'));
-    if (S.rounds.length) list.append(el('button', { onclick: () => { if (confirm('Remove the last saved round?')) { cmd('undoRound'); local = null; render(true); } } }, 'Remove last saved round'));
-    list.append(el('button', { onclick: () => { if (confirm('Reset the whole night? Teams and scores are deleted.')) { cmd('reset'); local = null; render(true); } } }, 'Reset the night'));
-    return screen({ center: false, eyebrow: 'Host control', title: 'Menu', extra: [list], secondary: 'Close', onSecondary: () => { local = null; render(true); } });
+    const add = (items) => items.filter(Boolean).forEach(([t, f]) => list.append(el('button', { onclick: f }, t)));
+    let title = 'Menu', items = [];
+    if (menuSub === 'setup') {
+      title = 'Set up';
+      items = [['Kick-off time', open('kickoff')], ['Players and themes', open('setup')], ['Quiz questions', open('quizlist')], ['EmojiMedia songs', open('emojisongs')]];
+    } else if (menuSub === 'backup') {
+      title = 'Backup';
+      items = [
+        ['Download backup file', () => cmd('backupReq')],
+        ['Online backup setup (GitHub)', open('ghsetup')],
+        ['Restore from the online backup', async () => { if (!ghCfg()) return alert('Set up the online backup first.'); const d = await ghPull(); if (!d || !d.quizQs) return alert('Could not read the online backup.'); if (confirm(`Restore ${d.quizQs.length} questions from the online backup?`)) { cmd('restore', { data: d }); alert('Restored.'); } }],
+        ['Restore the copy saved on this phone', () => { const pc = phoneCopy(); if (!pc) return alert('No copy on this phone yet.'); if (confirm(`Restore ${pc.quizQs.length} questions saved on this phone?`)) { cmd('restore', { data: pc }); alert('Restored.'); } }],
+        ['Restore backup from a file', () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
+          f.onchange = () => { const r = new FileReader(); r.onload = () => { try { const data = JSON.parse(r.result); if (confirm('Replace the questions with this backup?')) { cmd('restore', { data }); alert('Restored.'); } } catch (e) { alert('That file is not a backup.'); } }; r.readAsText(f.files[0]); };
+          f.click(); }],
+      ];
+    } else if (menuSub === 'test') {
+      title = 'Test a game';
+      if (S.inTest) items.push(['Exit test and restore the night', () => { cmd('endTest'); local = null; menuSub = null; render(true); }]);
+      [CONFIG.quizName, ...(S.themeGames || []), ...(S.games || [])].filter((n, i, a) => n && a.indexOf(n) === i).forEach((n) => items.push([n, () => { if (confirm(`Start "${n}" on its own with ${S.teams.length ? 'the current teams' : 'quick test teams'}? Your night is saved and can be restored.`)) { cmd('testGame', { name: n }); local = null; menuSub = null; render(true); } }]));
+    } else if (menuSub === 'tv') {
+      title = 'Show on the TV';
+      items = [['Countdown', go('countdown')], ['Player names', go('roster')], S.teams.length && ['Teams', go('teams')], S.teams.length && ['Captain codes', go('captains')], S.round >= 0 && ['Current round title', go('intro')],
+        S.rounds.length && ['Last round results', go('results')], S.rounds.length && ['Overall standings', go('standings')], S.rounds.length && ['Final standings', go('final')]];
+    } else if (menuSub === 'careful') {
+      title = 'Careful';
+      items = [S.rounds.length && ['Remove last saved round', () => { if (confirm('Remove the last saved round?')) { cmd('undoRound'); local = null; menuSub = null; render(true); } }],
+        ['Reset the whole night', () => { if (confirm('Reset the whole night? Teams and scores are deleted.')) { cmd('reset'); local = null; menuSub = null; render(true); } }]];
+    } else {
+      if (S.inTest) items.push(['Exit test and restore the night', () => { cmd('endTest'); local = null; render(true); }]);
+      if (S.teams.length) items.push(['Pause and show captain codes', () => { cmd('showCodes'); local = null; render(true); }], ['Captain codes on this phone', open('links')]);
+      items.push(grp('Show on the TV', 'tv'), grp('Test a game', 'test'), grp('Set up', 'setup'), grp('Backup', 'backup'), grp('Careful', 'careful'));
+    }
+    add(items);
+    return screen({ center: false, eyebrow: menuSub ? 'Menu' : 'Host control', title, extra: [list],
+      secondary: menuSub ? 'Back' : 'Close', onSecondary: () => { if (menuSub) menuSub = null; else local = null; render(true); } });
   }
 
   app.replaceChildren(el('div', { class: 'view center' }, el('div', { class: 'eyebrow' }, 'Host control'), el('div', { class: 'title' }, 'Connecting to the TV…'), el('div', { class: 'body' }, 'Make sure the TV page is open.')));
