@@ -1060,7 +1060,7 @@
     if (T.phase === 'reveal') { T.phase = 'board'; commit(); show('tiles', true); sounds.softBell(); setTimeout(() => sounds.medium(), 200); return; }
     if (T.phase === 'board' && T.r + 1 >= T.seqs.length) { saveScores(T.scores.slice()); return; }
     if (T.phase === 'watch' || T.phase === 'build') return;
-    T.r++; T.phase = 'watch'; T.shown = 0; T.watchAt = now(); T.sent = S.teams.map(() => null); T.gained = S.teams.map(() => 0);
+    T.r++; T.phase = 'watch'; T.shown = 0; T.watchAt = now(); T.sent = S.teams.map(() => null); T.sentAt = {}; T.gained = S.teams.map(() => 0);
     commit(); show('tiles', true); sounds.softBell();
   }
   function tilesSend(ti, row) {
@@ -1068,7 +1068,7 @@
     if (S.stage !== 'tiles' || !T || T.phase !== 'build' || S.codes || !S.teams[ti] || T.sent[ti]) return;
     if (!Array.isArray(row)) return;
     const clean = row.map(Number).filter((v, i, a) => Number.isInteger(v) && v >= 0 && v < PAL.length && a.indexOf(v) === i).slice(0, T.seqs[T.r].length);
-    T.sent[ti] = clean; sounds.pop();
+    T.sent[ti] = clean; (T.sentAt = T.sentAt || {})[ti] = now(); sounds.pop();
     commit(); show('tiles', false);
     if (S.teams.every((x, i) => T.sent[i])) setTimeout(tilesReveal, 700);
   }
@@ -1076,7 +1076,7 @@
     const T = S.tiles;
     if (S.stage !== 'tiles' || !T || T.phase !== 'build') return;
     const seq = T.seqs[T.r];
-    S.teams.forEach((t, i) => { const g = tilesScoreRow(T.sent[i], seq).pts; T.gained[i] = g; T.scores[i] += g; });
+    S.teams.forEach((t, i) => { const sr = tilesScoreRow(T.sent[i], seq); const sp = sr.ok === seq.length && T.sentAt && T.sentAt[i] ? Math.max(0, Math.floor(T.dur - (T.sentAt[i] - T.startAt) / 1000)) : 0; const g = sr.pts + sp; T.gained[i] = g; T.scores[i] += g; });
     T.phase = 'reveal'; commit(); show('tiles', true); sounds.fanfare ? sounds.fanfare() : sounds.medium();
   }
   renderers.tiles = (sec, animate) => {

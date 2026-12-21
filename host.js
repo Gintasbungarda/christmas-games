@@ -699,7 +699,7 @@
     const sentTxt = S.teams.map((x, i) => `${x.name}: ${T.sent[i] ? 'sent' : '…'}`).join(' · ');
     if (T.phase === 'intro') return screen({
       eyebrow: S.games[S.round] || '', title: `${N} rounds`,
-      body: `Rounds of ${T.seqs.map((s) => s.length).join(', ')} tiles. The TV shows them one by one, teams rebuild the order on their phones in ${T.dur} seconds. ${pts} points for each tile in the right place; a perfect row adds a bonus (${Object.entries(CONFIG.tilesBonusByLen || {}).map(([k, v]) => `${k} tiles +${v}`).join(', ')}).`,
+      body: `Rounds of ${T.seqs.map((s) => s.length).join(', ')} tiles. The TV shows them one by one, teams rebuild the order on their phones in ${T.dur} seconds. ${pts} points for each tile in the right place; a perfect row adds a bonus plus 1 point for every second left when it was sent (${Object.entries(CONFIG.tilesBonusByLen || {}).map(([k, v]) => `${k} tiles +${v}`).join(', ')}).`,
       primary: 'Start round 1', onPrimary: () => cmd('tilesNext'), upnext: 'Up next: the tiles appear on the TV',
     });
     if (T.phase === 'watch') return screen({ eyebrow: `Round ${T.r + 1} of ${N}`, title: 'Tiles are appearing', body: 'Everyone watches the TV.', primary: null, upnext: 'Nothing to press now' });
