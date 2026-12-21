@@ -776,13 +776,13 @@
   }
   function emojiEditor() {
     const ta = el('textarea', { spellcheck: 'false', style: 'min-height:340px' });
-    ta.value = S.emojiSongs.map((s) => s.emoji + '\n= ' + s.title + (s.mult > 1 ? ' x' + s.mult : '') + (s.lyrics ? '\n' + s.lyrics.split('\n').map((l) => '> ' + l).join('\n') : '')).join('\n\n');
+    ta.value = S.emojiSongs.map((s) => s.emoji + '\n= ' + s.title + (s.mult > 1 ? ' x' + s.mult : '') + (s.pairs && s.pairs.length ? '\n' + s.pairs.map((l) => '> ' + l.map((p) => (p[0] === p[1] ? p[0] : p[0] + ' ' + p[1])).join(' | ')).join('\n') : s.lyrics ? '\n' + s.lyrics.split('\n').map((l) => '> ' + l).join('\n') : '')).join('\n\n');
     return screen({
       center: false, eyebrow: 'EmojiMedia', title: 'Songs',
-      body: 'One song per block, blocks separated by an empty line. The emoji lines first, then a line starting with = and the answer. Add x2 or x3 at the end of that line for multiplied points. Optional: the real lyrics on lines starting with >.',
+      body: 'One song per block, blocks separated by an empty line. The emoji lines first, then a line starting with = and the answer. Add x2 or x3 at the end of that line for multiplied points. Optional: lyrics on lines starting with >. Pair each emoji with its word like  > 🔥 Sušildyk | 🌚 tamsią  (one lyric line per > line).',
       extra: [ta],
       primary: 'Save songs', onPrimary: () => {
-        const songs = ta.value.split(/\n\s*\n/).map((b) => { const all = b.split('\n').map((x) => x.trim()).filter(Boolean); const lyrics = all.filter((x) => x.startsWith('>')).map((x) => x.replace(/^>\s*/, '')).join('\n'); const lines = all.filter((x) => !x.startsWith('>')); const ti = lines.findIndex((x) => x.startsWith('=')); if (ti < 0) return null; let t = lines[ti].replace(/^=\s*/, ''); let mult = 1; const mm = t.match(/\s+[x×](\d)$/i); if (mm) { mult = +mm[1]; t = t.slice(0, mm.index); } return { emoji: lines.filter((x, i) => i !== ti).join('\n'), title: t, lyrics, mult }; }).filter(Boolean);
+        const songs = ta.value.split(/\n\s*\n/).map((b) => { const all = b.split('\n').map((x) => x.trim()).filter(Boolean); const ly = all.filter((x) => x.startsWith('>')).map((x) => x.replace(/^>\s*/, '')); const isPair = (x) => x.includes('|') || /^[\p{Extended_Pictographic}(＆]/u.test(x); const pairs = ly.every(isPair) && ly.length ? ly.map((x) => x.split('|').map((s) => s.trim()).filter(Boolean).map((s) => { const i = s.search(/\s/); return i < 0 ? [s, s] : [s.slice(0, i), s.slice(i + 1).trim()]; })) : []; const lyrics = pairs.length ? pairs.map((l) => l.map((p) => p[1]).join(' ')).join('\n') : ly.join('\n'); const lines = all.filter((x) => !x.startsWith('>')); const ti = lines.findIndex((x) => x.startsWith('=')); if (ti < 0) return null; let t = lines[ti].replace(/^=\s*/, ''); let mult = 1; const mm = t.match(/\s+[x×](\d)$/i); if (mm) { mult = +mm[1]; t = t.slice(0, mm.index); } return { emoji: lines.filter((x, i) => i !== ti).join('\n'), title: t, lyrics, pairs, mult }; }).filter(Boolean);
         cmd('setEmojiSongs', { songs }); local = null; render(true);
       },
       secondary: 'Cancel', onSecondary: () => { local = null; render(true); },

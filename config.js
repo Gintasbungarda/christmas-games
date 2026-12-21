@@ -68,11 +68,11 @@ window.CONFIG = {
   gameSymbols: { sprotmusis: 'assets/games/sprotmusis.webp', twerkitout: 'assets/games/twerk.webp', pitabeerpongas: 'assets/games/pita-beer-pong.webp', emojimedia: 'assets/games/emojimedia.webp', rekmucpustukas: 'assets/games/rek-muc-pustukas.webp', skaicok: 'assets/games/skaicok.webp', kaledueilute: 'assets/games/kaledu-eilute.webp' },
   // Sample songs: replace them in the host menu (EmojiMedia songs). emoji = the lyrics in emoji, title = the answer.
   emojiSongs: [
-    { emoji: '🔵🔵🔵🌊', title: 'Sisters on Wire – Mėlyna mėlyna', lyrics: 'Mėlyna mėlyna mėlyna jūra', mult: 1 },
-    { emoji: '❤️🕯️💡🙋‍♂️＆🫵', title: 'Edmundas Kučinskas – Meilės žiburys', lyrics: 'Meilės žiburys nušvito man ir tau.', mult: 1 },
-    { emoji: '🫴🙋‍♂️🪧😮🩷(👨‍⚖️✝️📖🔞🍑👉👌)', title: 'Vaidas Baumila – Kunigunda', lyrics: 'Duoki man ženklą, o mieloji Kunigunda', mult: 2 },
-    { emoji: '🔥🌚🌃, 👉⚫🌃. 🔁💡🙋‍♂️🔁, 🚰🌍😄😄🎵, 🔁💡🙋‍♂️🔁.', title: 'Stasys Povilaitis – Švieski man vėl', lyrics: 'Sušildyk tamsią naktį, tą juodą naktį.\nVėl, švieski man vėl,\nPripildyk žemę džiaugsmo, džiaugsmo dainos.\nVėl, švieski man vėl,\nDainoj sugrįžta laimė, dainoj sugrįžta', mult: 3 },
-    { emoji: '🤔😔, ❓🤷‍♀️, bet 🙋‍♂️(🥺💔)🫵 . ❤️🚫 vėl 🏃‍♀️,📍🌊＆💥⬇️', title: 'Jessica Shy – Žvaigždės', lyrics: 'Kažko liūdna\nKodėl nežinau, bet man trūksta tavęs\nŠirdis nepaklūsta\nVėl bėga, kur bangos ir dūžta dugne', mult: 3 },
+    { emoji: '🔵🔵🔵🌊', title: 'Sisters on Wire – Mėlyna mėlyna', lyrics: 'Mėlyna mėlyna mėlyna jūra', pairs: [[['🔵', 'Mėlyna'], ['🔵', 'mėlyna'], ['🔵', 'mėlyna'], ['🌊', 'jūra']]], mult: 1 },
+    { emoji: '❤️🕯️💡🙋‍♂️＆🫵', title: 'Edmundas Kučinskas – Meilės žiburys', lyrics: 'Meilės žiburys nušvito man ir tau.', pairs: [[['❤️', 'Meilės'], ['🕯️', 'žiburys'], ['💡', 'nušvito'], ['🙋‍♂️', 'man'], ['＆', 'ir'], ['🫵', 'tau']]], mult: 1 },
+    { emoji: '🫴🙋‍♂️🪧😮🩷(👨‍⚖️✝️📖🔞🍑👉👌)', title: 'Vaidas Baumila – Kunigunda', lyrics: 'Duoki man ženklą, o mieloji Kunigunda', pairs: [[['🫴', 'Duoki'], ['🙋‍♂️', 'man'], ['🪧', 'ženklą'], ['😮', 'o'], ['🩷', 'mieloji'], ['(👨‍⚖️✝️📖🔞🍑👉👌)', 'Kunigunda']]], mult: 2 },
+    { emoji: '🔥🌚🌃, 👉⚫🌃. 🔁💡🙋‍♂️🔁, 🚰🌍😄😄🎵, 🔁💡🙋‍♂️🔁.', title: 'Stasys Povilaitis – Švieski man vėl', lyrics: 'Sušildyk tamsią naktį, tą juodą naktį.\nVėl, švieski man vėl,\nPripildyk žemę džiaugsmo, džiaugsmo dainos.\nVėl, švieski man vėl,\nDainoj sugrįžta laimė, dainoj sugrįžta', pairs: [[['🔥', 'Sušildyk'], ['🌚', 'tamsią'], ['🌃', 'naktį'], ['👉', 'tą'], ['⚫', 'juodą'], ['🌃', 'naktį']], [['🔁', 'Vėl'], ['💡🙋‍♂️', 'švieski man'], ['🔁', 'vėl']], [['🚰', 'Pripildyk'], ['🌍', 'žemę'], ['😄', 'džiaugsmo'], ['😄', 'džiaugsmo'], ['🎵', 'dainos']], [['🔁', 'Vėl'], ['💡🙋‍♂️', 'švieski man'], ['🔁', 'vėl']]], mult: 3 },
+    { emoji: '🤔😔, ❓🤷‍♀️, bet 🙋‍♂️(🥺💔)🫵 . ❤️🚫 vėl 🏃‍♀️,📍🌊＆💥⬇️', title: 'Jessica Shy – Žvaigždės', lyrics: 'Kažko liūdna\nKodėl nežinau, bet man trūksta tavęs\nŠirdis nepaklūsta\nVėl bėga, kur bangos ir dūžta dugne', pairs: [[['🤔', 'Kažko'], ['😔', 'liūdna']], [['❓', 'Kodėl'], ['🤷‍♀️', 'nežinau'], ['bet', 'bet'], ['🙋‍♂️', 'man'], ['(🥺💔)', 'trūksta'], ['🫵', 'tavęs']], [['❤️🚫', 'Širdis nepaklūsta']], [['vėl', 'Vėl'], ['🏃‍♀️', 'bėga'], ['📍', 'kur'], ['🌊', 'bangos'], ['＆', 'ir'], ['💥', 'dūžta'], ['⬇️', 'dugne']]], mult: 3 },
     { emoji: '😮😯😮😯😮🐌⬇️☀️', title: 'Karališka erdvė – Iš lėto leidžiasi saulė', mult: 1 },
   ],
   themes: ['Dideli užpakaliai | Twerk IT OUT', 'Pitagoras | Pita Beer Pong\'as', 'Emoji | EmojiMedia', 'Ho ho ho | Rėk Muč Pūstukas', '5 Klasės lygio | SkaičOK', 'Atmintis | Kalėdų eilutė'], // "Theme | Game name": the leader picks a theme, then its game is played
@@ -104,6 +104,7 @@ window.STR = {
   emojiOut: 'OUT',
   emojiIntro: (n, s) => `${n} SONGS · ${s} SECONDS EACH`,
   emojiPoints: 'Points',
+  emojiLyrics: 'THE LYRICS',
   mathIntro: (s, p) => `${s} seconds · all teams at once · ${p} points for every right answer`,
   doublePoints: 'DOUBLE POINTS!', triplePoints: 'TRIPLE POINTS!', mathRight: 'correct answers',
   tilesIntro: (lens) => `${lens.length} rounds · ${lens.join(', ')} tiles`,

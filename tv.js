@@ -191,7 +191,7 @@
     S.games = [CONFIG.quizName || (CONFIG.games || [])[0]].concat(p.gm).filter(Boolean);
   }
   // Songs saved before lyrics existed get them from config.js (matched by title).
-  if (Array.isArray(S.emojiSongs)) S.emojiSongs.forEach((x) => { if (!x.lyrics) { const c = (CONFIG.emojiSongs || []).find((y) => y.title === x.title); if (c && c.lyrics) x.lyrics = c.lyrics; } });
+  if (Array.isArray(S.emojiSongs)) S.emojiSongs.forEach((x) => { const c = (CONFIG.emojiSongs || []).find((y) => y.title === x.title); if (c && !x.lyrics && c.lyrics) x.lyrics = c.lyrics; if (c && c.pairs && !(x.pairs && x.pairs.length)) x.pairs = c.pairs; });
   if (!Array.isArray(S.quizQs) || JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz))) S.quizQs = defaultQs();
   const OLD_SAMPLE = 'Agnė|Tomas|Rūta|Mindaugas|Eglė|Darius|Ieva|Paulius|Gabija|Lukas|Vilma|Kęstutis';
   if (Array.isArray(S.players) && S.players.join('|') === OLD_SAMPLE && !S.draw) S.players = CONFIG.players.slice();
@@ -322,7 +322,7 @@
         { const played = S.rounds.length; const keep = S.games.slice(0, Math.max(1, played)); const rest = S.themeGames.filter((g) => !keep.includes(g)); S.games = keep.concat(rest).slice(0, 30); }
         commit(); break;
       case 'pickTheme': pickTheme('host', m.i); break;
-      case 'setEmojiSongs': { if (!Array.isArray(m.songs)) return; S.emojiSongs = m.songs.map((x) => ({ emoji: String((x && x.emoji) || '').trim().slice(0, 200), title: String((x && x.title) || '').trim().slice(0, 100), lyrics: String((x && x.lyrics) || '').trim().slice(0, 500), mult: Math.min(5, Math.max(1, Number(x && x.mult) || 1)) })).filter((x) => x.emoji && x.title).slice(0, 40); commit(); break; }
+      case 'setEmojiSongs': { if (!Array.isArray(m.songs)) return; S.emojiSongs = m.songs.map((x) => ({ emoji: String((x && x.emoji) || '').trim().slice(0, 200), title: String((x && x.title) || '').trim().slice(0, 100), lyrics: String((x && x.lyrics) || '').trim().slice(0, 500), pairs: cleanPairs(x && x.pairs), mult: Math.min(5, Math.max(1, Number(x && x.mult) || 1)) })).filter((x) => x.emoji && x.title).slice(0, 40); commit(); break; }
       case 'adjustPts': adjustPts(m.team, m.d); break;
       case 'tilesNext': tilesNext(); break;
       case 'tilesEnd': tilesReveal(); break;
@@ -1232,10 +1232,11 @@
     E.phase = 'play'; E.startAt = now() - (E.dur * 1000 - E.pausedLeft);
     commit(); show('emoji', false);
   }
+  const cleanPairs = (p) => (Array.isArray(p) ? p.slice(0, 8).map((l) => (Array.isArray(l) ? l.slice(0, 10).map((x) => [String((x && x[0]) || '').slice(0, 40), String((x && x[1]) || '').slice(0, 40)]).filter((x) => x[0] || x[1]) : [])).filter((l) => l.length) : []);
   function emojiReveal(ti) {
     const E = S.emoji;
     if (S.stage !== 'emoji' || !E || (E.phase !== 'play' && E.phase !== 'buzzed')) return;
-    E.phase = 'reveal'; E.winner = ti; E.buzz = null;
+    E.phase = 'reveal'; E.winner = ti; E.buzz = null; E.rv = 0;
     commit(); show('emoji', true);
     if (ti != null) { sounds.softBell(); setTimeout(() => sounds.medium(), 150); confetti.burst(teamColor(S.teams[ti]), false); } else sounds.tick();
   }
@@ -1259,6 +1260,20 @@
     if (E.phase === 'reveal') {
       if (sy) sec.append(el('img', { class: 'gsym rv', src: sy, alt: '' }));
       const w = E.winner;
+      if (song && Array.isArray(song.pairs) && song.pairs.length) {
+        const total = song.pairs.reduce((s, l) => s + l.length, 0), shown = E.rv == null ? total : E.rv, done = shown >= total;
+        let idx = 0;
+        const rows = el('div', { class: 'lrows' }, ...song.pairs.map((ln) => el('div', { class: 'lrow' }, ...ln.map(([em, w]) => {
+          const on = idx < shown, isNew = idx === shown - 1 && !done; idx++;
+          return el('div', { class: 'lcard' + (on ? ' on' : '') + (isNew ? ' new' : '') }, el('div', { class: 'lem' }, em), el('div', { class: 'lw' }, on ? w : w.replace(/[^\s]/g, '·')));
+        }))));
+        const w = E.winner;
+        const winLine = el('div', { class: 'emline lwin' }, w != null ? `${S.teams[w].name} · +${(CONFIG.emojiRight || 20) * emMult()}` : STR.emojiNobody);
+        sec.append(el('div', { class: 'qhead eyebrow' }, done ? STR.emojiWas : STR.emojiSong(E.idx + 1, n) + ' · ' + STR.emojiLyrics));
+        if (done) sec.append(el('div', { class: 'ltitle' }, song.title));
+        sec.append(rows, ...(done ? [winLine] : []));
+        return;
+      }
       const ly = song && song.lyrics ? song.lyrics : '';
       const winLine = el('div', { class: 'emline' }, w != null ? `${S.teams[w].name} · +${(CONFIG.emojiRight || 20) * emMult()}` : STR.emojiNobody);
       if (ly) sec.append(el('div', { class: 'emrev withly' }, el('div', { class: 'eyebrow' }, STR.emojiWas), el('div', { class: 'emtitle small' }, song.title), el('div', { class: 'emlyrics' + (ly.split('\n').length > 4 ? ' long' : '') }, ly), winLine));
@@ -1280,6 +1295,21 @@
     else sec.append(el('div', { class: 'emcap caption' }, STR.emojiPlayCaption));
     sec.append(chips);
   };
+  setInterval(() => {
+    const E = S.emoji, song = E && S.emojiSongs[E.idx];
+    if (S.stage !== 'emoji' || !E || E.phase !== 'reveal' || S.codes || !song || !song.pairs || !song.pairs.length) return;
+    const total = song.pairs.reduce((s, l) => s + l.length, 0);
+    if (E.rv == null || E.rv >= total) return;
+    if (now() - (E.rvAt || 0) < 600) return;
+    E.rvAt = now(); E.rv++; commit(); sounds.pop();
+    const cards = current ? current.querySelectorAll('.lcard') : [];
+    if (E.rv >= total || cards.length !== total) { show('emoji', false); return; }
+    const flat = song.pairs.flat();
+    cards.forEach((c, i) => {
+      c.classList.toggle('on', i < E.rv); c.classList.toggle('new', i === E.rv - 1);
+      c.querySelector('.lw').textContent = i < E.rv ? flat[i][1] : flat[i][1].replace(/[^\s]/g, '·');
+    });
+  }, 120);
   let lastEmLeft = -1;
   function emojiTick() {
     const E = S.emoji;
