@@ -1038,7 +1038,7 @@
   const tsz = (n) => Math.min(232, Math.floor((1728 - 32 * (n - 1)) / n));
   const tileEl = (k, cls) => el('div', { class: 'tl ' + (cls || ''), style: `background-image:${XG.tileUrl[PAL[k]]}` });
   function tilesLeftMs() { const T = S.tiles; return Math.max(0, T.startAt + T.dur * 1000 - now()); }
-  function tilesScoreRow(row, seq) { let ok = 0; seq.forEach((v, i) => { if (row && row[i] === v) ok++; }); return { ok, pts: ok * (CONFIG.tilesPoints || 5) + (ok === seq.length ? (CONFIG.tilesBonus || 5) : 0) }; }
+  function tilesScoreRow(row, seq) { let ok = 0; seq.forEach((v, i) => { if (row && row[i] === v) ok++; }); return { ok, pts: ok * (CONFIG.tilesPoints || 5) + (ok === seq.length ? ((CONFIG.tilesBonusByLen || {})[seq.length] ?? CONFIG.tilesBonus ?? 0) : 0) }; }
   function tilesView(ti) {
     const T = S.tiles;
     if (!T || S.stage !== 'tiles' || !S.teams[ti]) return null;
