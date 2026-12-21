@@ -274,6 +274,7 @@
     return v;
   }
   function broadcast() {
+    if (window.I18N) I18N.set(S.lang || 'lt');
     clients.forEach((c, id) => host.send(id, { t: 'state', s: stateFor(c) }));
   }
   const host = XG.createHost(ROOM, {
@@ -342,6 +343,7 @@
       case 'emojiNext': emojiNext(); break;
       case 'emojiJudge': emojiJudge(!!m.ok); break;
       case 'emojiGiveUp': emojiReveal(null); break;
+      case 'setLang': if (m.l === 'en' || m.l === 'lt') { S.lang = m.l; commit(); } break;
       case 'setTeamCount':
         if (![2, 3, 4].includes(m.n)) return;
         if (S.teams.length && S.stage !== 'roster' && S.stage !== 'countdown' && S.stage !== 'gameon') return;

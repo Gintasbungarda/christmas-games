@@ -858,6 +858,7 @@
     } else {
       if (S.inTest) items.push(['Exit test and restore the night', () => { cmd('endTest'); local = null; render(true); }]);
       if (S.teams.length) items.push(['Pause and show captain codes', () => { cmd('showCodes'); local = null; render(true); }], ['Captain codes on this phone', open('links')]);
+      items.push([`Language: ${S.lang === 'en' ? 'English' : 'Lietuvių'}  (tap to switch)`, () => { cmd('setLang', { l: S.lang === 'en' ? 'lt' : 'en' }); }]);
       items.push(grp('Show on the TV', 'tv'), grp('Test a game', 'test'), grp('Set up', 'setup'), grp('Backup', 'backup'), grp('Careful', 'careful'));
     }
     add(items);

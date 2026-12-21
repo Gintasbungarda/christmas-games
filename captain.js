@@ -43,6 +43,7 @@
       if (m.t === 'denied') { app.replaceChildren(el('div', { class: 'view center' }, el('div', { class: 'title' }, 'This code has expired'), el('div', { class: 'body' }, 'The teams were drawn again. Scan your new team code on the TV.'))); S = null; return; }
       if (m.t !== 'state') return;
       XG.checkVersion(m.s.ver);
+      if (window.I18N) I18N.set(m.s.lang || 'lt');
       const first = !S;
       S = m.s;
       skew = m.s.now - Date.now();
