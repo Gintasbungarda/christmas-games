@@ -573,15 +573,21 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '52';
+  const VERSION = '53';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
+  // Reload once per version with a unique URL, so a cached page can't keep us on the old build (and never loops).
+  function bust(ver) {
+    const k = 'xg-bust-' + ver;
+    try { if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, '1'); } catch (e) { return false; }
+    const u = new URL(location.href);
+    u.searchParams.set('v', ver); u.searchParams.set('_', String(Date.now()));
+    location.replace(u.toString());
+    return true;
+  }
   function checkVersion(tvVer) {
     if (!tvVer || tvVer === VERSION) return;
-    const u = new URL(location.href);
-    if (u.searchParams.get('v') === tvVer) return;
-    u.searchParams.set('v', tvVer);
-    location.replace(u.toString());
+    bust(tvVer);
   }
-  return { TUNES, TUNE_LIST, VERSION, checkVersion, LOCAL, DEMO, randomCode, createHost, createClient, sounds, unlockAudio, audio, $, $$, el, esc, qrSvg, hashParams,
+  return { TUNES, TUNE_LIST, VERSION, checkVersion, bust, LOCAL, DEMO, randomCode, createHost, createClient, sounds, unlockAudio, audio, $, $$, el, esc, qrSvg, hashParams,
     tileSvg, tileUrl, TILE_ORDER, spinPlan, SYMBOLS, COLORS, TEAM_DEFAULTS, defaultTeamName };
 })();

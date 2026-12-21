@@ -1617,7 +1617,7 @@
       const r = await fetch('shared.js?nc=' + Date.now(), { cache: 'no-store' });
       const m = /VERSION = '(\d+)'/.exec(await r.text());
       if (!m || m[1] === XG.VERSION) return;
-      const u = new URL(location.href); u.searchParams.set('v', m[1]); location.replace(u.toString());
+      XG.bust(m[1]);
     } catch (e) { /* offline: try again later */ }
   }, 45000);
 

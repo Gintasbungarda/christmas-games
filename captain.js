@@ -96,7 +96,7 @@
     const top = el('div', { class: 'qz-top', style: `--tc:${hex}` }, el('i'), el('span', {}, t.name));
     let v;
     if (z.phase === 'intro') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Get ready'), el('div', { class: 'title', style: 'font-size:48px;line-height:56px' }, 'SkaičOK'),
-      el('div', { class: 'body' }, `One team at a time answers sums for ${z.dur} seconds. Each right answer is ${z.pts} points.`), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+      el('div', { class: 'body' }, `All teams answer the same sums at once for ${z.dur} seconds. Each right answer is ${z.pts} points.`), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
     else if (z.phase === 'ready') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Get ready'), el('div', { class: 'title' }, 'Almost time!'),
       el('div', { class: 'body' }, 'Your sums appear on the TV in your team card. Type each answer here and press Send.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
     else if (z.phase === 'done') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Time is up'), el('div', { class: 'big', style: 'font-size:96px' }, String(z.correct)),
