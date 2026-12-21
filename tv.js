@@ -95,13 +95,14 @@
   async function makeBackup() {
     const audio = {};
     for (const Q of S.quizQs) if (Q.aud && audioUrls[Q.aud] && !audio[Q.aud]) { try { audio[Q.aud] = b64(await (await fetch(audioUrls[Q.aud])).arrayBuffer()); } catch (e) {} }
-    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, teamCount: S.teamCount };
+    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, themes: S.themes, teamCount: S.teamCount };
   }
   function restoreBackup(d) {
     if (!d || d.app !== 'christmas-games') return;
     Object.entries(d.audio || {}).forEach(([id, str]) => { try { const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); storeAudio(id, u.buffer); } catch (e) {} });
     const l = cleanQuiz(d.quizQs); if (l.length) S.quizQs = l;
     if (Array.isArray(d.players) && !S.draw) S.players = d.players.map((x) => String(x).trim()).filter(Boolean).slice(0, 40);
+    if (Array.isArray(d.themes) && d.themes.length) S.themes = d.themes.map((x) => String(x).trim()).filter(Boolean).slice(0, 6);
     if (Array.isArray(d.games) && !S.rounds.length) S.games = d.games.map((x) => String(x).trim()).filter(Boolean).slice(0, 30);
     commit();
   }
@@ -166,6 +167,10 @@
       round: -1,           // index into games of the current/last round
       rounds: [],          // [{ game, scores:[...] }]
       podium: 0,           // reveal step
+      themes: CONFIG.themes.slice(),
+      themesUsed: [],
+      th: null,            // theme pick: { pick: index or -1 }
+      pickedFor: -1,       // game index whose theme is already picked
       quizQs: defaultQs(),
       quiz: null,          // { idx, phase: intro|q|reveal|done, startAt, dur, answers, gained, scores }
       seq: 0,
@@ -183,6 +188,10 @@
   if (Array.isArray(S.games)) S.games = S.games.map((g) => (isQuizName(g) ? CONFIG.quizName : g));
   if (!S.rounds.length && Array.isArray(S.games) && !S.games.some(isQuizName)) S.games.unshift(CONFIG.quizName);
   if (S.quiz === undefined) S.quiz = null;
+  if (!Array.isArray(S.themes)) S.themes = CONFIG.themes.slice();
+  if (!Array.isArray(S.themesUsed)) S.themesUsed = [];
+  if (typeof S.pickedFor !== 'number') S.pickedFor = -1;
+  if (S.th === undefined) S.th = null;
   if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
   function save() { copyQs(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S, packImgs)); } catch (e) { console.warn('save failed', e); } }
 
@@ -194,6 +203,7 @@
   }
   const teamColor = (t) => COLORS[t.color].hex;
   const totals = () => S.teams.map((t, i) => S.rounds.reduce((a, r) => a + (r.scores[i] || 0), 0));
+  const leaders = () => { const tot = totals(); const mx = Math.max(...tot); return tot.map((v, i) => i).filter((i) => tot[i] === mx); };
 
   /* ---------------- transport ---------------- */
   const clients = new Map(); // peerId -> {role, team}
@@ -204,6 +214,7 @@
     if (c && c.role === 'host') s.qsDefault = JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz));
     s.now = now();
     s.ver = XG.VERSION;
+    s.leaders = leaders();
     if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; s.qz = quizView(c ? c.team : -1); }
     return s;
   }
@@ -276,6 +287,11 @@
         if (!Array.isArray(m.games)) return;
         S.games = m.games.map((s) => String(s).trim()).filter(Boolean).slice(0, 30);
         commit(); break;
+      case 'setThemes':
+        if (!Array.isArray(m.themes)) return;
+        S.themes = m.themes.map((s) => String(s).trim().slice(0, 40)).filter(Boolean).slice(0, 6);
+        commit(); break;
+      case 'pickTheme': pickTheme('host', m.i); break;
       case 'setTeamCount':
         if (![2, 3, 4].includes(m.n)) return;
         if (S.teams.length && S.stage !== 'roster' && S.stage !== 'countdown' && S.stage !== 'gameon') return;
@@ -344,6 +360,7 @@
     const t = S.teams[ti];
     if (!t) return;
     if (m.c === 'answer') { quizAnswer(ti, m.a); return; }
+    if (m.c === 'pickTheme') { pickTheme(ti, m.i); return; }
     if (m.c === 'setTeam') {
       if (typeof m.name === 'string') t.name = m.name.trim().slice(0, 22) || t.name;
       if (m.color && COLORS[m.color] && !S.teams.some((o) => o !== t && o.color === m.color)) t.color = m.color;
@@ -436,9 +453,28 @@
     if (!S.teams.length) return;
     const next = S.rounds.length; // the next unplayed game
     if (next >= S.games.length) return;
+    if (S.rounds.length >= 1 && S.pickedFor !== next && S.themes.some((n, i) => n && !S.themesUsed.includes(i))) { startTheme(); return; }
     if (isQuizName(S.games[next]) && S.quizQs.length) { startQuiz(); return; }
     S.round = next;
     go('intro', { cascade: true });
+  }
+  /* Theme pick: after each game the leading team chooses the next game from the themes. */
+  function startTheme() {
+    S.th = { pick: -1 };
+    go('theme');
+    sounds.softBell(); setTimeout(() => sounds.medium(), 200);
+  }
+  function pickTheme(who, i) {
+    i = Number(i);
+    if (S.stage !== 'theme' || !S.th || S.th.pick >= 0 || S.codes) return;
+    if (!(i >= 0 && i < S.themes.length) || !S.themes[i] || S.themesUsed.includes(i)) return;
+    if (who !== 'host' && !leaders().includes(who)) return;
+    const next = S.rounds.length;
+    S.themesUsed.push(i); S.th.pick = i; S.th.by = who;
+    S.games[next] = S.themes[i]; S.pickedFor = next;
+    commit(); show('theme', true);
+    sounds.softBell(); setTimeout(() => sounds.medium(), 150);
+    autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'theme') startRound(); }, 5000);
   }
   function saveScores(scores) {
     if (!Array.isArray(scores) || S.round < 0) return;
@@ -457,7 +493,7 @@
   /* ---------------- rendering ---------------- */
   const screens = $('#screens');
   let current = null;
-  const glowAt = { countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
+  const glowAt = { countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], theme: [410, 40], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
   function show(name, animate) {
     if (typeof clearDrawTimers === 'function') clearDrawTimers();
     if (typeof confetti !== 'undefined' && name !== 'podium') confetti.stop();
@@ -813,6 +849,27 @@
     setTimeout(() => {
       rows.forEach(({ lane, i }) => { if (tot[i] === leaderScore && leaderScore > 0) lane.classList.add('leader'); });
     }, delay);
+  };
+
+  /* Theme pick */
+  renderers.theme = (sec, animate) => {
+    const th = S.th || { pick: -1 };
+    const chosen = th.pick >= 0;
+    const lead = leaders().map((i) => S.teams[i]).filter(Boolean);
+    sec.append(heading(chosen ? STR.themePicked : STR.themeEyebrow, chosen ? S.themes[th.pick] : STR.themeTitle));
+    sec.querySelector('.heading').style.top = '64px';
+    const who = el('div', { class: 'thlead' }, ...lead.map((t) => el('div', { class: 'thwho', style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('span', {}, t.name))), chosen ? null : el('em', {}, STR.themeChoosing));
+    const grid = el('div', { class: 'thgrid' });
+    S.themes.forEach((name, i) => {
+      const used = S.themesUsed.includes(i) && i !== th.pick;
+      const tile = el('div', { class: 'thtile' + (used ? ' used' : '') + (i === th.pick ? ' pick' : '') + (chosen && i !== th.pick ? ' dim' : '') },
+        el('div', { class: 'tart', style: `background-image:${tileUrl[TILE_ORDER[i % TILE_ORDER.length]]}` }),
+        el('div', { class: 'tnum' }, String(i + 1)), el('div', { class: 'tname' }, name), used ? el('div', { class: 'tplayed' }, STR.themePlayed) : null);
+      if (animate) tile.style.animationDelay = (i * 90) + 'ms';
+      grid.append(tile);
+    });
+    sec.append(who, grid);
+    if (chosen && lead.length) { /* highlight stays on the tile */ }
   };
 
   /* Podium */

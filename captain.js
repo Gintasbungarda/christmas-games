@@ -9,6 +9,7 @@
   if (!ROOM || !KEY || isNaN(TEAM)) { app.append(el('div', { class: 'body' }, 'This code is missing something. Scan your team code on the TV again.')); return; }
 
   let S = null;
+  let themeShown = false;
   let sentAns = null; // my last answer: survives a state message that was sent before the TV had it
   let step = 0; // 0 welcome, 1 name, 2 color, 3 symbol, 4 success
   let pick = null; // { name, color, symbol }
@@ -41,7 +42,7 @@
         pick = { name: t.name, color: t.color, symbol: t.symbol };
         step = t.ready ? 4 : 0;
         render();
-      } else if (S.qz || step >= 2 || quizShown) render(); // taken colours/symbols and the quiz change live
+      } else if (S.qz || S.stage === 'theme' || themeShown || step >= 2 || quizShown) render(); // taken colours/symbols and the quiz change live
     },
   });
   const send = (extra) => client.send({ t: 'cmd', c: 'setTeam', ...extra });
@@ -61,8 +62,37 @@
   }
   const go = (n) => { step = n; render(); window.scrollTo(0, 0); };
 
+  function renderTheme() {
+    const th = S.th || { pick: -1 };
+    const t = team(); const hex = COLORS[t.color].hex;
+    const top = el('div', { class: 'qz-top', style: `--tc:${hex}` }, el('i'), el('span', {}, t.name));
+    const lead = (S.leaders || []).filter((i) => S.teams[i]);
+    const mine = lead.includes(TEAM);
+    let v;
+    if (th.pick >= 0) {
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Next game'), el('div', { class: 'title' }, S.themes[th.pick]),
+        el('div', { class: 'body' }, 'Watch the TV!'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    } else if (mine) {
+      const list = el('div', { class: 'th-list' });
+      S.themes.forEach((name, i) => {
+        const used = S.themesUsed.includes(i);
+        list.append(el('button', { class: 'qz-opt' + (used ? ' off' : ''), disabled: used ? 'disabled' : null,
+          onclick: () => { if (navigator.vibrate) navigator.vibrate(20); if (!client.send({ t: 'cmd', c: 'pickTheme', i })) alert('Reconnecting to the TV. Wait a moment and tap again.'); } },
+          el('b', {}, String(i + 1)), el('span', {}, name + (used ? ' · played' : ''))));
+      });
+      v = el('div', { class: 'view' }, top, el('div', { class: 'eyebrow', style: 'text-align:center' }, 'Your team is leading'), el('div', { class: 'title', style: 'text-align:center' }, 'Pick the next game'), list, el('div', { class: 'spacer' }));
+    } else {
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Next game'),
+        el('div', { class: 'title' }, 'Leaders are choosing'), el('div', { class: 'body' }, lead.map((i) => S.teams[i].name).join(' & ') + ' picks the next game. Watch the TV.'),
+        el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+    }
+    app.replaceChildren(v);
+  }
+
   function render() {
     if (!S || !pick) return;
+    if (S.stage === 'theme' && S.th) { themeShown = true; clearInterval(qTimer); quizShown = false; lastQKey = ''; return renderTheme(); }
+    themeShown = false;
     if (S.qz) {
       const z = S.qz, key = [z.phase, z.idx, z.answered, z.mine, z.gained, z.total].join('|');
       if (quizShown && key === lastQKey) return; // keep what's being typed

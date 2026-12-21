@@ -17,6 +17,7 @@ window.CONFIG = {
   multiRight: 10,
   multiWrong: 5,
   quizBoardAfter: 5,
+  themes: ['Theme 1', 'Theme 2', 'Theme 3', 'Theme 4', 'Theme 5', 'Theme 6'], // the leader picks one after each game; rename here or in the host menu
   quizBase: 20,                    // points for a correct answer; each full second left adds 1
   // Starting questions. You can change, add, reorder and delete them on the host phone
   // (Menu > Quiz questions). Types: choice, music, image, text. bonus = double points.
@@ -60,6 +61,11 @@ window.STR = {
   everyoneReady: "Everyone's ready!",
   quizBoardEyebrow: (a, b) => `After question ${a} of ${b}`,
   quizBoardTitle: 'Standings',
+  themeEyebrow: 'The leaders choose',
+  themeTitle: 'Pick the next game',
+  themePicked: 'Next game',
+  themeChoosing: 'is choosing on their phone',
+  themePlayed: 'Played',
   paused: 'Game paused',
   captainCodes: 'Captain codes',
   scanToReconnect: '{ Scan to reconnect }',

@@ -259,6 +259,19 @@
         upnext: 'Up next: round results, then the overall standings',
       });
     }
+    if (st === 'theme' && S.th) {
+      const tot = S.teams.map((t, i) => S.rounds.reduce((a, r) => a + (r.scores[i] || 0), 0)); const mx = Math.max(...tot);
+      const names = S.teams.filter((t, i) => tot[i] === mx).map((t) => t.name).join(' & ');
+      const picked = S.th.pick >= 0;
+      const list = el('div', { class: 'list' }, el('div', { class: 'sub' }, 'Or pick for them'));
+      S.themes.forEach((n, i) => list.append(el('button', { disabled: S.themesUsed.includes(i) ? 'disabled' : null, onclick: () => cmd('pickTheme', { i }) }, `${i + 1} · ${n}`)));
+      return screen({
+        center: false, eyebrow: 'Host control', title: picked ? `Next: ${S.themes[S.th.pick]}` : `${names} is choosing`,
+        body: picked ? 'The game starts on the TV in a few seconds.' : 'The leading team picks the next game on their phone.',
+        extra: picked ? [] : [list], primary: picked ? 'Start now' : null, onPrimary: () => cmd('startRound'),
+        upnext: picked ? '' : 'Up next: the chosen game begins',
+      });
+    }
     if (st === 'results' || st === 'standings') {
       const next = S.rounds.length;
       const more = next < S.games.length;
@@ -655,13 +668,15 @@
   function setupEditor() {
     const pl = el('textarea', { spellcheck: 'false' }); pl.value = S.players.join('\n');
     const gm = el('textarea', { spellcheck: 'false' }); gm.value = S.games.join('\n');
+    const th = el('textarea', { spellcheck: 'false' }); th.value = (S.themes || []).join('\n');
     return screen({
       center: false, eyebrow: 'Before the night', title: 'Players and games',
       body: 'One per line. Games play in this order.',
-      extra: [el('label', { class: 'lbl' }, 'Players'), pl, el('label', { class: 'lbl' }, 'Games'), gm],
+      extra: [el('label', { class: 'lbl' }, 'Players'), pl, el('label', { class: 'lbl' }, 'Games'), gm, el('label', { class: 'lbl' }, 'Themes (up to 6, picked after each game)'), th],
       primary: 'Save', onPrimary: () => {
         cmd('setPlayers', { players: pl.value.split('\n') });
         cmd('setGames', { games: gm.value.split('\n') });
+        cmd('setThemes', { themes: th.value.split('\n') });
         local = null; render(true);
       },
       secondary: 'Cancel', onSecondary: () => { local = null; render(true); },

@@ -252,3 +252,18 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .qchip img { background: rgba(242, 239, 230, .16); border-radius: 50%; padding: 6px; width: 60px; height: 60px; }
 .qchip { padding: 3px 28px 3px 3px; gap: 16px; }
 .qchip img { box-sizing: border-box; width: 54px; height: 54px; margin: 0; padding: 7px; }
+
+/* Theme pick */
+.thlead { position: absolute; left: 96px; right: 96px; top: 300px; display: flex; justify-content: center; align-items: center; gap: 24px; font: 300 32px/40px var(--sans); color: rgba(242, 239, 230, .85); }
+.thlead em { font-style: normal; color: rgba(242, 239, 230, .7); }
+.thwho { display: flex; align-items: center; gap: 14px; padding: 4px 28px 4px 4px; border-radius: 999px; box-shadow: inset 0 0 0 3px var(--tc); background: rgba(242, 239, 230, .08); }
+.thwho img { box-sizing: border-box; width: 56px; height: 56px; padding: 7px; border-radius: 50%; background: rgba(242, 239, 230, .16); object-fit: contain; }
+.thgrid { position: absolute; left: 160px; right: 160px; top: 408px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.thtile { position: relative; height: 250px; border-radius: 48px; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 2px rgba(242, 239, 230, .16); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 40px 36px; animation: qrise .7s cubic-bezier(.2, .8, .2, 1) both; transition: opacity .5s ease, transform .5s ease; }
+.thtile .tart { position: absolute; right: 28px; top: 28px; width: 72px; height: 72px; background-size: 100% 100%; border-radius: 16px; }
+.thtile .tnum { position: absolute; left: 40px; top: 24px; font: 400 72px/1 var(--serif); color: rgba(242, 239, 230, .55); }
+.thtile .tname { font: 400 44px/52px var(--serif); color: var(--snow); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.thtile.used { opacity: .35; }
+.thtile .tplayed { position: absolute; right: 40px; bottom: 36px; font: 300 28px/34px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+.thtile.dim { opacity: .3; }
+.thtile.pick { background: rgba(201, 164, 92, .22); box-shadow: inset 0 0 0 5px #C9A45C; transform: scale(1.04); }
