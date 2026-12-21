@@ -41,15 +41,37 @@
   const addUrl = (id, buf) => { audioUrls[id] = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); };
   /* Photos in questions are big: they live in IndexedDB too; localStorage only keeps a short "idb:id" pointer. */
   const imgStore = {};
-  const hashStr = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + str.length.toString(36); };
+  const hashMemo = new Map();
+  const hashStr = (str) => { const mk = str.length + ':' + str.slice(60, 120) + str.slice(-60); if (hashMemo.has(mk)) return hashMemo.get(mk); const h = hashStr0(str); hashMemo.set(mk, h); return h; };
+  const hashStr0 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + str.length.toString(36); };
+  // A photo is only swapped for a short "idb:id" pointer once the IndexedDB write is CONFIRMED.
+  // Until then (or if this browser cannot keep IndexedDB at all) the picture stays inside the saved state.
+  const imgPersisted = {};
   function packImgs(key, val) {
     if (key === 'img' && typeof val === 'string' && val.startsWith('data:')) {
       const id = hashStr(val);
-      if (!imgStore[id]) { imgStore[id] = val; idb.then((db) => { if (db) db.transaction('a', 'readwrite').objectStore('a').put(val, 'img:' + id); }); }
-      return 'idb:' + id;
+      imgStore[id] = val;
+      if (!imgPersisted[id]) {
+        imgPersisted[id] = 0;
+        idb.then((db) => {
+          if (!db) return;
+          try { const tx = db.transaction('a', 'readwrite'); tx.objectStore('a').put(val, 'img:' + id); tx.oncomplete = () => { imgPersisted[id] = 1; }; } catch (e) {}
+        });
+      }
+      return imgPersisted[id] === 1 ? 'idb:' + id : val;
     }
     return val;
   }
+  let assetsLoaded = false;
+  const missingAssets = () => {
+    const need = { img: [], aud: [] };
+    if (typeof S === 'undefined' || !S || !Array.isArray(S.quizQs)) return need;
+    S.quizQs.forEach((q) => {
+      if (typeof q.img === 'string' && q.img.startsWith('idb:') && !imgStore[q.img.slice(4)]) need.img.push(q.img.slice(4));
+      if (q.aud && !audioUrls[q.aud]) need.aud.push(q.aud);
+    });
+    return need;
+  };
   function resolveImgs() {
     if (typeof S === 'undefined' || !S || !Array.isArray(S.quizQs)) return;
     let changed = false;
@@ -57,7 +79,7 @@
     if (changed && typeof broadcast === 'function') broadcast();
     if (changed && S.stage === 'quiz' && typeof show === 'function' && S.quiz && S.quiz.phase !== 'intro') show('quiz', false);
   }
-  idb.then((db) => { if (!db) return; const st = db.transaction('a').objectStore('a'); const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { if (String(c.key).startsWith('img:')) imgStore[String(c.key).slice(4)] = c.value; else addUrl(c.key, c.value); c.continue(); } else setTimeout(resolveImgs, 0); }; });
+  idb.then((db) => { if (!db) return; const st = db.transaction('a').objectStore('a'); const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { if (String(c.key).startsWith('img:')) { imgStore[String(c.key).slice(4)] = c.value; imgPersisted[String(c.key).slice(4)] = 1; } else addUrl(c.key, c.value); c.continue(); } else setTimeout(() => { resolveImgs(); assetsLoaded = true; if (typeof broadcast === 'function') broadcast(); }, 0); }; }, () => {}); idb.then((db) => { if (!db) setTimeout(() => { assetsLoaded = true; }, 0); });
   function storeAudio(id, buf) {
     if (!/^[a-z0-9]{6,24}$/.test(String(id || '')) || !buf || !(buf.byteLength > 1000 && buf.byteLength < 4e6)) return;
     addUrl(id, buf);
@@ -178,6 +200,7 @@
   function stateFor(c) {
     const s = JSON.parse(JSON.stringify(S));
     if (!c || c.role !== 'host') s.teams.forEach((t) => delete t.key);
+    if (c && c.role === 'host') s.need = assetsLoaded ? missingAssets() : { img: [], aud: [] };
     if (c && c.role === 'host') s.qsDefault = JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz));
     s.now = now();
     s.ver = XG.VERSION;
@@ -273,6 +296,12 @@
       case 'setQuizQs': { const list = cleanQuiz(m.questions); if (!list.length && !(Array.isArray(m.questions) && !m.questions.length)) return; S.quizQs = list; commit(); break; }
       case 'quizSet': { const l = cleanQuiz([m.item]); if (!l.length) return; const i = Number(m.i); if (i >= 0 && i < S.quizQs.length) S.quizQs[i] = l[0]; else S.quizQs.push(l[0]); commit(); break; }
       case 'restore': restoreBackup(m.data); break;
+      case 'quizAssets': {
+        const imgs = m.imgs || {}, auds = m.audio || {};
+        Object.entries(imgs).forEach(([id, v]) => { if (typeof v === 'string' && v.startsWith('data:image/') && v.length < 900000 && hashStr(v) === id && !imgStore[id]) imgStore[id] = v; });
+        Object.entries(auds).forEach(([id, str]) => { if (!audioUrls[id]) { try { const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); storeAudio(id, u.buffer); } catch (e) {} } });
+        resolveImgs(); save(); break;
+      }
       case 'quizAudio': storeAudio(m.id, m.buf); break;
       case 'quizDel': { const i = Number(m.i); if (i >= 0 && i < S.quizQs.length) { S.quizQs.splice(i, 1); commit(); } break; }
       case 'quizMove': { const i = Number(m.i), j = i + (m.dir < 0 ? -1 : 1); if (i >= 0 && j >= 0 && i < S.quizQs.length && j < S.quizQs.length) { [S.quizQs[i], S.quizQs[j]] = [S.quizQs[j], S.quizQs[i]]; commit(); } break; }

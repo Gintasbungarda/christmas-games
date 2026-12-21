@@ -176,3 +176,5 @@ select.qin option { color: #0B2A17; }
 .qz-or b.empty { background: transparent; box-shadow: inset 0 0 0 2px rgba(242,239,230,.35); }
 .qz-or { width: 100%; text-align: left; }
 .list > button { height: auto; min-height: 56px; padding: 14px 20px; line-height: 22px; }
+
+.bkwarn { align-self: stretch; margin: 0 0 8px; padding: 10px 14px; border-radius: 14px; background: rgba(201,164,92,.22); color: #F2EFE6; font: 400 13px/18px var(--sans); text-align: center; box-shadow: inset 0 0 0 1.5px #C9A45C; }

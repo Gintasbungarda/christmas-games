@@ -46,13 +46,34 @@
   // The phone's copy lives in IndexedDB (localStorage is too small for photos and songs).
   const hdb = new Promise((res) => { try { const r = indexedDB.open('xg-host', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
   let copyCache = null;
+  const hashMemo = new Map();
+  const hashStr = (str) => { const mk = str.length + ':' + str.slice(60, 120) + str.slice(-60); if (hashMemo.has(mk)) return hashMemo.get(mk); const h = hashStr0(str); hashMemo.set(mk, h); return h; };
+  const hashStr0 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + str.length.toString(36); };
+  const imgCache = {};   // id -> data URL: the phone keeps every photo too, and hands it back to a TV that lost it
+  const audCache = {};   // id -> base64 clip
+  function learnAssets(qs, audio) {
+    (qs || []).forEach((q) => { if (typeof q.img === 'string' && q.img.startsWith('data:image/')) { const id = hashStr(q.img); if (!imgCache[id]) { imgCache[id] = q.img; hdb.then((db) => { if (db) db.transaction('k', 'readwrite').objectStore('k').put(q.img, 'img:' + id); }); } } });
+    Object.entries(audio || {}).forEach(([id, b]) => { if (!audCache[id]) { audCache[id] = b; hdb.then((db) => { if (db) db.transaction('k', 'readwrite').objectStore('k').put(b, 'aud:' + id); }); } });
+  }
+  hdb.then((db) => { if (!db) return; const r = db.transaction('k').objectStore('k').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return; const k = String(c.key); if (k.startsWith('img:')) imgCache[k.slice(4)] = c.value; else if (k.startsWith('aud:')) audCache[k.slice(4)] = c.value; c.continue(); }; });
+  let lastNeed = '';
+  function answerNeeds() {
+    if (!S || !S.need) return;
+    const n = S.need; if (!n.img.length && !n.aud.length) return;
+    const key = JSON.stringify(n) + Object.keys(imgCache).length + Object.keys(audCache).length;
+    if (key === lastNeed) return; lastNeed = key;
+    const imgs = {}, audio = {};
+    n.img.forEach((id) => { if (imgCache[id]) imgs[id] = imgCache[id]; });
+    n.aud.forEach((id) => { if (audCache[id]) audio[id] = audCache[id]; });
+    if (Object.keys(imgs).length || Object.keys(audio).length) cmd('quizAssets', { imgs, audio });
+  }
   const copyReady = hdb.then((db) => new Promise((res) => {
     const legacy = () => { try { return JSON.parse(localStorage.getItem(PK)); } catch (e) { return null; } };
     if (!db) { copyCache = legacy(); return res(); }
-    const g = db.transaction('k').objectStore('k').get('backup'); g.onsuccess = () => { copyCache = g.result || legacy(); res(); }; g.onerror = () => { copyCache = legacy(); res(); };
+    const g = db.transaction('k').objectStore('k').get('backup'); g.onsuccess = () => { copyCache = g.result || legacy(); if (copyCache) learnAssets(copyCache.quizQs, copyCache.audio); res(); }; g.onerror = () => { copyCache = legacy(); res(); };
   }));
   function saveLocalCopy(data) {
-    copyCache = data;
+    copyCache = data; learnAssets(data.quizQs, data.audio);
     hdb.then((db) => { if (db) db.transaction('k', 'readwrite').objectStore('k').put(data, 'backup'); });
   }
   const phoneCopy = () => copyCache;
@@ -85,7 +106,7 @@
         a.download = `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
         alert('Backup downloaded. Keep the file safe and send it to Claude to store in the project.'); return;
       }
-      if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; mirrorQs(); skew = m.s.now - Date.now(); render(); }
+      if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; learnAssets(S.quizQs); copyReady.then(answerNeeds); mirrorQs(); skew = m.s.now - Date.now(); render(); }
       if (m.t === 'ping') skew = m.now - Date.now();
       if (m.t === 'denied') { app.replaceChildren(el('div', { class: 'body' }, 'The TV did not accept this link. Use the host link made together with the TV link.')); }
     },
@@ -122,7 +143,13 @@
     const key = JSON.stringify([local, S.seq, S.stage, remaining() === 0, spinPhase()]);
     if (!force && key === lastKey) return;
     lastKey = key;
-    app.replaceChildren(build());
+    const v = build();
+    // Nudge until the automatic off-device backup is set up.
+    if (!ghCfg() && local !== 'ghsetup' && S.stage !== 'quiz') {
+      const n = el('button', { class: 'bkwarn', onclick: () => { local = 'ghsetup'; render(true); } }, 'No online backup yet. Tap to set it up (2 min)');
+      v.prepend(n);
+    }
+    app.replaceChildren(v);
   }
   setInterval(() => {
     if (!S) return;
