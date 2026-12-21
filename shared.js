@@ -3,6 +3,11 @@
    Add ?local to the URL to test in two tabs of one browser (BroadcastChannel). */
 
 const XG = (() => {
+  // STUN finds a direct path; the free public TURN relay is the fallback when phone and TV are on different networks.
+  const ICE = { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' },
+    { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+  ], sdpSemantics: 'unified-plan' };
   const PREFIX = 'xmasgames26-';
   const params = new URLSearchParams(location.search);
   const DEMO = params.has('demo');
@@ -57,7 +62,7 @@ const XG = (() => {
     let peer;
     let retry = 0;
     function start() {
-      peer = new Peer(PREFIX + room.toLowerCase(), { debug: 0 });
+      peer = new Peer(PREFIX + room.toLowerCase(), { debug: 0, config: ICE });
       peer.on('open', () => { retry = 0; statusCb('online'); });
       peer.on('connection', (conn) => {
         conn.on('open', () => {
@@ -133,7 +138,7 @@ const XG = (() => {
       sendFn = null;
       statusCb('connecting');
       if (!peer || peer.destroyed) {
-        peer = new Peer({ debug: 0 });
+        peer = new Peer({ debug: 0, config: ICE });
         peer.on('open', dial);
         peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
         peer.on('error', (err) => {
@@ -566,7 +571,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '30';
+  const VERSION = '31';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   function checkVersion(tvVer) {
     if (!tvVer || tvVer === VERSION) return;
