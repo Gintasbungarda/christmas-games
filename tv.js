@@ -295,7 +295,7 @@
     S.teams.forEach((t, i) => {
       const slot = el('div', { class: 'slotbox' }, el('div', { class: 'qr', html: XG.qrSvg(captainUrl(i)) }), el('div', { class: 'scanlbl' }, STR.scanToReconnect));
       const c = teamCard(t, i, { after: [slot] });
-      c.style.height = '600px';
+      c.style.height = '640px';
       row.append(c);
     });
     sec.append(heading(STR.paused, STR.captainCodes), row, foot(STR.pausedFoot));
@@ -316,7 +316,7 @@
     if (!t) return;
     if (m.c === 'answer') { quizAnswer(ti, m.a); return; }
     if (m.c === 'setTeam') {
-      if (typeof m.name === 'string') t.name = m.name.trim().slice(0, 18) || t.name;
+      if (typeof m.name === 'string') t.name = m.name.trim().slice(0, 22) || t.name;
       if (m.color && COLORS[m.color] && !S.teams.some((o) => o !== t && o.color === m.color)) t.color = m.color;
       if (m.symbol && SYMBOLS[m.symbol] && !S.teams.some((o) => o !== t && o.symbol === m.symbol)) t.symbol = m.symbol;
       if (m.ready) t.ready = true;
@@ -645,7 +645,7 @@
   renderers.teams = (sec, mode) => {
     const forming = mode === 'forming';
     const maxM = Math.max(1, ...S.teams.map((t) => t.members.length));
-    const cardH = 32 + 14 + 20 + 170 + 20 + 40 + 20 + maxM * 54 - 10 + 32;
+    const cardH = 32 + 14 + 20 + 170 + 20 + 80 + 20 + maxM * 54 - 10 + 32;
     const row = el('div', { class: 'cards', style: `top:${Math.max(260, Math.min(280, 1000 - cardH - 80))}px` });
     S.teams.forEach((t, i) => {
       const mem = el('div', { class: 'members' });
@@ -678,7 +678,7 @@
     if (t.ready) slot.append(el('div', { class: 'badge' + (fresh ? ' in' : '') }, el('i'), STR.ready));
     else slot.append(el('div', { class: 'qr', html: XG.qrSvg(captainUrl(i)) }), el('div', { class: 'scanlbl' }, STR.scanToCustomize));
     const c = teamCard(t, i, { after: [slot] });
-    c.style.height = '600px';
+    c.style.height = '640px';
     return c;
   }
   function updateCaptainHeader(sec) {
@@ -708,7 +708,7 @@
         place: el('div', { class: 'place' + (place === 1 ? ' lead' : '') }, STR.place(place)),
         after: [score, el('div', { class: 'plabel' }, STR.points)],
       });
-      c.style.height = '580px';
+      c.style.height = '620px';
       c.classList.add('enter'); c.style.animationDelay = (idx.length - 1 - k) * 220 + 'ms';
       row.append(c);
       countUp(score, r.scores[i], 1200, 300 + (idx.length - 1 - k) * 220);

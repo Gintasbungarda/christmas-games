@@ -78,13 +78,13 @@
           el('div', { class: 'body' }, 'Rename your team, pick a colour and a symbol before the games begin.')),
       ], { primary: 'Set up your team', onPrimary: () => go(1) });
     } else if (step === 1) {
-      const input = el('input', { maxlength: '18', value: pick.name, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'next' });
+      const input = el('input', { maxlength: '22', value: pick.name, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'next' });
       input.addEventListener('input', () => { pick.name = input.value; });
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') next(); });
-      const next = () => { pick.name = (input.value.trim() || t.name).slice(0, 18); send({ name: pick.name }); go(2); };
+      const next = () => { pick.name = (input.value.trim() || t.name).slice(0, 22); send({ name: pick.name }); go(2); };
       v = frame([
         el('div', { class: 'eyebrow' }, 'Step 1 of 3'), el('div', { class: 'title' }, 'Name your team'),
-        el('div', { class: 'field' }, input), el('div', { class: 'hint' }, 'Tap to edit · Up to 18 characters'),
+        el('div', { class: 'field' }, input), el('div', { class: 'hint' }, 'Tap to edit · Up to 22 characters'),
       ], { dots: 1, primary: 'Next: Pick a colour', onPrimary: next, back: 'Back', onBack: () => go(0) });
     } else if (step === 2) {
       const takenC = new Set(S.teams.filter((o, i) => i !== TEAM).map((o) => o.color));
