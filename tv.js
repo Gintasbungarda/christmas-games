@@ -1609,5 +1609,17 @@
 
   // Test hook for the headless checks.
   if (S.codes) setTimeout(renderCodes, 300);
+
+  /* The TV updates itself: when a newer build is published it reloads (only between games, state is kept). */
+  setInterval(async () => {
+    try {
+      if (['quiz', 'emoji', 'math', 'turns', 'theme', 'drawing', 'podium'].includes(S.stage) || S.codes) return;
+      const r = await fetch('shared.js?nc=' + Date.now(), { cache: 'no-store' });
+      const m = /VERSION = '(\d+)'/.exec(await r.text());
+      if (!m || m[1] === XG.VERSION) return;
+      const u = new URL(location.href); u.searchParams.set('v', m[1]); location.replace(u.toString());
+    } catch (e) { /* offline: try again later */ }
+  }, 45000);
+
   window.__xg = { get S() { return S; }, hostCmd, captainCmd, show, cascade };
 })();
