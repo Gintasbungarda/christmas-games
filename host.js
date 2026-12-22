@@ -111,6 +111,7 @@
     ((old && old.emojiSongs) || []).forEach((x) => { if (x.aud && !m[x.title]) m[x.title] = { aud: x.aud, from: x.from || 0 }; });
     S.emojiSongs.forEach((x, i) => {
       if (x.aud) { m[x.title] = { aud: x.aud, from: x.from || 0 }; return; }
+      if (songFile(x)) return;
       const k = m[x.title];
       if (k && audCache[k.aud] && !uploads.has(k.aud) && !offered.has(k.aud)) { offered.add(k.aud); queueUpload(k.aud, b64Buf(audCache[k.aud]), { i, from: k.from }); }
     });
@@ -860,13 +861,15 @@
     });
   }
 
+  const songFile = (x) => (x && !x.muted && ((window.BAKED || {}).music || {})[x.title]) || null;
+  const startOf = (x) => (x.from != null ? x.from : songFile(x) ? songFile(x).from : 0);
   const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   let musicIdx = 0, preview = null;
   const stopPreview = () => { if (preview) { preview.pause(); preview = null; } };
   function musicList() {
     const list = el('div', { class: 'list' });
     S.emojiSongs.forEach((x, i) => { const up = [...uploads.values()].find((u) => u.song && u.song.i === i); list.append(el('button', { onclick: () => { musicIdx = i; local = 'emusicedit'; render(true); } },
-      up ? `⏳  ${x.title}  (sending…)` : `${x.aud ? '♪' : '+'}  ${x.title}${x.aud ? `  (from ${mmss(x.from || 0)})` : ''}`)); });
+      up ? `⏳  ${x.title}  (sending…)` : `${x.aud || songFile(x) ? '♪' : '+'}  ${x.title}${x.aud || songFile(x) ? `  (from ${mmss(startOf(x))})` : ''}`)); });
     return screen({ center: false, eyebrow: 'EmojiMedia', title: 'Music', body: 'The song plays on the TV when the answer is shown, until the next song starts. Tap a song to add its music.', extra: [list],
       secondary: 'Back', onSecondary: () => { local = 'menu'; menuSub = 'setup'; render(true); } });
   }
@@ -874,9 +877,9 @@
     const x = S.emojiSongs[musicIdx];
     if (!x) return musicList();
     let buf = null;
-    const info = el('div', { class: 'body', style: 'margin-top:8px' }, x.aud ? 'A song is saved.' : 'No song yet.');
+    const info = el('div', { class: 'body', style: 'margin-top:8px' }, x.aud ? 'A song is saved.' : songFile(x) ? 'This song is built into the app.' : 'No song yet.');
     const file = el('input', { type: 'file', accept: 'audio/*', style: 'display:none' });
-    const from = el('input', { class: 'qin', type: 'number', min: '0', inputmode: 'numeric', value: String(x.from || 0), style: 'max-width:120px' });
+    const from = el('input', { class: 'qin', type: 'number', min: '0', inputmode: 'numeric', value: String(startOf(x)), style: 'max-width:120px' });
     const at = () => Math.max(0, Number(from.value) || 0);
     const hint = el('span', { class: 'body' }, `= ${mmss(at())}`);
     from.addEventListener('input', () => { hint.textContent = `= ${mmss(at())}`; });
@@ -892,23 +895,25 @@
     const listen = () => {
       stopPreview();
       const bytes = buf || (x.aud && audCache[x.aud] && Uint8Array.from(atob(audCache[x.aud]), (c) => c.charCodeAt(0)));
-      if (!bytes) return alert(x.aud ? 'This phone has no copy of the song. Choose it again to listen here.' : 'Choose a song first.');
-      const a = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })));
-      a.addEventListener('loadedmetadata', () => { if (at() >= a.duration) return alert(`The song is only ${mmss(a.duration)} long.`); a.currentTime = at(); a.play().catch(() => {}); }, { once: true });
+      const file_ = !bytes && songFile(x);
+      if (!bytes && !file_) return alert(x.aud ? 'This phone has no copy of the song. Choose it again to listen here.' : 'Choose a song first.');
+      const a = new Audio(bytes ? URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })) : file_.file);
+      a.addEventListener('loadedmetadata', () => { if (at() >= a.duration) return alert(`The song is only ${mmss(a.duration)} long.`); a.currentTime = at(); }, { once: true });
+      a.play().catch(() => {}); // inside the tap, so the phone allows the sound
       preview = a;
     };
     const ghost = (label, f) => el('button', { class: 'btn ghost', style: 'height:48px;margin-top:8px', onclick: f }, label);
     return screen({ center: false, eyebrow: `Song ${musicIdx + 1}`, title: x.title, extra: [
-      ghost(x.aud ? 'Choose another song' : 'Choose a song', () => file.click()), file, info,
+      ghost(x.aud || songFile(x) ? 'Choose another song' : 'Choose a song', () => file.click()), file, info,
       el('label', { class: 'lbl' }, 'Start from second'), el('div', { style: 'display:flex;gap:12px;align-items:center' }, from, hint),
       ghost('▶  Listen from there', listen), ghost('■  Stop', stopPreview),
-      x.aud ? ghost('Remove the song', () => { if (!confirm('Remove this song?')) return; stopPreview(); uploads.forEach((u, k) => { if (u.song && u.song.i === musicIdx) { uploads.delete(k); pend((s) => s.delete('pend:' + k)); } }); banner(); delete x.aud; const pm = phoneMusic(); delete pm[x.title]; setPhoneMusic(pm); cmd('emojiMusic', { i: musicIdx, aud: null }); local = 'emusic'; render(true); }) : null,
+      x.aud || songFile(x) ? ghost('Remove the song', () => { if (!confirm('Remove this song?')) return; stopPreview(); uploads.forEach((u, k) => { if (u.song && u.song.i === musicIdx) { uploads.delete(k); pend((s) => s.delete('pend:' + k)); } }); banner(); delete x.aud; x.muted = true; const pm = phoneMusic(); delete pm[x.title]; setPhoneMusic(pm); cmd('emojiMusic', { i: musicIdx, aud: null }); local = 'emusic'; render(true); }) : null,
     ],
       primary: 'Save', onPrimary: () => {
         stopPreview();
         let aud = x.aud;
         if (buf) { aud = Math.random().toString(36).slice(2, 12).padEnd(8, 'x'); learnAssets([], { [aud]: bufB64(buf) }); queueUpload(aud, buf, { i: musicIdx, from: at() }); }
-        if (!aud) return alert('Choose a song first.');
+        if (!aud && !songFile(x)) return alert('Choose a song first.');
         x.aud = aud; x.from = at();
         if (uploads.has(aud)) uploads.get(aud).song = { i: musicIdx, from: x.from }; else cmd('emojiMusic', { i: musicIdx, aud, from: x.from });
         local = 'emusic'; render(true);

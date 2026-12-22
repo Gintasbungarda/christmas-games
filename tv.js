@@ -71,11 +71,14 @@
       if (typeof q.img === 'string' && q.img.startsWith('idb:') && !imgStore[q.img.slice(4)]) need.img.push(q.img.slice(4));
       if (q.aud && !audioUrls[q.aud]) need.aud.push(q.aud);
     });
-    (S.emojiSongs || []).forEach((x) => { if (x.aud && !audioUrls[x.aud] && !need.aud.includes(x.aud)) need.aud.push(x.aud); });
+    (S.emojiSongs || []).forEach((x) => { if (x.aud && !audioUrls[x.aud] && !songFile(x) && !need.aud.includes(x.aud)) need.aud.push(x.aud); });
     return need;
   };
   /* Photos and songs that ship with the app as files never depend on this browser's storage. */
-  const BAKED = Object.assign({ photos: {}, songs: {} }, window.BAKED);
+  const BAKED = Object.assign({ photos: {}, songs: {}, music: {} }, window.BAKED);
+  const songFile = (x) => (x && !x.muted && BAKED.music[x.title]) || null;
+  const bakedUrls = {}; // fetched ahead of time, so a song starts instantly on the night
+  setTimeout(() => Object.values(BAKED.music).forEach((b) => fetch(b.file).then((r) => (r.ok ? r.blob() : null)).then((bl) => { if (bl) bakedUrls[b.file] = URL.createObjectURL(bl); }).catch(() => {})), 2000);
   const bakedPhotoIds = new Set(Object.values(BAKED.photos));
   const qHash = (q) => hashStr0(String(q.q || '').replace(/\s+/g, ' ').trim().toLowerCase());
   const photoFile = (id) => 'assets/q-' + id + '.jpg';
@@ -115,7 +118,7 @@
   async function checkMedia() {
     if (!assetsLoaded || media.busy) return;
     const list = S.quizQs, sig = JSON.stringify(list.map((q) => [q.type, qHash(q), isPtr(q.img) ? q.img + !!imgStore[q.img.slice(4)] : hashStr(q.img || ''), q.aud, !!audioUrls[q.aud]]));
-    const songs = S.emojiSongs || [], esig = JSON.stringify(songs.map((x) => [x.aud, !!audioUrls[x.aud]]));
+    const songs = S.emojiSongs || [], esig = JSON.stringify(songs.map((x) => [x.title, x.aud, !!audioUrls[x.aud], !!x.muted]));
     if (sig + esig === media.sig) return;
     media.busy = true;
     const missing = []; let total = 0;
@@ -124,7 +127,14 @@
       if (q.type === 'image') { total++; let ok = false; for (const src of photoSources(q)) if (await opens(src)) { ok = true; break; } if (!ok) missing.push('question ' + (n + 1)); }
       if (q.type === 'music' && q.aud) { total++; if (!audioUrls[q.aud]) missing.push('question ' + (n + 1)); }
     }
-    songs.forEach((x, n) => { if (x.aud) { total++; if (!audioUrls[x.aud]) missing.push('EmojiMedia song ' + (n + 1)); } });
+    for (let n = 0; n < songs.length; n++) {
+      const x = songs[n], f = songFile(x);
+      if (!x.aud && !f) continue;
+      total++;
+      let ok = !!(x.aud && audioUrls[x.aud]) || !!(f && bakedUrls[f.file]);
+      if (!ok && f) ok = await fetch(f.file, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+      if (!ok) missing.push('EmojiMedia song ' + (n + 1));
+    }
     Object.assign(media, { sig: missing.length ? '' : sig + esig, busy: false, total, missing });
     broadcast();
   }
@@ -166,7 +176,7 @@
     if (!/^[a-z0-9]{6,24}$/.test(id) || !(total > 0 && total <= 400) || !(n >= 0 && n < total) || !m.data) return;
     const finish = () => {
       const x = m.song && S.emojiSongs[m.song.i];
-      if (x && (x.aud !== id || x.from !== m.song.from)) { x.aud = id; x.from = Math.max(0, Math.min(3600, Number(m.song.from) || 0)); commit(); }
+      if (x && (x.aud !== id || x.from !== m.song.from)) { x.aud = id; delete x.muted; x.from = Math.max(0, Math.min(3600, Number(m.song.from) || 0)); commit(); }
       reply({ id, next: total, done: true });
     };
     if (audioUrls[id]) return finish();
@@ -185,9 +195,10 @@
   // EmojiMedia: the real song plays on the results, from the second the host chose, until the next song starts.
   function playSong(x) {
     stopAudio();
-    const src = x && x.aud && (audioUrls[x.aud] || 'assets/s-' + x.aud + '.wav');
+    const file = songFile(x);
+    const src = x && ((x.aud && audioUrls[x.aud]) || (file && (bakedUrls[file.file] || file.file)));
     if (!src) return;
-    const a = new Audio(src), from = Math.max(0, Number(x.from) || 0);
+    const a = new Audio(src), from = Math.max(0, Number(x.from != null ? x.from : file && file.from) || 0);
     const start = () => { a.currentTime = from < a.duration ? from : 0; a.play().catch(() => {}); };
     a.addEventListener('loadedmetadata', start, { once: true });
     a.addEventListener('ended', start);
@@ -450,8 +461,8 @@
         { const played = S.rounds.length; const keep = S.games.slice(0, Math.max(1, played)); const rest = S.themeGames.filter((g) => !keep.includes(g)); S.games = keep.concat(rest).slice(0, 30); }
         commit(); break;
       case 'pickTheme': pickTheme('host', m.i); break;
-      case 'setEmojiSongs': { if (!Array.isArray(m.songs)) return; const had = S.emojiSongs || []; S.emojiSongs = m.songs.map((x) => ({ emoji: String((x && x.emoji) || '').trim().slice(0, 200), title: String((x && x.title) || '').trim().slice(0, 100), lyrics: String((x && x.lyrics) || '').trim().slice(0, 500), pairs: cleanPairs(x && x.pairs), mult: Math.min(5, Math.max(1, Number(x && x.mult) || 1)) })).filter((x) => x.emoji && x.title).slice(0, 40).map((x) => { const o = had.find((y) => y.title === x.title) || had.find((y) => y.emoji === x.emoji); return o && o.aud ? Object.assign(x, { aud: o.aud, from: o.from || 0 }) : x; }); commit(); break; }
-      case 'emojiMusic': { const x = S.emojiSongs[m.i]; if (!x) return; if (/^[a-z0-9]{6,24}$/.test(String(m.aud || ''))) x.aud = m.aud; else if (m.aud === null) { delete x.aud; forgetMusic(x.title); } x.from = Math.max(0, Math.min(3600, Number(m.from) || 0)); commit(); break; }
+      case 'setEmojiSongs': { if (!Array.isArray(m.songs)) return; const had = S.emojiSongs || []; S.emojiSongs = m.songs.map((x) => ({ emoji: String((x && x.emoji) || '').trim().slice(0, 200), title: String((x && x.title) || '').trim().slice(0, 100), lyrics: String((x && x.lyrics) || '').trim().slice(0, 500), pairs: cleanPairs(x && x.pairs), mult: Math.min(5, Math.max(1, Number(x && x.mult) || 1)) })).filter((x) => x.emoji && x.title).slice(0, 40).map((x) => { const o = had.find((y) => y.title === x.title) || had.find((y) => y.emoji === x.emoji); if (o) { if (o.aud) x.aud = o.aud; if (o.from != null) x.from = o.from; if (o.muted) x.muted = true; } return x; }); commit(); break; }
+      case 'emojiMusic': { const x = S.emojiSongs[m.i]; if (!x) return; if (/^[a-z0-9]{6,24}$/.test(String(m.aud || ''))) { x.aud = m.aud; delete x.muted; } else if (m.aud === null) { delete x.aud; x.muted = true; forgetMusic(x.title); } else delete x.muted; x.from = Math.max(0, Math.min(3600, Number(m.from) || 0)); commit(); break; }
       case 'adjustPts': adjustPts(m.team, m.d); break;
       case 'tilesNext': tilesNext(); break;
       case 'tilesEnd': tilesReveal(); break;

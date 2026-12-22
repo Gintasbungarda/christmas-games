@@ -15,3 +15,31 @@ window.BAKED = {
     "8k398k1u": "mrb1jeitog"
   }
 };
+
+/* EmojiMedia music shipped with the app, matched by song title. from = the second it starts at. */
+window.BAKED.music = {
+  "Sisters on Wire – Mėlyna mėlyna": {
+    "file": "assets/song-1.mp3",
+    "from": 71
+  },
+  "Edmundas Kučinskas – Meilės žiburys": {
+    "file": "assets/song-2.mp3",
+    "from": 62
+  },
+  "Vaidas Baumila – Kunigunda": {
+    "file": "assets/song-3.mp3",
+    "from": 49
+  },
+  "Stasys Povilaitis – Švieski man vėl": {
+    "file": "assets/song-4.mp3",
+    "from": 40
+  },
+  "Jessica Shy – Žvaigždės": {
+    "file": "assets/song-5.mp3",
+    "from": 47
+  },
+  "Karališka erdvė – Iš lėto leidžiasi saulė": {
+    "file": "assets/song-6.mp3",
+    "from": 23
+  }
+};
