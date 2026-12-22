@@ -159,6 +159,28 @@
     addUrl(id, buf);
     idb.then((db) => { if (db) db.transaction('a', 'readwrite').objectStore('a').put(buf, id); });
   }
+  // Songs arrive in small numbered parts. Each one is confirmed, so a dropped link only pauses the upload.
+  const parts = new Map(); // id -> { total, got: [] }
+  function audPart(m, reply) {
+    const id = String(m.id || ''), n = Number(m.n), total = Number(m.total);
+    if (!/^[a-z0-9]{6,24}$/.test(id) || !(total > 0 && total <= 400) || !(n >= 0 && n < total) || !m.data) return;
+    const finish = () => {
+      const x = m.song && S.emojiSongs[m.song.i];
+      if (x && (x.aud !== id || x.from !== m.song.from)) { x.aud = id; x.from = Math.max(0, Math.min(3600, Number(m.song.from) || 0)); commit(); }
+      reply({ id, next: total, done: true });
+    };
+    if (audioUrls[id]) return finish();
+    let p = parts.get(id);
+    if (!p || p.total !== total) { p = { total, got: new Array(total) }; parts.set(id, p); }
+    p.got[n] = new Uint8Array(m.data).slice();
+    let next = 0; while (next < total && p.got[next]) next++;
+    if (next < total) return reply({ id, next });
+    const all = new Uint8Array(p.got.reduce((a, c) => a + c.length, 0));
+    let at = 0; p.got.forEach((c) => { all.set(c, at); at += c.length; });
+    parts.delete(id);
+    storeAudio(id, all.buffer);
+    if (audioUrls[id]) finish(); else reply({ id, next: 0, failed: true });
+  }
   function stopAudio() { if (audioEl) { try { audioEl.pause(); } catch (e) {} audioEl = null; } }
   // EmojiMedia: the real song plays on the results, from the second the host chose, until the next song starts.
   function playSong(x) {
@@ -373,6 +395,7 @@
       }
       const c = clients.get(id);
       if (!c) return;
+      if (c.role === 'host' && m.c === 'audPart') { audPart(m, (r) => host.send(id, Object.assign({ t: 'audAck' }, r))); return; }
       if (c.role === 'host' && m.c === 'backupReq') { makeBackup(m.auto ? m.have : null).then((data) => host.send(id, { t: 'backup', data, auto: !!m.auto, force: !!m.force })); return; }
       if (c.role === 'host') hostCmd(m);
       else if (c.role === 'captain') captainCmd(c.team, m);

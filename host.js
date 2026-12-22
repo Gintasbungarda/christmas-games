@@ -57,16 +57,60 @@
   }
   hdb.then((db) => { if (!db) return; const r = db.transaction('k').objectStore('k').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return; const k = String(c.key); if (k.startsWith('img:')) imgCache[k.slice(4)] = c.value; else if (k.startsWith('aud:')) audCache[k.slice(4)] = c.value; c.continue(); }; });
   const bufB64 = (buf) => { const u = new Uint8Array(buf); let o = ''; for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); };
+  function restoreTv(data) { learnAssets(data.quizQs, data.audio); cmd('restore', { data: Object.assign({}, data, { audio: {} }) }); }
+  /* Song uploads: sent in parts, each confirmed by the TV. They resume after any reconnect, and after the page is reopened. */
+  const PART = 64 * 1024;
+  const uploads = new Map(); // id -> { buf, song, total, next, cur, heard }
+  const b64Buf = (b) => Uint8Array.from(atob(b), (ch) => ch.charCodeAt(0)).buffer;
+  const pend = (f) => hdb.then((db) => { if (db) f(db.transaction('k', 'readwrite').objectStore('k')); });
+  function queueUpload(id, buf, song) {
+    if (song) uploads.forEach((u, k) => { if (u.song && u.song.i === song.i && k !== id) { uploads.delete(k); pend((s) => s.delete('pend:' + k)); } });
+    uploads.set(id, { buf, song, total: Math.ceil(buf.byteLength / PART), next: 0, cur: 0, heard: Date.now() });
+    pend((s) => s.put(song || false, 'pend:' + id));
+    pump(); banner();
+  }
+  function pump() {
+    const first = uploads.entries().next().value;
+    if (!first || !client.ready()) return;
+    const [id, u] = first;
+    if (Date.now() - u.heard > 4000) { u.cur = u.next; u.heard = Date.now(); } // no answer: send again from what the TV has
+    while (u.cur < u.total && u.cur < u.next + 4) {
+      if (!client.sendQuiet({ t: 'cmd', c: 'audPart', id, n: u.cur, total: u.total, song: u.song, data: u.buf.slice(u.cur * PART, (u.cur + 1) * PART) })) return;
+      u.cur++;
+    }
+  }
+  function onAck(m) {
+    const u = uploads.get(m.id); if (!u) return;
+    u.heard = Date.now();
+    if (m.failed) { uploads.delete(m.id); pend((s) => s.delete('pend:' + m.id)); banner(); alert('The TV could not save that song. Please try it again.'); return; }
+    if (m.done) { uploads.delete(m.id); pend((s) => s.delete('pend:' + m.id)); banner('Song saved on the TV ✓'); if (local === 'emusic') render(true); mirrorQs(); }
+    else if (m.next > u.next) { u.next = m.next; u.cur = Math.max(u.cur, m.next); banner(); }
+    pump();
+  }
+  const percent = (u) => Math.floor((u.next / u.total) * 100);
+  let bannerT = 0;
+  function banner(done) {
+    let b = $('#upbar');
+    if (!b) { b = el('div', { id: 'upbar', style: 'position:fixed;left:16px;right:16px;bottom:12px;z-index:50;padding:12px 16px;border-radius:14px;background:#F2EFE6;color:#0B2E10;font:600 14px/20px var(--sans);text-align:center;pointer-events:none' }); document.body.append(b); }
+    clearTimeout(bannerT);
+    const u = uploads.values().next().value;
+    b.style.display = u || done ? 'block' : 'none';
+    b.textContent = u ? `Sending song to the TV… ${percent(u)}%${uploads.size > 1 ? ` (${uploads.size} songs left)` : ''}. Keep this page open.` : done || '';
+    if (!u && done) bannerT = setTimeout(() => { b.style.display = 'none'; }, 3000);
+  }
+  setInterval(pump, 300);
+  // Unfinished uploads from before the page was closed carry on.
+  setTimeout(() => hdb.then((db) => { if (!db) return; const r = db.transaction('k').objectStore('k').openCursor(IDBKeyRange.bound('pend:', 'pend:~')); r.onsuccess = () => { const c = r.result; if (!c) return; const id = String(c.key).slice(5), song = c.value || null; const g = db.transaction('k').objectStore('k').get('aud:' + id); g.onsuccess = () => { if (g.result && !uploads.has(id)) queueUpload(id, b64Buf(g.result), song); }; c.continue(); }; }), 500);
   let lastNeed = '';
   function answerNeeds() {
     if (!S || !S.need) return;
     const n = S.need; if (!n.img.length && !n.aud.length) return;
     const key = JSON.stringify(n) + Object.keys(imgCache).length + Object.keys(audCache).length;
     if (key === lastNeed) return; lastNeed = key;
-    const imgs = {}, audio = {};
+    n.aud.forEach((id) => { if (audCache[id] && !uploads.has(id)) queueUpload(id, b64Buf(audCache[id]), null); });
+    const imgs = {};
     n.img.forEach((id) => { if (imgCache[id]) imgs[id] = imgCache[id]; });
-    n.aud.forEach((id) => { if (audCache[id]) audio[id] = audCache[id]; });
-    if (Object.keys(imgs).length || Object.keys(audio).length) cmd('quizAssets', { imgs, audio });
+    if (Object.keys(imgs).length) cmd('quizAssets', { imgs });
   }
   const copyReady = hdb.then((db) => new Promise((res) => {
     const legacy = () => { try { return JSON.parse(localStorage.getItem(PK)); } catch (e) { return null; } };
@@ -86,8 +130,8 @@
   function mirrorQs2() {
     if (!S || !S.quizQs) return;
     const pc = phoneCopy();
-    if (S.qsDefault && pc && pc.quizQs && pc.quizQs.length && !autoRestored) { autoRestored = true; cmd('restore', { data: pc }); return; }
-    if (S.qsDefault && !pc && ghCfg() && !autoRestored) { autoRestored = true; ghPull().then((d) => { if (d && d.quizQs && d.quizQs.length) cmd('restore', { data: d }); }); return; }
+    if (S.qsDefault && pc && pc.quizQs && pc.quizQs.length && !autoRestored) { autoRestored = true; restoreTv(pc); return; }
+    if (S.qsDefault && !pc && ghCfg() && !autoRestored) { autoRestored = true; ghPull().then((d) => { if (d && d.quizQs && d.quizQs.length) restoreTv(d); }); return; }
     const sig = JSON.stringify([S.quizQs, S.players, S.games, S.emojiSongs]);
     if (sig === mirrorSig || S.qsDefault) return;
     mirrorSig = sig; clearTimeout(mirrorT); mirrorT = setTimeout(() => cmd('backupReq', { auto: true, have: Object.keys(audCache) }), 2500);
@@ -108,11 +152,20 @@
         alert('Backup downloaded. Keep the file safe and send it to Claude to store in the project.'); return;
       }
       if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; learnAssets(S.quizQs); copyReady.then(answerNeeds); mirrorQs(); skew = m.s.now - Date.now(); render(); }
+      if (m.t === 'audAck') onAck(m);
       if (m.t === 'ping') skew = m.now - Date.now();
       if (m.t === 'denied') { app.replaceChildren(el('div', { class: 'body' }, 'The TV did not accept this link. Use the host link made together with the TV link.')); }
     },
   });
-  const cmd = (c, extra = {}) => { client.send({ t: 'cmd', c, ...extra }); if (navigator.vibrate) navigator.vibrate(15); };
+  // Commands that save something are retried until the link is back; they must never vanish silently.
+  const SAVES = /^(set|quizSet|quizDel|quizMove|quizAssets|emojiMusic|restore)/;
+  const cmd = (c, extra = {}) => {
+    const msg = { t: 'cmd', c, ...extra };
+    if (navigator.vibrate) navigator.vibrate(15);
+    if (client.send(msg) || !SAVES.test(c)) return;
+    let tries = 0;
+    const iv = setInterval(() => { if (client.sendQuiet(msg)) clearInterval(iv); else if (++tries > 100) { clearInterval(iv); alert('Not saved: no connection to the TV. Please try again.'); } }, 300);
+  };
   if ($('#penBtn')) $('#penBtn').addEventListener('click', () => { if (!S || !S.teams || !S.teams.length) return alert('No teams yet.'); local = local === 'adjust' ? null : 'adjust'; render(true); });
   $('#menuBtn').addEventListener('click', () => { menuSub = null; local = local === 'menu' ? null : 'menu'; render(true); });
 
@@ -609,7 +662,7 @@
         if (d.type === 'image') { if (!d.img) return alert('Choose a picture.'); item.img = d.img; }
         if (d.type === 'music') {
           item.tune = d.tune || 'silent';
-          if (d._buf) { const id = Math.random().toString(36).slice(2, 12).padEnd(8, 'x'); cmd('quizAudio', { id, buf: d._buf }); learnAssets([], { [id]: bufB64(d._buf) }); /* keep a copy: if the TV did not get it, this phone sends it again */ item.aud = id; }
+          if (d._buf) { const id = Math.random().toString(36).slice(2, 12).padEnd(8, 'x'); learnAssets([], { [id]: bufB64(d._buf) }); queueUpload(id, d._buf, null); item.aud = id; }
           else if (d.aud) item.aud = d.aud;
         }
         if (qdraftIdx < 0) S.quizQs.push(item); else S.quizQs[qdraftIdx] = item;
@@ -797,8 +850,8 @@
   const stopPreview = () => { if (preview) { preview.pause(); preview = null; } };
   function musicList() {
     const list = el('div', { class: 'list' });
-    S.emojiSongs.forEach((x, i) => list.append(el('button', { onclick: () => { musicIdx = i; local = 'emusicedit'; render(true); } },
-      `${x.aud ? '♪' : '+'}  ${x.title}${x.aud ? `  (from ${mmss(x.from || 0)})` : ''}`)));
+    S.emojiSongs.forEach((x, i) => { const up = [...uploads.values()].find((u) => u.song && u.song.i === i); list.append(el('button', { onclick: () => { musicIdx = i; local = 'emusicedit'; render(true); } },
+      up ? `⏳  ${x.title}  (sending…)` : `${x.aud ? '♪' : '+'}  ${x.title}${x.aud ? `  (from ${mmss(x.from || 0)})` : ''}`)); });
     return screen({ center: false, eyebrow: 'EmojiMedia', title: 'Music', body: 'The song plays on the TV when the answer is shown, until the next song starts. Tap a song to add its music.', extra: [list],
       secondary: 'Back', onSecondary: () => { local = 'menu'; menuSub = 'setup'; render(true); } });
   }
@@ -834,15 +887,15 @@
       ghost(x.aud ? 'Choose another song' : 'Choose a song', () => file.click()), file, info,
       el('label', { class: 'lbl' }, 'Start from second'), el('div', { style: 'display:flex;gap:12px;align-items:center' }, from, hint),
       ghost('▶  Listen from there', listen), ghost('■  Stop', stopPreview),
-      x.aud ? ghost('Remove the song', () => { if (!confirm('Remove this song?')) return; stopPreview(); delete x.aud; cmd('emojiMusic', { i: musicIdx, aud: null }); local = 'emusic'; render(true); }) : null,
+      x.aud ? ghost('Remove the song', () => { if (!confirm('Remove this song?')) return; stopPreview(); uploads.forEach((u, k) => { if (u.song && u.song.i === musicIdx) { uploads.delete(k); pend((s) => s.delete('pend:' + k)); } }); banner(); delete x.aud; cmd('emojiMusic', { i: musicIdx, aud: null }); local = 'emusic'; render(true); }) : null,
     ],
       primary: 'Save', onPrimary: () => {
         stopPreview();
         let aud = x.aud;
-        if (buf) { aud = Math.random().toString(36).slice(2, 12).padEnd(8, 'x'); cmd('quizAudio', { id: aud, buf }); learnAssets([], { [aud]: bufB64(buf) }); }
+        if (buf) { aud = Math.random().toString(36).slice(2, 12).padEnd(8, 'x'); learnAssets([], { [aud]: bufB64(buf) }); queueUpload(aud, buf, { i: musicIdx, from: at() }); }
         if (!aud) return alert('Choose a song first.');
         x.aud = aud; x.from = at();
-        cmd('emojiMusic', { i: musicIdx, aud, from: x.from });
+        if (uploads.has(aud)) uploads.get(aud).song = { i: musicIdx, from: x.from }; else cmd('emojiMusic', { i: musicIdx, aud, from: x.from });
         local = 'emusic'; render(true);
       },
       secondary: 'Back', onSecondary: () => { stopPreview(); local = 'emusic'; render(true); } });
@@ -896,10 +949,10 @@
       items = [
         ['Download backup file', () => cmd('backupReq')],
         ['Online backup setup (GitHub)', open('ghsetup')],
-        ['Restore from the online backup', async () => { if (!ghCfg()) return alert('Set up the online backup first.'); const d = await ghPull(); if (!d || !d.quizQs) return alert('Could not read the online backup.'); if (confirm(`Restore ${d.quizQs.length} questions from the online backup?`)) { cmd('restore', { data: d }); alert('Restored.'); } }],
-        ['Restore the copy saved on this phone', () => { const pc = phoneCopy(); if (!pc) return alert('No copy on this phone yet.'); if (confirm(`Restore ${pc.quizQs.length} questions saved on this phone?`)) { cmd('restore', { data: pc }); alert('Restored.'); } }],
+        ['Restore from the online backup', async () => { if (!ghCfg()) return alert('Set up the online backup first.'); const d = await ghPull(); if (!d || !d.quizQs) return alert('Could not read the online backup.'); if (confirm(`Restore ${d.quizQs.length} questions from the online backup?`)) { restoreTv(d); alert('Restored.'); } }],
+        ['Restore the copy saved on this phone', () => { const pc = phoneCopy(); if (!pc) return alert('No copy on this phone yet.'); if (confirm(`Restore ${pc.quizQs.length} questions saved on this phone?`)) { restoreTv(pc); alert('Restored.'); } }],
         ['Restore backup from a file', () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
-          f.onchange = () => { const r = new FileReader(); r.onload = () => { try { const data = JSON.parse(r.result); if (confirm('Replace the questions with this backup?')) { cmd('restore', { data }); alert('Restored.'); } } catch (e) { alert('That file is not a backup.'); } }; r.readAsText(f.files[0]); };
+          f.onchange = () => { const r = new FileReader(); r.onload = () => { try { const data = JSON.parse(r.result); if (confirm('Replace the questions with this backup?')) { restoreTv(data); alert('Restored.'); } } catch (e) { alert('That file is not a backup.'); } }; r.readAsText(f.files[0]); };
           f.click(); }],
       ];
     } else if (menuSub === 'test') {
