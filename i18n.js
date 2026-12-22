@@ -13,7 +13,7 @@
     "Your sums appear on the TV in your team card. Type each answer here and press Send.": "Pavyzdžius matote šiame telefone. Įrašykite atsakymą ir spauskite „Siųsti“.",
     "Waiting for the old TV tab to close…": "Laukiama, kol užsidarys senas TV langas…",
     "Reconnecting…": "Jungiamasi iš naujo…",
-    "Team": "Komanda", "2027 edition": "2027 m. leidimas",
+    "Team": "Komanda",
   });
   const exact = new Map(), pats = [];
   const norm = (s) => s.replace(/\u2019/g, "'").replace(/\u2011/g, '-');
