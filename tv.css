@@ -263,8 +263,10 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .thtile .tart { position: absolute; right: 28px; top: 28px; width: 72px; height: 72px; background-size: 100% 100%; border-radius: 16px; }
 .thtile .tnum { position: absolute; left: 40px; top: 24px; font: 400 72px/1 var(--serif); color: rgba(242, 239, 230, .55); }
 .thtile .tname { font: 400 44px/52px var(--serif); color: var(--snow); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.thtile.used { opacity: .35; }
-.thtile .tplayed { position: absolute; right: 40px; bottom: 36px; font: 300 28px/34px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+.thtile.used { background: rgba(242, 239, 230, .03); box-shadow: inset 0 0 0 2px rgba(242, 239, 230, .1); }
+.thtile.used .tart { display: none; }
+.thtile.used .tnum, .thtile.used .tname { color: rgba(242, 239, 230, .55); }
+.thtile .tplayed { position: absolute; right: 28px; top: 36px; padding: 8px 24px; border-radius: 999px; box-shadow: inset 0 0 0 2px rgba(242, 239, 230, .32); font: 300 28px/34px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: rgba(242, 239, 230, .88); }
 .thtile.dim { opacity: .3; }
 .thtile.pick { background: rgba(201, 164, 92, .22); box-shadow: inset 0 0 0 5px #C9A45C; transform: scale(1.04); }
 
