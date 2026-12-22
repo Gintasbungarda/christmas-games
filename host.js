@@ -101,6 +101,21 @@
   setInterval(pump, 300);
   // Unfinished uploads from before the page was closed carry on.
   setTimeout(() => hdb.then((db) => { if (!db) return; const r = db.transaction('k').objectStore('k').openCursor(IDBKeyRange.bound('pend:', 'pend:~')); r.onsuccess = () => { const c = r.result; if (!c) return; const id = String(c.key).slice(5), song = c.value || null; const g = db.transaction('k').objectStore('k').get('aud:' + id); g.onsuccess = () => { if (g.result && !uploads.has(id)) queueUpload(id, b64Buf(g.result), song); }; c.continue(); }; }), 500);
+  const MUSIC = 'xg-host-music';
+  const phoneMusic = () => { try { return JSON.parse(localStorage.getItem(MUSIC)) || {}; } catch (e) { return {}; } };
+  const setPhoneMusic = (m) => { try { localStorage.setItem(MUSIC, JSON.stringify(m)); } catch (e) {} };
+  const offered = new Set();
+  function syncMusic() {
+    if (!S || !S.emojiSongs) return;
+    const m = phoneMusic(), old = phoneCopy();
+    ((old && old.emojiSongs) || []).forEach((x) => { if (x.aud && !m[x.title]) m[x.title] = { aud: x.aud, from: x.from || 0 }; });
+    S.emojiSongs.forEach((x, i) => {
+      if (x.aud) { m[x.title] = { aud: x.aud, from: x.from || 0 }; return; }
+      const k = m[x.title];
+      if (k && audCache[k.aud] && !uploads.has(k.aud) && !offered.has(k.aud)) { offered.add(k.aud); queueUpload(k.aud, b64Buf(audCache[k.aud]), { i, from: k.from }); }
+    });
+    setPhoneMusic(m);
+  }
   let lastNeed = '';
   function answerNeeds() {
     if (!S || !S.need) return;
@@ -151,7 +166,7 @@
         a.download = `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
         alert('Backup downloaded. Keep the file safe and send it to Claude to store in the project.'); return;
       }
-      if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; learnAssets(S.quizQs); copyReady.then(answerNeeds); mirrorQs(); skew = m.s.now - Date.now(); render(); }
+      if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; learnAssets(S.quizQs); copyReady.then(() => { syncMusic(); answerNeeds(); }); mirrorQs(); skew = m.s.now - Date.now(); render(); }
       if (m.t === 'audAck') onAck(m);
       if (m.t === 'ping') skew = m.now - Date.now();
       if (m.t === 'denied') { app.replaceChildren(el('div', { class: 'body' }, 'The TV did not accept this link. Use the host link made together with the TV link.')); }
@@ -887,7 +902,7 @@
       ghost(x.aud ? 'Choose another song' : 'Choose a song', () => file.click()), file, info,
       el('label', { class: 'lbl' }, 'Start from second'), el('div', { style: 'display:flex;gap:12px;align-items:center' }, from, hint),
       ghost('▶  Listen from there', listen), ghost('■  Stop', stopPreview),
-      x.aud ? ghost('Remove the song', () => { if (!confirm('Remove this song?')) return; stopPreview(); uploads.forEach((u, k) => { if (u.song && u.song.i === musicIdx) { uploads.delete(k); pend((s) => s.delete('pend:' + k)); } }); banner(); delete x.aud; cmd('emojiMusic', { i: musicIdx, aud: null }); local = 'emusic'; render(true); }) : null,
+      x.aud ? ghost('Remove the song', () => { if (!confirm('Remove this song?')) return; stopPreview(); uploads.forEach((u, k) => { if (u.song && u.song.i === musicIdx) { uploads.delete(k); pend((s) => s.delete('pend:' + k)); } }); banner(); delete x.aud; const pm = phoneMusic(); delete pm[x.title]; setPhoneMusic(pm); cmd('emojiMusic', { i: musicIdx, aud: null }); local = 'emusic'; render(true); }) : null,
     ],
       primary: 'Save', onPrimary: () => {
         stopPreview();

@@ -317,6 +317,13 @@
   if (!Array.isArray(S.emojiSongs)) S.emojiSongs = JSON.parse(JSON.stringify(CONFIG.emojiSongs || []));
   if ((S.emojiSongs.length === 2 && /On Fire/.test(S.emojiSongs[0].title)) || (S.emojiSongs.length === 6 && !S.emojiSongs.some((x) => x.mult) && /Sisters on Wire/.test(S.emojiSongs[0].title))) S.emojiSongs = JSON.parse(JSON.stringify(CONFIG.emojiSongs || [])); // replace the old placeholders
   if (S.emoji === undefined) S.emoji = null;
+  // A new link starts a new room: give its songs the music this TV already has.
+  (() => { let m = {}; try { m = JSON.parse(localStorage.getItem('xg-music')) || {}; } catch (e) {}
+    try { // music saved before this copy existed lives in the older rooms
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !k.startsWith('xg-tv-')) continue; const o = JSON.parse(localStorage.getItem(k)); ((o && o.emojiSongs) || []).forEach((x) => { if (x.aud && !m[x.title]) m[x.title] = { aud: x.aud, from: x.from || 0 }; }); }
+    } catch (e) {}
+    S.emojiSongs.forEach((x) => { if (!x.aud && m[x.title]) Object.assign(x, m[x.title]); });
+  })();
   if (S.turns === undefined) S.turns = null;
   if (S.math === undefined) S.math = null;
   if (!Array.isArray(S.adj)) S.adj = [];
@@ -327,7 +334,17 @@
   if (typeof S.pickedFor !== 'number') S.pickedFor = -1;
   if (S.th === undefined) S.th = null;
   if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
-  function save() { copyQs(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S, packImgs)); } catch (e) { console.warn('save failed', e); } }
+  const MUSIC = 'xg-music';
+  const savedMusic = () => { try { return JSON.parse(localStorage.getItem(MUSIC)) || {}; } catch (e) { return {}; } };
+  function copyMusic() {
+    try {
+      const m = savedMusic(); let changed = false;
+      (S.emojiSongs || []).forEach((x) => { if (x.aud && (!m[x.title] || m[x.title].aud !== x.aud || m[x.title].from !== x.from)) { m[x.title] = { aud: x.aud, from: x.from || 0 }; changed = true; } });
+      if (changed) localStorage.setItem(MUSIC, JSON.stringify(m));
+    } catch (e) {}
+  }
+  const forgetMusic = (title) => { try { const m = savedMusic(); delete m[title]; localStorage.setItem(MUSIC, JSON.stringify(m)); } catch (e) {} };
+  function save() { copyMusic(); copyQs(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S, packImgs)); } catch (e) { console.warn('save failed', e); } }
 
   function makeTeams(n) {
     return TEAM_DEFAULTS.slice(0, n).map((d, i) => ({
@@ -434,7 +451,7 @@
         commit(); break;
       case 'pickTheme': pickTheme('host', m.i); break;
       case 'setEmojiSongs': { if (!Array.isArray(m.songs)) return; const had = S.emojiSongs || []; S.emojiSongs = m.songs.map((x) => ({ emoji: String((x && x.emoji) || '').trim().slice(0, 200), title: String((x && x.title) || '').trim().slice(0, 100), lyrics: String((x && x.lyrics) || '').trim().slice(0, 500), pairs: cleanPairs(x && x.pairs), mult: Math.min(5, Math.max(1, Number(x && x.mult) || 1)) })).filter((x) => x.emoji && x.title).slice(0, 40).map((x) => { const o = had.find((y) => y.title === x.title) || had.find((y) => y.emoji === x.emoji); return o && o.aud ? Object.assign(x, { aud: o.aud, from: o.from || 0 }) : x; }); commit(); break; }
-      case 'emojiMusic': { const x = S.emojiSongs[m.i]; if (!x) return; if (/^[a-z0-9]{6,24}$/.test(String(m.aud || ''))) x.aud = m.aud; else if (m.aud === null) delete x.aud; x.from = Math.max(0, Math.min(3600, Number(m.from) || 0)); commit(); break; }
+      case 'emojiMusic': { const x = S.emojiSongs[m.i]; if (!x) return; if (/^[a-z0-9]{6,24}$/.test(String(m.aud || ''))) x.aud = m.aud; else if (m.aud === null) { delete x.aud; forgetMusic(x.title); } x.from = Math.max(0, Math.min(3600, Number(m.from) || 0)); commit(); break; }
       case 'adjustPts': adjustPts(m.team, m.d); break;
       case 'tilesNext': tilesNext(); break;
       case 'tilesEnd': tilesReveal(); break;
