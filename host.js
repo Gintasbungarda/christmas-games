@@ -674,7 +674,7 @@
 
 
   function mathScreen() {
-    const M = S.math, pts = CONFIG.mathPts || 3;
+    const M = S.math, pts = CONFIG.mathPts || 5;
     const board = el('div', { class: 'body', style: 'margin-top:16px' }, S.teams.map((x, i) => `${x.name}: ${M.correct[i] || 0} right`).join(' · '));
     if (M.phase === 'intro') return screen({
       eyebrow: S.games[S.round] || '', title: 'All teams at once',

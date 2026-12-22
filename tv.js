@@ -1036,7 +1036,7 @@
 
 
   /* ---------------- SkaičOK: all teams solve the same sums at the same time ---------------- */
-  const mathPts = () => CONFIG.mathPts || 3;
+  const mathPts = () => CONFIG.mathPts || 5;
   const mathScores = () => S.teams.map((t, i) => ((S.math && S.math.correct[i]) || 0) * mathPts());
   const mathLeftMs = () => { const M = S.math; return Math.max(0, M.startAt + M.dur * 1000 - now()); };
   const mathQ = (i) => { const qs = CONFIG.mathQs || []; return qs[S.math.q[i] % qs.length]; };

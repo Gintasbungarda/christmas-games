@@ -61,7 +61,7 @@ window.CONFIG = {
     { q: '√49 + 3', a: 10 },
   ],
   tilesName: 'Kalėdų eilutė', tilesLens: [3, 4, 5, 5, 6, 8], tilesWatchMs: 1500, tilesDur: 30, tilesPoints: 5, tilesBonus: 0, tilesBonusByLen: { 3: 10, 4: 15, 5: 20, 6: 25, 8: 40 },
-  mathName: 'SkaičOK', mathDuration: 60, mathPts: 3,
+  mathName: 'SkaičOK', mathDuration: 60, mathPts: 5,
   turnsName: 'Rėk Muč Pūstukas', turnsPerTeam: 3,
   emojiDuration: 60, emojiRight: 20, emojiWrong: 10,
   // Symbol shown behind each game's name (key = the game name in lower case, no accents or punctuation)
