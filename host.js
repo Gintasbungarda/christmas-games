@@ -88,9 +88,9 @@
     const pc = phoneCopy();
     if (S.qsDefault && pc && pc.quizQs && pc.quizQs.length && !autoRestored) { autoRestored = true; cmd('restore', { data: pc }); return; }
     if (S.qsDefault && !pc && ghCfg() && !autoRestored) { autoRestored = true; ghPull().then((d) => { if (d && d.quizQs && d.quizQs.length) cmd('restore', { data: d }); }); return; }
-    const sig = JSON.stringify([S.quizQs, S.players, S.games]);
+    const sig = JSON.stringify([S.quizQs, S.players, S.games, S.emojiSongs]);
     if (sig === mirrorSig || S.qsDefault) return;
-    mirrorSig = sig; clearTimeout(mirrorT); mirrorT = setTimeout(() => cmd('backupReq', { auto: true }), 2500);
+    mirrorSig = sig; clearTimeout(mirrorT); mirrorT = setTimeout(() => cmd('backupReq', { auto: true, have: Object.keys(audCache) }), 2500);
   }
   const client = XG.createClient(ROOM, {
     onStatus(st) {
@@ -101,7 +101,7 @@
     },
     onOpen() { client.send({ t: 'hello', role: 'host', key: KEY }); },
     onMessage(m) {
-      if (m.t === 'backup' && m.auto) { if (S && S.qsDefault && !m.force) return; savePhoneCopy(m.data); return; }
+      if (m.t === 'backup' && m.auto) { if (S && S.qsDefault && !m.force) return; (m.data.quizQs || []).concat(m.data.emojiSongs || []).forEach((x) => { if (x.aud && !m.data.audio[x.aud] && audCache[x.aud]) m.data.audio[x.aud] = audCache[x.aud]; }); savePhoneCopy(m.data); return; }
       if (m.t === 'backup') {
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(m.data)], { type: 'application/json' }));
         a.download = `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
@@ -199,6 +199,8 @@
     if (local === 'kickoff') return kickoffEditor();
     if (local === 'setup') return setupEditor();
     if (local === 'emojisongs') return emojiEditor();
+    if (local === 'emusic') return musicList();
+    if (local === 'emusicedit') return musicEdit();
     if (local === 'quizlist') return quizList();
     if (local === 'quizpaste') return quizPaste();
     if (local === 'ghsetup') return ghSetup();
@@ -790,6 +792,62 @@
     });
   }
 
+  const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  let musicIdx = 0, preview = null;
+  const stopPreview = () => { if (preview) { preview.pause(); preview = null; } };
+  function musicList() {
+    const list = el('div', { class: 'list' });
+    S.emojiSongs.forEach((x, i) => list.append(el('button', { onclick: () => { musicIdx = i; local = 'emusicedit'; render(true); } },
+      `${x.aud ? '♪' : '+'}  ${x.title}${x.aud ? `  (from ${mmss(x.from || 0)})` : ''}`)));
+    return screen({ center: false, eyebrow: 'EmojiMedia', title: 'Music', body: 'The song plays on the TV when the answer is shown, until the next song starts. Tap a song to add its music.', extra: [list],
+      secondary: 'Back', onSecondary: () => { local = 'menu'; menuSub = 'setup'; render(true); } });
+  }
+  function musicEdit() {
+    const x = S.emojiSongs[musicIdx];
+    if (!x) return musicList();
+    let buf = null;
+    const info = el('div', { class: 'body', style: 'margin-top:8px' }, x.aud ? 'A song is saved.' : 'No song yet.');
+    const file = el('input', { type: 'file', accept: 'audio/*', style: 'display:none' });
+    const from = el('input', { class: 'qin', type: 'number', min: '0', inputmode: 'numeric', value: String(x.from || 0), style: 'max-width:120px' });
+    const at = () => Math.max(0, Number(from.value) || 0);
+    const hint = el('span', { class: 'body' }, `= ${mmss(at())}`);
+    from.addEventListener('input', () => { hint.textContent = `= ${mmss(at())}`; });
+    file.addEventListener('change', async () => {
+      const f = file.files[0]; if (!f) return;
+      stopPreview(); info.textContent = 'Preparing the song…';
+      try {
+        buf = await clipAudio(f, 0, 0);
+        const secs = Math.round((buf.byteLength - 44) / new DataView(buf).getUint32(28, true));
+        info.textContent = `Ready: ${f.name}, ${mmss(secs)} long. Save to keep it.`;
+      } catch (e) { info.textContent = 'That file could not be read. Try an mp3, m4a or wav.'; }
+    });
+    const listen = () => {
+      stopPreview();
+      const bytes = buf || (x.aud && audCache[x.aud] && Uint8Array.from(atob(audCache[x.aud]), (c) => c.charCodeAt(0)));
+      if (!bytes) return alert(x.aud ? 'This phone has no copy of the song. Choose it again to listen here.' : 'Choose a song first.');
+      const a = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })));
+      a.addEventListener('loadedmetadata', () => { if (at() >= a.duration) return alert(`The song is only ${mmss(a.duration)} long.`); a.currentTime = at(); a.play().catch(() => {}); }, { once: true });
+      preview = a;
+    };
+    const ghost = (label, f) => el('button', { class: 'btn ghost', style: 'height:48px;margin-top:8px', onclick: f }, label);
+    return screen({ center: false, eyebrow: `Song ${musicIdx + 1}`, title: x.title, extra: [
+      ghost(x.aud ? 'Choose another song' : 'Choose a song', () => file.click()), file, info,
+      el('label', { class: 'lbl' }, 'Start from second'), el('div', { style: 'display:flex;gap:12px;align-items:center' }, from, hint),
+      ghost('▶  Listen from there', listen), ghost('■  Stop', stopPreview),
+      x.aud ? ghost('Remove the song', () => { if (!confirm('Remove this song?')) return; stopPreview(); delete x.aud; cmd('emojiMusic', { i: musicIdx, aud: null }); local = 'emusic'; render(true); }) : null,
+    ],
+      primary: 'Save', onPrimary: () => {
+        stopPreview();
+        let aud = x.aud;
+        if (buf) { aud = Math.random().toString(36).slice(2, 12).padEnd(8, 'x'); cmd('quizAudio', { id: aud, buf }); learnAssets([], { [aud]: bufB64(buf) }); }
+        if (!aud) return alert('Choose a song first.');
+        x.aud = aud; x.from = at();
+        cmd('emojiMusic', { i: musicIdx, aud, from: x.from });
+        local = 'emusic'; render(true);
+      },
+      secondary: 'Back', onSecondary: () => { stopPreview(); local = 'emusic'; render(true); } });
+  }
+
   function setupEditor() {
     const pl = el('textarea', { spellcheck: 'false' }); pl.value = S.players.join('\n');
     const gm = el('textarea', { spellcheck: 'false' }); gm.value = S.games.join('\n');
@@ -832,7 +890,7 @@
     let title = 'Menu', items = [];
     if (menuSub === 'setup') {
       title = 'Set up';
-      items = [['Kick-off time', open('kickoff')], ['Players and themes', open('setup')], ['Quiz questions', open('quizlist')], ['EmojiMedia songs', open('emojisongs')]];
+      items = [['Kick-off time', open('kickoff')], ['Players and themes', open('setup')], ['Quiz questions', open('quizlist')], ['EmojiMedia songs (emoji and lyrics)', open('emojisongs')], ['EmojiMedia music', open('emusic')]];
     } else if (menuSub === 'backup') {
       title = 'Backup';
       items = [
@@ -859,7 +917,7 @@
     } else {
       if (S.inTest) items.push(['Exit test and restore the night', () => { cmd('endTest'); local = null; render(true); }]);
       if (S.teams.length) items.push(['Pause and show captain codes', () => { cmd('showCodes'); local = null; render(true); }], ['Captain codes on this phone', open('links')]);
-      if (S.media && S.media.total) items.push([S.media.missing.length ? `⚠ Photo or song missing: question ${S.media.missing.join(', ')}` : `✓ All ${S.media.total} photos and songs are ready`, open('quizlist'), S.media.missing.length ? 'Open the question and add it again' : 'Checked on this TV']);
+      if (S.media && S.media.total) items.push([S.media.missing.length ? `⚠ Photo or song missing: ${S.media.missing.join(', ')}` : `✓ All ${S.media.total} photos and songs are ready`, open('quizlist'), S.media.missing.length ? 'Open the question and add it again' : 'Checked on this TV']);
       if (S.media && (S.media.short || []).length) items.push([`♪ Question ${S.media.short.join(', ')}: 30 s clip, repeats until Next. Tap to add the whole song`, open('quizlist')]);
       items.push([`Language: ${S.lang === 'en' ? 'English' : 'Lietuvių'}  (tap to switch)`, () => { cmd('setLang', { l: S.lang === 'en' ? 'lt' : 'en' }); }]);
       items.push(grp('Show on the TV', 'tv'), grp('Test a game', 'test'), grp('Set up', 'setup'), grp('Backup', 'backup'), grp('Careful', 'careful'));
