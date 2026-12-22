@@ -38,7 +38,8 @@
   const audioUrls = {};
   let audioEl = null;
   const idb = new Promise((res) => { try { const r = indexedDB.open('xg-audio', 1); r.onupgradeneeded = () => r.result.createObjectStore('a'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
-  const addUrl = (id, buf) => { audioUrls[id] = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); };
+  const audioSecs = {}; // length of each saved song, from its WAV header
+  const addUrl = (id, buf) => { try { audioSecs[id] = Math.round((buf.byteLength - 44) / new DataView(buf).getUint32(28, true)); } catch (e) {} audioUrls[id] = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); };
   /* Photos in questions are big: they live in IndexedDB too; localStorage only keeps a short "idb:id" pointer. */
   const imgStore = {};
   const hashMemo = new Map();
@@ -72,24 +73,84 @@
     });
     return need;
   };
-  /* Safety net: photos and songs that were baked into the app as files (assets/q-<id>.jpg, assets/s-<id>.wav) load even if this browser lost its storage. */
+  /* Photos and songs that ship with the app as files never depend on this browser's storage. */
+  const BAKED = Object.assign({ photos: {}, songs: {} }, window.BAKED);
+  const bakedPhotoIds = new Set(Object.values(BAKED.photos));
+  const qHash = (q) => hashStr0(String(q.q || '').replace(/\s+/g, ' ').trim().toLowerCase());
+  const photoFile = (id) => 'assets/q-' + id + '.jpg';
+  const isPtr = (v) => typeof v === 'string' && v.startsWith('idb:');
+  // Point every photo at something that can be shown: the shipped file, else the copy kept in memory.
+  function settleImgs() {
+    if (typeof S === 'undefined' || !S || !Array.isArray(S.quizQs)) return false;
+    let changed = false;
+    S.quizQs.forEach((q) => {
+      if (typeof q.img !== 'string') return;
+      const id = isPtr(q.img) ? q.img.slice(4) : q.img.startsWith('data:') ? hashStr(q.img) : '';
+      const to = id && bakedPhotoIds.has(id) ? photoFile(id) : isPtr(q.img) && imgStore[id] ? imgStore[id] : q.img;
+      if (to !== q.img) { q.img = to; changed = true; }
+    });
+    return changed;
+  }
+  // Everything worth trying for one question's photo, best first.
+  function photoSources(q) {
+    const id = isPtr(q.img) ? q.img.slice(4) : '', byText = BAKED.photos[qHash(q)];
+    return [isPtr(q.img) ? imgStore[id] : q.img, byText && photoFile(byText)].filter((x, i, a) => x && a.indexOf(x) === i);
+  }
+  function quizPhoto(q) {
+    const list = photoSources(q), img = el('img', { alt: '' });
+    let i = 0, laps = 0;
+    const next = () => {
+      if (i < list.length) { img.src = list[i++]; return; }
+      img.removeAttribute('src'); // never show a broken-picture icon
+      if (laps++ < 5) setTimeout(() => { if (img.isConnected) { list.splice(0, list.length, ...photoSources(q)); i = 0; next(); } }, 1500); // a network hiccup, or the host phone is still sending it
+    };
+    img.addEventListener('error', next);
+    next();
+    return img;
+  }
+  // Really open every photo and song, so the host can see before the night that all of them work.
+  const media = { sig: '', busy: false, total: 0, missing: [] };
+  const opens = (src) => new Promise((res) => { const im = new Image(); const t = setTimeout(() => res(false), 8000); im.onload = () => { clearTimeout(t); res(im.naturalWidth > 0); }; im.onerror = () => { clearTimeout(t); res(false); }; im.src = src; });
+  async function checkMedia() {
+    if (!assetsLoaded || media.busy) return;
+    const list = S.quizQs, sig = JSON.stringify(list.map((q) => [q.type, qHash(q), isPtr(q.img) ? q.img + !!imgStore[q.img.slice(4)] : hashStr(q.img || ''), q.aud, !!audioUrls[q.aud]]));
+    if (sig === media.sig) return;
+    media.busy = true;
+    const missing = []; let total = 0;
+    for (let n = 0; n < list.length; n++) {
+      const q = list[n];
+      if (q.type === 'image') { total++; let ok = false; for (const src of photoSources(q)) if (await opens(src)) { ok = true; break; } if (!ok) missing.push(n + 1); }
+      if (q.type === 'music' && q.aud) { total++; if (!audioUrls[q.aud]) missing.push(n + 1); }
+    }
+    Object.assign(media, { sig: missing.length ? '' : sig, busy: false, total, missing });
+    broadcast();
+  }
+  setInterval(() => checkMedia().catch(() => { media.busy = false; }), 5000);
   async function loadBaked() {
-    try {
-      const n = missingAssets();
-      await Promise.all([
-        ...n.img.map(async (id) => { try { const r = await fetch('assets/q-' + id + '.jpg'); if (r.ok) { const b = await r.blob(); imgStore[id] = await new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); }); } } catch (e) {} }),
-        ...n.aud.map(async (id) => { try { const r = await fetch('assets/s-' + id + '.wav'); if (r.ok) addUrl(id, await r.arrayBuffer()); } catch (e) {} }),
-      ]);
-    } catch (e) {}
+    await Promise.all(missingAssets().aud.map(async (id) => { try { const r = await fetch('assets/s-' + id + '.wav'); if (r.ok) addUrl(id, await r.arrayBuffer()); } catch (e) {} }));
   }
   function resolveImgs() {
-    if (typeof S === 'undefined' || !S || !Array.isArray(S.quizQs)) return;
-    let changed = false;
-    S.quizQs.forEach((q) => { if (typeof q.img === 'string' && q.img.startsWith('idb:') && imgStore[q.img.slice(4)]) { q.img = imgStore[q.img.slice(4)]; changed = true; } });
-    if (changed && typeof broadcast === 'function') broadcast();
-    if (changed && S.stage === 'quiz' && typeof show === 'function' && S.quiz && S.quiz.phase !== 'intro') show('quiz', false);
+    if (!settleImgs()) return;
+    broadcast();
+    if (S.stage === 'quiz' && S.quiz && S.quiz.phase !== 'intro') show('quiz', false);
   }
-  idb.then((db) => { if (!db) return; const st = db.transaction('a').objectStore('a'); const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (c) { if (String(c.key).startsWith('img:')) { imgStore[String(c.key).slice(4)] = c.value; imgPersisted[String(c.key).slice(4)] = 1; } else addUrl(c.key, c.value); c.continue(); } else setTimeout(() => { loadBaked().then(() => { resolveImgs(); assetsLoaded = true; if (typeof broadcast === 'function') broadcast(); }); }, 0); }; }, () => {}); idb.then((db) => { if (!db) setTimeout(() => { loadBaked().then(() => { resolveImgs(); assetsLoaded = true; }); }, 0); });
+  // Storage may be empty, broken or never answer at all (Safari does that): the quiz must be ready in every case.
+  function mediaReady() { loadBaked().then(() => { resolveImgs(); assetsLoaded = true; broadcast(); checkMedia().catch(() => { media.busy = false; }); }); }
+  setTimeout(() => { if (!assetsLoaded) mediaReady(); }, 3000);
+  idb.then((db) => {
+    if (!db) { setTimeout(mediaReady, 0); return; }
+    try {
+      const r = db.transaction('a').objectStore('a').openCursor();
+      r.onerror = () => mediaReady();
+      r.onsuccess = () => {
+        const c = r.result;
+        if (!c) { setTimeout(mediaReady, 0); return; }
+        const k = String(c.key);
+        if (k.startsWith('img:')) { imgStore[k.slice(4)] = c.value; imgPersisted[k.slice(4)] = 1; } else addUrl(c.key, c.value);
+        c.continue();
+      };
+    } catch (e) { setTimeout(mediaReady, 0); }
+  });
   function storeAudio(id, buf) {
     if (!/^[a-z0-9]{6,24}$/.test(String(id || '')) || !buf || !(buf.byteLength > 1000 && buf.byteLength < 24e6)) return;
     addUrl(id, buf);
@@ -98,7 +159,8 @@
   function stopAudio() { if (audioEl) { try { audioEl.pause(); } catch (e) {} audioEl = null; } }
   function playQ(Q) {
     stopAudio();
-    if (Q.aud && audioUrls[Q.aud]) { audioEl = new Audio(audioUrls[Q.aud]); audioEl.play().catch(() => {}); }
+    const baked = Q.aud && BAKED.songs[qHash(Q)], src = Q.aud && (audioUrls[Q.aud] || (baked && 'assets/s-' + baked + '.wav'));
+    if (src) { audioEl = new Audio(src); audioEl.loop = true; /* only the host stops it (Next) */ audioEl.play().catch(() => {}); }
     else sounds.playTune(Q.tune);
   }
   const b64 = (buf) => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
@@ -247,6 +309,7 @@
   function stateFor(c) {
     const s = JSON.parse(JSON.stringify(S));
     if (!c || c.role !== 'host') s.teams.forEach((t) => delete t.key);
+    if (c && c.role === 'host') s.media = assetsLoaded ? { total: media.total, missing: media.missing, short: S.quizQs.map((q, i) => (q.type === 'music' && q.aud && audioSecs[q.aud] <= 31 ? i + 1 : 0)).filter(Boolean) } : null;
     if (c && c.role === 'host') s.need = assetsLoaded ? missingAssets() : { img: [], aud: [] };
     if (c && c.role === 'host') s.qsDefault = JSON.stringify(S.quizQs) === JSON.stringify(cleanQuiz(CONFIG.quiz));
     if (s.testBackup) { s.inTest = true; delete s.testBackup; }
@@ -303,7 +366,7 @@
   });
   setInterval(() => clients.forEach((c, id) => host.send(id, { t: 'ping', now: now() })), 3000);
 
-  function commit() { S.seq++; save(); broadcast(); }
+  function commit() { settleImgs(); S.seq++; save(); broadcast(); }
 
   /* ---------------- commands ---------------- */
   function hostCmd(m) {
@@ -1572,7 +1635,7 @@
     } else {
       if (hasSide) {
         const side = el('div', { class: 'qside' });
-        if (Q.type === 'image') side.append(el('img', { src: Q.img, alt: '' }));
+        if (Q.type === 'image') side.append(quizPhoto(Q));
         else {
           side.classList.add('music');
           side.append(el('div', { class: 'bars' + (reveal ? ' still' : '') }, ...Array.from({ length: 9 }, (_, k) => el('i', { style: `animation-delay:-${(k * .23).toFixed(2)}s` }))),

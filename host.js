@@ -56,6 +56,7 @@
     Object.entries(audio || {}).forEach(([id, b]) => { if (!audCache[id]) { audCache[id] = b; hdb.then((db) => { if (db) db.transaction('k', 'readwrite').objectStore('k').put(b, 'aud:' + id); }); } });
   }
   hdb.then((db) => { if (!db) return; const r = db.transaction('k').objectStore('k').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return; const k = String(c.key); if (k.startsWith('img:')) imgCache[k.slice(4)] = c.value; else if (k.startsWith('aud:')) audCache[k.slice(4)] = c.value; c.continue(); }; });
+  const bufB64 = (buf) => { const u = new Uint8Array(buf); let o = ''; for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); };
   let lastNeed = '';
   function answerNeeds() {
     if (!S || !S.need) return;
@@ -606,7 +607,7 @@
         if (d.type === 'image') { if (!d.img) return alert('Choose a picture.'); item.img = d.img; }
         if (d.type === 'music') {
           item.tune = d.tune || 'silent';
-          if (d._buf) { const id = Math.random().toString(36).slice(2, 12).padEnd(8, 'x'); cmd('quizAudio', { id, buf: d._buf }); item.aud = id; }
+          if (d._buf) { const id = Math.random().toString(36).slice(2, 12).padEnd(8, 'x'); cmd('quizAudio', { id, buf: d._buf }); learnAssets([], { [id]: bufB64(d._buf) }); /* keep a copy: if the TV did not get it, this phone sends it again */ item.aud = id; }
           else if (d.aud) item.aud = d.aud;
         }
         if (qdraftIdx < 0) S.quizQs.push(item); else S.quizQs[qdraftIdx] = item;
@@ -858,6 +859,8 @@
     } else {
       if (S.inTest) items.push(['Exit test and restore the night', () => { cmd('endTest'); local = null; render(true); }]);
       if (S.teams.length) items.push(['Pause and show captain codes', () => { cmd('showCodes'); local = null; render(true); }], ['Captain codes on this phone', open('links')]);
+      if (S.media && S.media.total) items.push([S.media.missing.length ? `⚠ Photo or song missing: question ${S.media.missing.join(', ')}` : `✓ All ${S.media.total} photos and songs are ready`, open('quizlist'), S.media.missing.length ? 'Open the question and add it again' : 'Checked on this TV']);
+      if (S.media && (S.media.short || []).length) items.push([`♪ Question ${S.media.short.join(', ')}: 30 s clip, repeats until Next. Tap to add the whole song`, open('quizlist')]);
       items.push([`Language: ${S.lang === 'en' ? 'English' : 'Lietuvių'}  (tap to switch)`, () => { cmd('setLang', { l: S.lang === 'en' ? 'lt' : 'en' }); }]);
       items.push(grp('Show on the TV', 'tv'), grp('Test a game', 'test'), grp('Set up', 'setup'), grp('Backup', 'backup'), grp('Careful', 'careful'));
     }
