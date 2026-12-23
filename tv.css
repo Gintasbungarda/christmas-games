@@ -364,13 +364,6 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .ctime i.d { width: .56em; } .ctime i.p { width: .28em; }
 .cnote { position: absolute; left: 96px; right: 96px; top: 760px; text-align: center; font: 500 48px/64px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #C9A45C; }
 .cfoot { position: absolute; left: 96px; right: 96px; top: 912px; display: flex; justify-content: center; gap: 64px; font: 300 32px/48px var(--sans); color: #C9C3B4; font-variant-numeric: tabular-nums; }
-.crows { position: absolute; left: 160px; right: 160px; top: 328px; display: flex; flex-direction: column; gap: 24px; }
-.crow { display: grid; grid-template-columns: 72px 1fr 248px 144px; align-items: center; gap: 24px; height: 152px; padding: 0 48px; border-radius: 48px; background: rgba(242, 239, 230, .08); }
-.crow.first { background: rgba(242, 239, 230, .14); box-shadow: inset 0 0 0 4px #C9A45C; }
-.crow b { font: 400 88px/1 var(--serif); } .crow.first b { color: #C9A45C; }
-.crow span { font: 400 64px/80px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.crow time { text-align: right; font: 400 64px/80px var(--serif); }
-.crow em { text-align: right; font: 400 72px/80px var(--serif); font-style: normal; color: #C9A45C; }
 .thgrid.many { left: 96px; right: 96px; grid-template-columns: repeat(4, 1fr); }
 .screen[data-s='clock'] .emchips.tight { left: 96px; right: 96px; width: auto; transform: none; gap: 16px; }
 .screen[data-s='clock'] .emchips.tight .emchip { flex: 1 1 0; min-width: 0; gap: 12px; padding: 0 20px 0 8px; font-size: 28px; line-height: 32px; letter-spacing: 0; }

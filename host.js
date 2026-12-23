@@ -853,7 +853,7 @@
         eyebrow, title, body: t.name,
         extra: [el('button', { class: 'link', onclick: () => cmd('clockUndo') }, 'Pressed by mistake: keep the clock running'), redo()],
         primary: !last ? `Next team: ${S.teams[C.idx + 1].name}` : eat ? 'Show the results' : 'End the game', onPrimary: () => cmd('clockNext'),
-        upnext: !last ? `Up next: ${S.teams[C.idx + 1].name}` : eat ? 'Up next: who was fastest' : 'Up next: round results and standings',
+        upnext: !last ? `Up next: ${S.teams[C.idx + 1].name}` : 'Up next: round results and standings',
       });
     }
     return screen({ eyebrow: game, title: 'Results are on the TV', body: 'Let everyone look, then continue.', primary: 'Show standings', onPrimary: () => cmd('clockNext'), upnext: 'Up next: round results and standings' });

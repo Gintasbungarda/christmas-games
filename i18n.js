@@ -27,7 +27,6 @@
     "Fastest team gets {list}": "Greičiausia komanda gauna {list}",
     "Finished!": "Baigta!",
     "Did not finish": "Nebaigė",
-    "Results": "Rezultatai",
     "points": "taškai",
   });
   const exact = new Map(), pats = [];

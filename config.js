@@ -128,7 +128,6 @@ window.STR = {
   clockFastest: (list) => `Fastest team gets ${list}`,
   clockFinished: 'Finished!',
   clockDnf: 'Did not finish',
-  clockResults: 'Results',
   clockPoints: 'points',
   turnOf: (i, n) => `Turn ${i} of ${n}`,
   turnTeamOf: (i, per) => `Team's turn ${i} of ${per}`,

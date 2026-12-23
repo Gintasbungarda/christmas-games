@@ -1384,8 +1384,7 @@
     const C = S.clock;
     if (C.phase === 'intro') C.phase = 'ready';
     else if (C.phase === 'done' && C.idx + 1 < S.teams.length) { C.idx++; C.phase = 'ready'; }
-    else if (C.phase === 'done' && C.kind === 'eat') { C.phase = 'board'; sounds.big(); }
-    else if (C.phase === 'done' || C.phase === 'board') { saveScores(clockScores()); return; }
+    else if (C.phase === 'done' || C.phase === 'board') { saveScores(clockScores()); return; } // 'board' only exists in a game saved by v75
     else return;
     commit(); show('clock', true); sounds.softBell();
   }
@@ -1439,18 +1438,6 @@
       return;
     }
     if (sy) sec.append(el('img', { class: 'gsym wm', src: sy, alt: '' }));
-    if (C.phase === 'board') {
-      const sc = clockScores();
-      const order = S.teams.map((x, i) => i).sort((a, b) => ((C.res[a] || {}).ok ? C.res[a].ms : Infinity) - ((C.res[b] || {}).ok ? C.res[b].ms : Infinity));
-      const rows = order.map((i, k) => {
-        const r = C.res[i], ok = r && r.ok, place = ok ? 1 + C.res.filter((o) => o && o.ok && eatTenths(o.ms) < eatTenths(r.ms)).length : 0;
-        const row = el('div', { class: 'crow' + (place === 1 ? ' first' : '') }, el('b', {}, place ? String(place) : '–'), el('span', { style: `color:${teamColor(S.teams[i])}` }, S.teams[i].name), el('time', {}, ok ? precise(r.ms) : STR.clockDnf), el('em', {}, sc[i] ? '+' + sc[i] : '0'));
-        if (animate) row.animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], { duration: 500, delay: 250 * (order.length - 1 - k), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
-        return row;
-      });
-      sec.append(el('div', { class: 'qhead eyebrow' }, game), el('div', { class: 'cname' }, STR.clockResults), el('div', { class: 'crows' }, ...rows));
-      return;
-    }
     const t = S.teams[C.idx], r = C.res[C.idx], eat = C.kind === 'eat';
     const done = C.phase === 'done';
     let head = `${game} · ${STR.turnOf(C.idx + 1, S.teams.length)}`, big = null, note = '';
