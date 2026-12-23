@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B3A20">
+<title>Christmas games V2</title>
+<link rel="icon" type="image/webp" href="assets/star.webp">
+<link rel="stylesheet" href="fonts.css?v=1">
+<link rel="stylesheet" href="v2/phone.css?v=1">
+</head>
+<body>
+<main id="view">
+  <div class="view start">
+    <p class="eyebrow" id="eb"></p>
+    <h1 id="tt"></h1>
+    <p class="sub">Velvet stage. Open the first link on the TV and the second one on your phone. Keep both: they always open the same game.</p>
+    <section class="tcard"><h2>TV</h2><code id="tvLink"></code><div class="pair"><a class="btn" id="tvOpen">Open on this screen</a><button class="btn quiet" data-copy="tvLink">Copy</button></div></section>
+    <section class="tcard"><h2>Host phone</h2><div class="qr" id="hostQr"></div><code id="hostLink"></code><div class="pair"><a class="btn" id="hostOpen">Open</a><button class="btn quiet" data-copy="hostLink">Copy</button></div></section>
+    <div class="actions"><p class="note">Room <b id="roomCode"></b></p><button class="btn quiet" id="newRoom">Make new links (starts a fresh game)</button></div>
+  </div>
+</main>
+<script src="v2/config.js?v=1"></script>
+<script src="vendor/qrcode.js?v=1"></script>
+<script src="v2/shared.js?v=1"></script>
+<script>
+  const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
+  document.getElementById('eb').textContent = CONFIG.eventEyebrow;
+  document.getElementById('tt').textContent = CONFIG.eventName;
+  function load(fresh) {
+    let r = null;
+    try { r = JSON.parse(localStorage.getItem('xg2-room')); } catch (e) {}
+    if (fresh || !r) { r = { room: XG.randomCode(6), key: XG.randomCode(12) }; localStorage.setItem('xg2-room', JSON.stringify(r)); }
+    const tv = `${base}tv.html#r=${r.room}&k=${r.key}`;
+    const host = `${base}host.html#r=${r.room}&k=${r.key}`;
+    tvLink.textContent = tv; tvOpen.href = tv;
+    hostLink.textContent = host; hostOpen.href = host;
+    hostQr.innerHTML = XG.qrSvg(host);
+    roomCode.textContent = r.room;
+  }
+  load(false);
+  newRoom.onclick = () => { if (confirm('Make new links? The old TV and host links stop working together.')) load(true); };
+  document.querySelectorAll('[data-copy]').forEach((b) => b.onclick = async () => {
+    const t = document.getElementById(b.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch (e) { prompt('Copy this link', t); }
+    setTimeout(() => (b.textContent = 'Copy'), 1500);
+  });
+</script>
+</body>
+</html>
