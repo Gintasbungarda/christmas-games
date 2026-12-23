@@ -540,6 +540,8 @@
       case 'spin': spin(); break;
       case 'nextPlayer': nextPlayer(); break;
       case 'startRound': startRound(); break;
+      case 'endNight': endNight(); break;
+      case 'resumeNight': if (S.ended) { S.ended = false; go('standings'); } break;
       case 'saveScores': saveScores(m.scores); break;
       case 'quizNext': quizNext(); break;
       case 'quizReveal': quizReveal(); break;
@@ -695,12 +697,12 @@
     autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'teams') go('captains', { cascade: true }); }, 10000);
   }
   /* Test one game on its own: borrows the state, then endTest puts everything back. */
-  const TEST_KEYS = ['games', 'rounds', 'round', 'teams', 'pickedFor', 'themesUsed', 'stage', 'th', 'quiz', 'emoji', 'turns', 'clock', 'math', 'tiles', 'podium', 'draw'];
+  const TEST_KEYS = ['games', 'rounds', 'round', 'teams', 'pickedFor', 'themesUsed', 'stage', 'th', 'quiz', 'emoji', 'turns', 'clock', 'math', 'tiles', 'podium', 'draw', 'ended'];
   function testGame(name) {
     if (!name || S.codes) return;
     if (!S.testBackup) { const b = {}; TEST_KEYS.forEach((k) => { b[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); }); S.testBackup = b; }
     if (!S.teams.length || S.teams.some((x) => !x.ready)) { S.teams = makeTeams(S.teamCount); S.teams.forEach((x, i) => { x.ready = true; x.members = shuffle(S.players).filter((p, k) => k % S.teams.length === i); }); }
-    S.games = [name]; S.rounds = []; S.round = -1; S.pickedFor = -1; S.themesUsed = []; S.th = null; S.quiz = null; S.emoji = null; S.turns = null; S.clock = null; S.math = null; S.tiles = null;
+    S.games = [name]; S.ended = false; S.rounds = []; S.round = -1; S.pickedFor = -1; S.themesUsed = []; S.th = null; S.quiz = null; S.emoji = null; S.turns = null; S.clock = null; S.math = null; S.tiles = null;
     startRound();
   }
   function endTest() {
@@ -716,6 +718,7 @@
     if (!S.teams.length) return;
     const next = S.rounds.length; // the next unplayed game
     if (next >= S.games.length) return;
+    S.ended = false;
     if (S.round !== next) S.adj = S.teams.map(() => 0);
     if (S.rounds.length >= 1 && S.pickedFor !== next && S.themes.some((n, i) => n && !S.themesUsed.includes(i))) { startTheme(); return; }
     if (isQuizName(S.games[next]) && S.quizQs.length) { startQuiz(); return; }
@@ -766,7 +769,9 @@
     // After the last game there are no standings: the round results lead straight into the podium.
     autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'results') { if (lastDone()) startPodium(); else go('standings'); } }, 10000);
   }
-  const lastDone = () => S.rounds.length >= S.games.length;
+  const lastDone = () => !!S.ended || S.rounds.length >= S.games.length;
+  // The host can stop after any finished game; a game still in progress is dropped.
+  function endNight() { if (!S.rounds.length || S.codes) return; S.ended = true; stopAudio(); startPodium(); }
   function startPodium() { clearTimeout(autoTimer); S.podium = 0; go('podium'); podiumStep(); }
   function podiumStep() {
     S.podium = Math.min(S.podium + 1, S.teams.length + 1);

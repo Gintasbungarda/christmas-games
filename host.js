@@ -356,7 +356,7 @@
         center: false, eyebrow: 'Host control', title: picked ? `Next: ${(S.themeGames || [])[S.th.pick] || S.themes[S.th.pick]}` : `${names} is choosing`,
         body: picked ? 'The game starts on the TV in a few seconds.' : 'The leading team picks the next game on their phone.',
         extra: picked ? [] : [list], primary: picked ? 'Start now' : null, onPrimary: () => cmd('startRound'),
-        upnext: picked ? '' : 'Up next: the chosen game begins',
+        upnext: picked ? '' : 'Up next: the chosen game begins', extraLink: endLink(),
       });
     }
     if (st === 'results' || st === 'standings') {
@@ -371,7 +371,7 @@
           if (st === 'results' && more) cmd('goto', { stage: 'standings' });
           else { draft = S.rounds[S.rounds.length - 1].scores.slice(); local = 'scores'; render(true); }
         },
-        upnext: more ? `Up next: round ${next + 1} begins on the TV` : 'Up next: reveal the winners, last place first',
+        upnext: more ? `Up next: round ${next + 1} begins on the TV` : 'Up next: reveal the winners, last place first', extraLink: endLink(),
       });
       v.insertBefore(v.querySelector('.check'), v.firstChild);
       return v;
@@ -389,6 +389,7 @@
         body: done ? 'The final standings are on the TV. Merry Christmas!' : 'Build the suspense. Each tap reveals the next team on the TV, from last place to the champion.',
         extra: [dots],
         primary: done ? null : step === n ? 'Show final standings' : 'Reveal next team', onPrimary: () => cmd('revealNext'),
+        extraLink: S.ended ? ['Carry on with the games', () => cmd('resumeNight')] : null,
         upnext: done ? '' : step === n ? 'Up next: the full ranking' : `Up next: ${['champion', '2nd place', '3rd place', '4th place'][nextPlace - 1]} · ${S.teams[rank[nextPlace - 1]].name}`,
       });
     }
@@ -712,6 +713,9 @@
   // Games with no built-in points get a small reminder of what to give each place.
   const byHand = (name) => ![CONFIG.quizName, 'Quiz', CONFIG.emojiName, CONFIG.mathName, CONFIG.tilesName, CONFIG.charadesName, CONFIG.eatName].some((n) => String(n).toLowerCase() === String(name || '').toLowerCase());
   const placeHint = () => el('div', { class: 'phint' }, XG.points.placeHint(S.teams.length));
+  const endNight = () => { if (confirm(`End the night after ${S.rounds.length} games? The TV goes straight to the podium.`)) { cmd('endNight'); local = null; menuSub = null; render(true); } };
+  // From the sixth game on, "that is enough for tonight" sits right on the between-games screen.
+  const endLink = () => (!S.inTest && S.rounds.length >= 6 && S.rounds.length < S.games.length ? ['End the night here', endNight] : null);
   function scoreEntry() {
     const step = CONFIG.scoreStep || 5;
     const rows = el('div', { class: 'scores' });
@@ -1120,7 +1124,7 @@
         S.rounds.length && ['Last round results', go('results')], S.rounds.length && ['Overall standings', go('standings')], S.rounds.length && ['Final standings', go('final')]];
     } else if (menuSub === 'careful') {
       title = 'Careful';
-      items = [S.rounds.length && ['Remove last saved round', () => { if (confirm('Remove the last saved round?')) { cmd('undoRound'); local = null; menuSub = null; render(true); } }],
+      items = [!S.inTest && S.stage !== 'podium' && S.rounds.length && S.rounds.length < S.games.length && ['End the night now', endNight], S.rounds.length && ['Remove last saved round', () => { if (confirm('Remove the last saved round?')) { cmd('undoRound'); local = null; menuSub = null; render(true); } }],
         ['Reset the whole night', () => { if (confirm('Reset the whole night? Teams and scores are deleted.')) { cmd('reset'); local = null; menuSub = null; render(true); } }]];
     } else {
       if (S.inTest) items.push(['Exit test and restore the night', () => { cmd('endTest'); local = null; render(true); }]);
