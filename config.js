@@ -66,7 +66,8 @@ window.CONFIG = {
   // Timed games: one turn per team.
   charadesName: 'Šarados MAX', charadesMinutes: 5, charadesPoints: 30, charadesPerMinute: 10,
   // What each team acts out in Šarados MAX, in team order (edit on the host phone: Menu > Set up).
-  charades: ['Žiauriai pritrynė kirkšnis... Net triusikai kruvini', 'Mieli parapijonys, melskimės.', 'Vėdarų tai tikrai nevalgysiu.'],
+  charades: ['Žiauriai pritrynė kirkšnis... Net triusikai kruvini.', 'Skrenda šešios žąsys, viena ypač.', 'Niekuo negali pasitikėt. Net savo užpakaliu.'],
+  charadesRev: 2, // raise when the built-in tasks change: every TV then takes them once, later edits on the host phone stick
   eatName: 'Šašlik Mašlik', eatPoints: [60, 30, 10],
   emojiDuration: 60, emojiRight: 20, emojiWrong: 10,
   // Symbol shown behind each game's name (key = the game name in lower case, no accents or punctuation)

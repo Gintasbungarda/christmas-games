@@ -214,14 +214,14 @@
   async function makeBackup(have) { // have: song ids the phone already holds, so they are not sent again
     const audio = {};
     for (const Q of S.quizQs.concat(S.emojiSongs || [])) if (Q.aud && audioUrls[Q.aud] && !audio[Q.aud] && !(have || []).includes(Q.aud)) { try { audio[Q.aud] = b64(await (await fetch(audioUrls[Q.aud])).arrayBuffer()); } catch (e) {} }
-    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, charades: S.charades, emojiSongs: S.emojiSongs, themes: S.themes.map((n, i) => n + ' | ' + (S.themeGames[i] || n)), teamCount: S.teamCount };
+    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, charades: S.charades, charadesRev: S.charadesRev, emojiSongs: S.emojiSongs, themes: S.themes.map((n, i) => n + ' | ' + (S.themeGames[i] || n)), teamCount: S.teamCount };
   }
   function restoreBackup(d) {
     if (!d || d.app !== 'christmas-games') return;
     Object.entries(d.audio || {}).forEach(([id, str]) => { try { const bin = atob(str); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); storeAudio(id, u.buffer); } catch (e) {} });
     const l = cleanQuiz(d.quizQs); if (l.length) S.quizQs = l;
     if (Array.isArray(d.players) && !S.draw) S.players = d.players.map((x) => String(x).trim()).filter(Boolean).slice(0, 40);
-    if (Array.isArray(d.charades) && d.charades.length) S.charades = d.charades.map((x) => String(x).slice(0, 160)).slice(0, 20);
+    if (Array.isArray(d.charades) && d.charades.length && (d.charadesRev || 0) >= CONFIG.charadesRev) S.charades = d.charades.map((x) => String(x).slice(0, 160)).slice(0, 20);
     if (Array.isArray(d.emojiSongs) && d.emojiSongs.length) S.emojiSongs = d.emojiSongs.slice(0, 40);
     if (Array.isArray(d.themes) && d.themes.length) { const p = parseThemes(d.themes); S.themes = p.th; S.themeGames = p.gm; }
     if (Array.isArray(d.games) && !S.rounds.length) S.games = d.games.map((x) => String(x).trim()).filter(Boolean).slice(0, 30);
@@ -296,7 +296,7 @@
       th: null,            // theme pick: { pick: index or -1 }
       pickedFor: -1,       // game index whose theme is already picked
       emojiSongs: JSON.parse(JSON.stringify(CONFIG.emojiSongs || [])),
-      charades: (CONFIG.charades || []).slice(),
+      charades: (CONFIG.charades || []).slice(), charadesRev: CONFIG.charadesRev,
       emoji: null,         // { idx, phase: intro|play|buzzed|reveal|board, startAt, dur, buzz, out, gained, scores, winner, pausedLeft }
       quizQs: defaultQs(),
       quiz: null,          // { idx, phase: intro|q|reveal|done, startAt, dur, answers, gained, scores }
@@ -340,7 +340,7 @@
   if (S.turns === undefined) S.turns = null;
   if (S.turns && S.turns.order) { const T = S.turns, tot = (S.teams || []).map(() => 0); T.order.forEach((ti, k) => { tot[ti] += T.pts[k] || 0; }); S.turns = { phase: T.phase, pts: tot }; } // saved by an older build
   if (S.clock === undefined) S.clock = null;
-  if (!Array.isArray(S.charades)) S.charades = (CONFIG.charades || []).slice();
+  if (!Array.isArray(S.charades) || (S.charadesRev || 0) < CONFIG.charadesRev) { S.charades = (CONFIG.charades || []).slice(); S.charadesRev = CONFIG.charadesRev; }
   if (S.math === undefined) S.math = null;
   if (!Array.isArray(S.adj)) S.adj = [];
   if (S.tiles === undefined) S.tiles = null;
