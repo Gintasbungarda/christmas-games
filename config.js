@@ -65,6 +65,8 @@ window.CONFIG = {
   turnsName: 'Rėk Muč Pūstukas', turnsPerTeam: 3,
   // Timed games: one turn per team.
   charadesName: 'Šarados MAX', charadesMinutes: 5, charadesPoints: 30, charadesPerMinute: 10,
+  // What each team acts out in Šarados MAX, in team order (edit on the host phone: Menu > Set up).
+  charades: ['Žiauriai pritrynė kirkšnis... Net triusikai kruvini', 'Mieli parapijonys, melskimės.', 'Vėdarų tai tikrai nevalgysiu.'],
   eatName: 'Šašlik Mašlik', eatPoints: [60, 30, 10],
   emojiDuration: 60, emojiRight: 20, emojiWrong: 10,
   // Symbol shown behind each game's name (key = the game name in lower case, no accents or punctuation)
@@ -129,6 +131,8 @@ window.STR = {
   clockFinished: 'Finished!',
   clockDnf: 'Did not finish',
   clockPoints: 'points',
+  clockAnswer: 'The answer',
+  clockPts: (n) => `${n} points`,
   turnOf: (i, n) => `Turn ${i} of ${n}`,
   turnTeamOf: (i, per) => `Team's turn ${i} of ${per}`,
   emojiAfter: (a, b) => `After song ${a} of ${b}`,

@@ -148,7 +148,7 @@
     const pc = phoneCopy();
     if (S.qsDefault && pc && pc.quizQs && pc.quizQs.length && !autoRestored) { autoRestored = true; restoreTv(pc); return; }
     if (S.qsDefault && !pc && ghCfg() && !autoRestored) { autoRestored = true; ghPull().then((d) => { if (d && d.quizQs && d.quizQs.length) restoreTv(d); }); return; }
-    const sig = JSON.stringify([S.quizQs, S.players, S.games, S.emojiSongs]);
+    const sig = JSON.stringify([S.quizQs, S.players, S.games, S.emojiSongs, S.charades]);
     if (sig === mirrorSig || S.qsDefault) return;
     mirrorSig = sig; clearTimeout(mirrorT); mirrorT = setTimeout(() => cmd('backupReq', { auto: true, have: Object.keys(audCache) }), 2500);
   }
@@ -268,6 +268,7 @@
     if (local === 'kickoff') return kickoffEditor();
     if (local === 'setup') return setupEditor();
     if (local === 'emojisongs') return emojiEditor();
+    if (local === 'charades') return charadesEditor();
     if (local === 'emusic') return musicList();
     if (local === 'emusicedit') return musicEdit();
     if (local === 'quizlist') return quizList();
@@ -823,6 +824,8 @@
     const C = S.clock, eat = C.kind === 'eat', n = S.teams.length, game = S.games[S.round] || '';
     const t = S.teams[C.idx], r = C.res[C.idx], eyebrow = `${game} · team ${C.idx + 1} of ${n}`;
     const fmt = (ms, up) => { const s = up ? Math.floor(ms / 1000) : Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const taskText = !eat && (S.charades || [])[C.idx];
+    const task = () => (taskText ? el('div', { class: 'card', style: 'margin-top:16px' }, el('div', { class: 'eyebrow' }, 'Their task'), el('div', { class: 'title', style: 'font-size:24px;line-height:32px' }, taskText)) : null);
     const redo = () => el('button', { class: 'link', onclick: () => { if (confirm(`Throw away this time and start ${t.name} again?`)) cmd('clockRedo'); } }, 'Start this team again');
     if (C.phase === 'intro') return screen({
       eyebrow: game, title: `${n} teams, one turn each`,
@@ -830,7 +833,7 @@
       primary: 'Show team 1', onPrimary: () => cmd('clockNext'), upnext: `Up next: ${S.teams[0].name}`,
     });
     if (C.phase === 'ready') return screen({
-      eyebrow, title: t.name, body: 'Press Start when they are ready. The clock starts on the TV.',
+      eyebrow, title: t.name, body: 'Press Start when they are ready. The clock starts on the TV.', extra: [task()].filter(Boolean),
       primary: 'Start the clock', onPrimary: () => cmd('clockStart'), upnext: eat ? 'Then press Done when they finish' : 'Then press Correct answer when they guess',
     });
     if (C.phase === 'run') {
@@ -839,7 +842,7 @@
       paint(); clockTimer = setInterval(paint, 200);
       return screen({
         eyebrow, title: t.name, body: eat ? 'Press Done the moment they finish.' : 'Press Correct answer the moment they guess. After 0:00 it is still worth the answer points.',
-        extra: [val, redo()],
+        extra: [val, task(), redo()].filter(Boolean),
         primary: eat ? 'Done' : 'Correct answer', onPrimary: () => { cmd('clockStop', { ok: true }); if (navigator.vibrate) navigator.vibrate(30); },
         secondary: eat ? 'Did not finish' : 'Did not answer', onSecondary: () => { if (confirm(`${t.name} gets 0 for this game?`)) cmd('clockStop', { ok: false }); },
         upnext: 'The TV shows the clock',
@@ -900,6 +903,18 @@
         const songs = ta.value.split(/\n\s*\n/).map((b) => { const all = b.split('\n').map((x) => x.trim()).filter(Boolean); const ly = all.filter((x) => x.startsWith('>')).map((x) => x.replace(/^>\s*/, '')); const isPair = (x) => x.includes('|') || /^[\p{Extended_Pictographic}(＆]/u.test(x); const pairs = ly.every(isPair) && ly.length ? ly.map((x) => x.split('|').map((s) => s.trim()).filter(Boolean).map((s) => { const i = s.search(/\s/); return i < 0 ? [s, s] : [s.slice(0, i), s.slice(i + 1).trim()]; })) : []; const lyrics = pairs.length ? pairs.map((l) => l.map((p) => p[1]).join(' ')).join('\n') : ly.join('\n'); const lines = all.filter((x) => !x.startsWith('>')); const ti = lines.findIndex((x) => x.startsWith('=')); if (ti < 0) return null; let t = lines[ti].replace(/^=\s*/, ''); let mult = 1; const mm = t.match(/\s+[x×](\d)$/i); if (mm) { mult = +mm[1]; t = t.slice(0, mm.index); } return { emoji: lines.filter((x, i) => i !== ti).join('\n'), title: t, lyrics, pairs, mult }; }).filter(Boolean);
         cmd('setEmojiSongs', { songs }); local = null; render(true);
       },
+      secondary: 'Cancel', onSecondary: () => { local = null; render(true); },
+    });
+  }
+
+  function charadesEditor() {
+    const ta = el('textarea', { spellcheck: 'false', style: 'min-height:260px' });
+    ta.value = (S.charades || []).join('\n');
+    return screen({
+      center: false, eyebrow: CONFIG.charadesName, title: 'Tasks',
+      body: 'One task per line. The first line is for the first team, the second for the second, and so on. The TV shows it after their turn.',
+      extra: [ta],
+      primary: 'Save tasks', onPrimary: () => { cmd('setCharades', { list: ta.value.split('\n').map((x) => x.trim()).filter(Boolean) }); local = null; render(true); },
       secondary: 'Cancel', onSecondary: () => { local = null; render(true); },
     });
   }
@@ -1006,7 +1021,7 @@
     let title = 'Menu', items = [];
     if (menuSub === 'setup') {
       title = 'Set up';
-      items = [['Kick-off time', open('kickoff')], ['Players and themes', open('setup')], ['Quiz questions', open('quizlist')], ['EmojiMedia songs (emoji and lyrics)', open('emojisongs')], ['EmojiMedia music', open('emusic')]];
+      items = [['Kick-off time', open('kickoff')], ['Players and themes', open('setup')], ['Quiz questions', open('quizlist')], ['EmojiMedia songs (emoji and lyrics)', open('emojisongs')], ['EmojiMedia music', open('emusic')], ['Šarados MAX tasks', open('charades')]];
     } else if (menuSub === 'backup') {
       title = 'Backup';
       items = [

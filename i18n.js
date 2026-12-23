@@ -28,6 +28,7 @@
     "Finished!": "Baigta!",
     "Did not finish": "Nebaigė",
     "points": "taškai",
+    "{n} points": "{n} taškų",
   });
   const exact = new Map(), pats = [];
   const norm = (s) => s.replace(/\u2019/g, "'").replace(/\u2011/g, '-');

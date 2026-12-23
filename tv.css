@@ -369,3 +369,8 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .screen[data-s='clock'] .emchips.tight .emchip { flex: 1 1 0; min-width: 0; gap: 12px; padding: 0 20px 0 8px; font-size: 28px; line-height: 32px; letter-spacing: 0; }
 .screen[data-s='clock'] .emchips.tight .emchip { min-height: 80px; }
 .cfoot > span { display: flex; gap: 16px; } .cfoot b { font-weight: 500; color: var(--snow); }
+.canswer { position: absolute; left: 160px; right: 160px; top: 320px; height: 360px; display: flex; flex-direction: column; align-items: center; gap: 24px; text-align: center; }
+.ctask { flex: 1; display: flex; align-items: center; font: 400 104px/116px var(--serif); color: var(--snow); text-wrap: balance; overflow-wrap: anywhere; }
+.ctask.long { font-size: 72px; line-height: 88px; }
+.cpts { position: absolute; left: 0; right: 0; top: 704px; text-align: center; font: 400 104px/112px var(--serif); color: #C9A45C; }
+.cnote.low { top: 832px; font-size: 32px; line-height: 48px; }
