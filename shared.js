@@ -550,6 +550,8 @@ const XG = (() => {
     sky: { label: 'Sky', hex: '#5B96C9' },
     ember: { label: 'Ember', hex: '#E07A2E' },
   };
+  // each symbol comes in every team colour; leaf is the original green art
+  const symbolImg = (sym, color) => (color && color !== 'leaf' && COLORS[color] ? `assets/symbols/${sym}-${color}.webp` : SYMBOLS[sym].img);
   const TEAM_DEFAULTS = [
     { symbol: 'fish', color: 'leaf' },
     { symbol: 'tree', color: 'berry' },
@@ -575,7 +577,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '81';
+  const VERSION = '82';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   // Reload once per version with a unique URL, so a cached page can't keep us on the old build (and never loops).
   function bust(ver) {
@@ -591,5 +593,5 @@ const XG = (() => {
     bust(tvVer);
   }
   return { TUNES, TUNE_LIST, VERSION, checkVersion, bust, LOCAL, DEMO, randomCode, createHost, createClient, sounds, unlockAudio, audio, $, $$, el, esc, qrSvg, hashParams,
-    tileSvg, tileUrl, TILE_ORDER, spinPlan, SYMBOLS, COLORS, TEAM_DEFAULTS, defaultTeamName };
+    tileSvg, tileUrl, TILE_ORDER, spinPlan, SYMBOLS, COLORS, symbolImg, TEAM_DEFAULTS, defaultTeamName };
 })();

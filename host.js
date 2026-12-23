@@ -402,7 +402,7 @@
     const name = d.queue[d.idx] || '';
     const phase = spinPhase();
     const n = S.teams.length;
-    const imgs = S.teams.map((t, i) => el('img', { src: SYMBOLS[t.symbol].img, alt: '', 'data-i': i }));
+    const imgs = S.teams.map((t, i) => el('img', { src: XG.symbolImg(t.symbol, t.color), alt: '', 'data-i': i }));
     const label = el('div', { class: 'spin-label' });
     const pad = el('button', { class: 'spinpad' + (phase === 'idle' ? ' ready' : '') + (phase === 'landed' ? ' landed' : '') }, el('div', { class: 'spin-imgs' }, ...imgs), label,
       phase === 'idle' ? el('div', { class: 'spin-hint' }, 'Tap to spin') : null);

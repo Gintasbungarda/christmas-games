@@ -135,8 +135,8 @@
       const row = slots(kRow, (i) => { kRow.splice(i, 1); renderTiles(true); });
       const pal = el('div', { class: 'kpal' }, ...Array.from({ length: z.pal }, (_, k) => { const used = kRow.includes(k); const b = tile(k, used ? 'used' : '', true); b.onclick = () => { if (used || kRow.length >= z.len) return; if (navigator.vibrate) navigator.vibrate(10); kRow.push(k); renderTiles(true); }; return b; }));
       const sendBtn = el('button', { class: 'btn', onclick: () => { if (!kRow.length) return; sendBtn.disabled = true; sendReliable({ t: 'cmd', c: 'tilesSend', row: kRow.slice() }, () => { sendBtn.disabled = false; }); } }, 'Send my row');
-      v = el('div', { class: 'view' }, top, left, el('div', { class: 'title', style: 'font-size:34px;line-height:40px;margin-top:8px' }, 'Your row'), row,
-        el('div', { class: 'hint', style: 'text-align:left;margin:10px 0 16px' }, 'Tap a tile below to add it. Tap a tile in your row to remove it.'), pal, el('div', { class: 'spacer' }), el('div', { class: 'actions' }, sendBtn));
+      v = el('div', { class: 'view kbuild' }, top, left, el('div', { class: 'spacer' }), el('div', { class: 'title' }, 'Your row'), row,
+        el('div', { class: 'hint' }, 'Tap a tile below to add it. Tap a tile in your row to remove it.'), pal, el('div', { class: 'spacer' }), el('div', { class: 'actions' }, sendBtn));
       const tick = () => { const s = Math.ceil(Math.max(0, z.startAt + z.dur * 1000 - tvNow()) / 1000); left.textContent = `KALĖDŲ EILUTĖ · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
       tick(); clearInterval(kTimer); kTimer = setInterval(tick, 250);
     } else if (z.phase === 'build') v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'title' }, 'Row sent!'), slots(z.row || [], null), el('div', { class: 'body', style: 'margin-top:16px' }, 'Waiting for the other teams. Look at the TV.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
@@ -245,7 +245,7 @@
       v = frame([
         el('div', { class: 'center', style: 'display:flex;flex-direction:column;align-items:center;margin-top:24px' },
           el('i', { class: 'cdot-top', style: `background:${hex}` }),
-          el('img', { class: 'wmascot', src: SYMBOLS[pick.symbol].img, alt: '' }),
+          el('img', { class: 'wmascot', src: XG.symbolImg(pick.symbol, pick.color), alt: '' }),
           el('div', { class: 'eyebrow', style: 'margin-top:32px' }, "You're the captain of"),
           el('div', { class: 'title' }, t.name),
           el('div', { class: 'body' }, t.members.length ? `With ${t.members.join(', ')}.` : ''),
@@ -270,7 +270,7 @@
       });
       v = frame([
         el('div', { class: 'eyebrow' }, 'Step 2 of 3'), el('div', { class: 'title' }, 'Pick your colour'), grid,
-        el('div', { class: 'hint', style: 'margin-top:24px' }, 'Your card border and dot use this colour on the TV.'),
+        el('div', { class: 'hint', style: 'margin-top:24px' }, 'Your symbol, card border and dot use this colour on the TV.'),
       ], { dots: 2, primary: 'Next: Pick a symbol', onPrimary: () => go(3), back: 'Back', onBack: () => go(1) });
     } else if (step === 3) {
       const taken = new Set(S.teams.filter((o, i) => i !== TEAM).map((o) => o.symbol));
@@ -279,7 +279,7 @@
       Object.entries(SYMBOLS).forEach(([k, s]) => {
         const isTaken = taken.has(k);
         grid.append(el('button', { class: 'sym' + (pick.symbol === k ? ' on' : '') + (isTaken ? ' taken' : ''), disabled: isTaken ? 'disabled' : null, onclick: () => { pick.symbol = k; send({ symbol: k }); render(); } },
-          el('img', { src: s.img, alt: '' }), isTaken ? 'Taken' : s.label));
+          el('img', { src: XG.symbolImg(k, pick.color), alt: '' }), isTaken ? 'Taken' : s.label));
       });
       v = frame([el('div', { class: 'eyebrow' }, 'Step 3 of 3'), el('div', { class: 'title' }, 'Pick your symbol'), grid],
         { dots: 3, primary: 'Save my team', onPrimary: () => { send({ name: pick.name, color: pick.color, symbol: pick.symbol, ready: true }); sentReady = true; go(4); }, back: 'Back', onBack: () => go(2) });
@@ -290,7 +290,7 @@
           el('div', { class: 'check', html: '<svg viewBox="0 0 30 30" fill="none"><path d="M6 15.5l6 6L24 9" stroke="#1CA851" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' }),
           el('div', { class: 'eyebrow', style: 'margin-top:24px' }, "You're all set"),
           el('div', { class: 'title' }, 'Team saved!')),
-        el('div', { class: 'summary', style: `--tc:${COLORS[tt.color].hex}` }, el('img', { src: SYMBOLS[tt.symbol].img, alt: '' }),
+        el('div', { class: 'summary', style: `--tc:${COLORS[tt.color].hex}` }, el('img', { src: XG.symbolImg(tt.symbol, tt.color), alt: '' }),
           el('div', {}, el('b', {}, tt.name), el('span', {}, el('i'), `${COLORS[tt.color].label} · ${SYMBOLS[tt.symbol].label}`))),
         el('div', { class: 'hint', style: 'text-align:center;margin-top:20px' }, locked() ? 'The games have started. Good luck!' : 'Your team is on the TV now.'),
       ], locked() ? {} : { primary: 'Edit my team', onPrimary: () => { send({ ready: false }); go(1); } });

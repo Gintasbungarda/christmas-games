@@ -2,7 +2,7 @@
    The TV is the source of truth: it keeps the night's state, saves it in localStorage,
    and phones (host + captains) talk to it over PeerJS. */
 (() => {
-  const { $, el, esc, sounds, tileUrl, TILE_ORDER, SYMBOLS, COLORS, TEAM_DEFAULTS } = XG;
+  const { $, el, esc, sounds, tileUrl, TILE_ORDER, SYMBOLS, COLORS, symbolImg, TEAM_DEFAULTS } = XG;
   const P = XG.hashParams();
   const ROOM = (P.r || '').toUpperCase();
   const HOST_KEY = P.k || '';
@@ -778,7 +778,7 @@
   };
   const heading = (eyebrow, title) => el('div', { class: 'heading' }, el('div', { class: 'eyebrow' }, eyebrow), el('div', { class: 'title' }, title));
   const foot = (text) => el('div', { class: 'foot caption' }, text);
-  const mascotImg = (sym) => el('img', { src: SYMBOLS[sym].img, alt: '' });
+  const mascotImg = (t) => el('img', { src: symbolImg(t.symbol, t.color), alt: '' });
 
   const renderers = {};
 
@@ -871,7 +871,7 @@
   };
   renderers.drawing = (sec) => {
     const stageBox = el('div', { class: 'dr-stage' }, el('div', { class: 'dr-glow' }));
-    S.teams.forEach((t, i) => stageBox.append(el('img', { class: 'dr-img', 'data-i': i, src: SYMBOLS[t.symbol].img, alt: '' })));
+    S.teams.forEach((t, i) => stageBox.append(el('img', { class: 'dr-img', 'data-i': i, src: symbolImg(t.symbol, t.color), alt: '' })));
     sec.append(
       el('div', { class: 'dr-eyebrow eyebrow' }),
       el('div', { class: 'dr-name' }),
@@ -960,7 +960,7 @@
   function teamCard(t, i, parts) {
     const c = el('div', { class: 'card', 'data-t': i, style: `--tc:${teamColor(t)}` });
     if (parts.place) c.append(parts.place);
-    c.append(el('div', { class: 'dot' }), el('div', { class: 'mascot' }, mascotImg(t.symbol)), el('div', { class: 'tname' }, t.name));
+    c.append(el('div', { class: 'dot' }), el('div', { class: 'mascot' }, mascotImg(t)), el('div', { class: 'tname' }, t.name));
     (parts.after || []).forEach((p) => c.append(p));
     return c;
   }
@@ -1068,7 +1068,7 @@
       const tiles = el('div', { class: 'tiles' });
       for (let k = 0; k < 20; k++) { const ti = el('i'); ti.style.backgroundImage = tileUrl[['quarter', 'diagonal', 'arcs', 'leaf', 'halfmoon', 'sprigs', 'snowflake'][(k + i * 3) % 7]]; tiles.append(ti); }
       const track = el('div', { class: 'track' }, tiles);
-      const token = el('div', { class: 'token' }, el('div', { class: 'lglow' }), el('div', { class: 'ring' }, mascotImg(t.symbol)),
+      const token = el('div', { class: 'token' }, el('div', { class: 'lglow' }), el('div', { class: 'ring' }, mascotImg(t)),
         el('div', { class: 'tscore' }, String(animate ? prev[i] : tot[i])), el('div', { class: 'delta' }), el('div', { class: 'lead' }, STR.leading));
       const lane = el('div', { class: 'lane', style: `top:${top0 + i * gapY}px;--tc:${teamColor(t)}` },
         el('div', { class: 'lname' }, t.name), el('div', { class: 'rest' }), track,
@@ -1118,7 +1118,7 @@
     const lead = leaders().map((i) => S.teams[i]).filter(Boolean);
     sec.append(heading(chosen ? STR.themePicked : STR.themeEyebrow, chosen ? S.themes[th.pick] : STR.themeTitle));
     sec.querySelector('.heading').style.top = '64px';
-    const who = el('div', { class: 'thlead' }, ...lead.map((t) => el('div', { class: 'thwho', style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('span', {}, t.name))), chosen ? null : el('em', {}, STR.themeChoosing));
+    const who = el('div', { class: 'thlead' }, ...lead.map((t) => el('div', { class: 'thwho', style: `--tc:${teamColor(t)}` }, mascotImg(t), el('span', {}, t.name))), chosen ? null : el('em', {}, STR.themeChoosing));
     const grid = el('div', { class: 'thgrid' });
     S.themes.forEach((name, i) => {
       // a picked theme turns dark and stays that way on every later pick
@@ -1190,7 +1190,7 @@
       if (M.phase === 'play') mid = el('div', { class: 'msum big' + (M.last[i] ? (M.last[i].ok ? ' ok' : ' no') : '') }, String(M.correct[i]));
       else if (M.phase === 'ready') mid = el('div', { class: 'msum small' }, STR.mathReady);
       else mid = el('div', { class: 'msum' }, '+' + sc[i]);
-      return el('div', { class: 'mcard', style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('div', { class: 'mname' }, t.name), mid,
+      return el('div', { class: 'mcard', style: `--tc:${teamColor(t)}` }, mascotImg(t), el('div', { class: 'mname' }, t.name), mid,
         el('div', { class: 'mcnt' }, M.phase === 'ready' ? '' : M.phase === 'play' ? `${sc[i]} points` : `${M.correct[i]} ${STR.mathRight}`));
     }));
     sec.append(el('div', { class: 'qhead eyebrow' }, M.phase === 'done' ? STR.mathDone : (S.games[S.round] || '')),
@@ -1285,7 +1285,7 @@
     if (T.phase === 'build') {
       const left = Math.ceil(tilesLeftMs() / 1000);
       const row = el('div', { class: 'ktiles', style: `--ts:${tsz(n)}px` }, ...Array.from({ length: n }, (_, i) => el('div', { class: 'kslot dashed' }, el('span', {}, String(i + 1)))));
-      const chips = el('div', { class: 'emchips' }, ...S.teams.map((t, i) => el('div', { class: 'emchip', style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('span', {}, t.name), T.sent[i] ? el('em', { style: 'color:#8FE3AE' }, '✓ ' + STR.tilesReady) : null)));
+      const chips = el('div', { class: 'emchips' }, ...S.teams.map((t, i) => el('div', { class: 'emchip', style: `--tc:${teamColor(t)}` }, mascotImg(t), el('span', {}, t.name), T.sent[i] ? el('em', { style: 'color:#8FE3AE' }, '✓ ' + STR.tilesReady) : null)));
       sec.append(head, el('div', { class: 'empill', id: 'ktime' }, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`), row, el('div', { class: 'kcap caption' }, '{ ' + STR.tilesBuild + ' }'), chips);
       return;
     }
@@ -1357,11 +1357,11 @@
     if (sy) sec.append(el('img', { class: 'gsym wm', src: sy, alt: '' }));
     sec.append(
       el('div', { class: 'qhead eyebrow' }, STR.turnOf(T.idx + 1, T.order.length)),
-      el('div', { class: 'tnmascot' }, mascotImg(t.symbol)),
+      el('div', { class: 'tnmascot' }, mascotImg(t)),
       el('div', { class: 'tnname', style: `color:${teamColor(t)}` }, t.name),
       el('div', { class: 'tncap caption' }, STR.turnTeamOf(mine, CONFIG.turnsPerTeam || 3)),
       el('div', { class: 'tnpts' }, (p > 0 ? '+' : '') + p),
-      el('div', { class: 'emchips tight' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === ti ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x.symbol), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, String(tot[i]))))));
+      el('div', { class: 'emchips tight' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === ti ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, String(tot[i]))))));
     if (animate) sec.querySelector('.tnname').animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
   };
 
@@ -1464,7 +1464,7 @@
     if (eat) { const last = C.res.slice(0, C.idx).map((o, i) => (o && o.ok ? { i, o } : null)).filter(Boolean); if (last.length) foot.push(el('div', { class: 'cfoot' }, ...last.map((x) => el('span', {}, el('span', {}, S.teams[x.i].name), el('b', {}, precise(x.o.ms)))))); }
     else {
       const sc = clockScores();
-      foot.push(el('div', { class: 'emchips tight' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === C.idx ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x.symbol), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, C.res[i] ? String(sc[i]) : '–')))));
+      foot.push(el('div', { class: 'emchips tight' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === C.idx ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, C.res[i] ? String(sc[i]) : '–')))));
     }
     const task = !eat && done ? (S.charades || [])[C.idx] : '';
     if (task) { // the reveal: what they were acting out is the main thing now
@@ -1584,12 +1584,12 @@
     const card = el('div', { class: 'emcard' }, el('div', { class: 'emtext' }, song ? song.emoji : ''));
     const chips = el('div', { class: 'emchips' }, ...S.teams.map((t, i) => {
       const buzzed = E.buzz === i, out = E.out.includes(i);
-      return el('div', { class: 'emchip' + (buzzed ? ' on' : '') + (out ? ' out' : ''), style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('span', {}, t.name), out ? el('em', {}, STR.emojiOut) : null);
+      return el('div', { class: 'emchip' + (buzzed ? ' on' : '') + (out ? ' out' : ''), style: `--tc:${teamColor(t)}` }, mascotImg(t), el('span', {}, t.name), out ? el('em', {}, STR.emojiOut) : null);
     }));
     sec.append(el('div', { class: 'qhead eyebrow' }, STR.emojiSong(E.idx + 1, n)), pill, card);
     if (emMult() > 1) sec.append(el('div', { class: 'embadge' }, emMult() === 2 ? STR.doublePoints : emMult() === 3 ? STR.triplePoints : '×' + emMult() + ' POINTS'));
     if (sy) sec.append(el('img', { class: 'gsym wm', src: sy, alt: '' }));
-    if (E.phase === 'buzzed') sec.append(el('div', { class: 'embuzz' }, mascotImg(S.teams[E.buzz].symbol), el('span', {}, STR.emojiBuzzed(S.teams[E.buzz].name))));
+    if (E.phase === 'buzzed') sec.append(el('div', { class: 'embuzz' }, mascotImg(S.teams[E.buzz]), el('span', {}, STR.emojiBuzzed(S.teams[E.buzz].name))));
     else sec.append(el('div', { class: 'emcap caption' }, STR.emojiPlayCaption));
     sec.append(chips);
   };
@@ -1655,7 +1655,7 @@
       }
       const body = el('div', { class: 'spot', style: `--tc:${tc}` },
         el('div', { class: 'halo' }), el('div', { class: 'ring' }), el('div', { class: 'rdot' }),
-        el('div', { class: 'pmascot' }, mascotImg(t.symbol)),
+        el('div', { class: 'pmascot' }, mascotImg(t)),
         el('div', { class: 'pname' }, t.name),
         el('div', { class: 'pscore' }, String(score)),
         el('div', { class: 'plabel' }, STR.points),
@@ -1672,7 +1672,7 @@
     const rows = el('div', { class: 'rows' });
     rank.forEach(({ t, score }, k) => {
       const r = el('div', { class: 'row' + (k === 0 ? ' win' : ''), style: `--tc:${teamColor(t)}` },
-        el('div', { class: 'rank' }, String(k + 1)), el('div', { class: 'rm' }, mascotImg(t.symbol)),
+        el('div', { class: 'rank' }, String(k + 1)), el('div', { class: 'rm' }, mascotImg(t)),
         el('div', { class: 'rname' }, t.name), el('div', { class: 'rs' }, el('b', {}, String(score)), el('small', {}, STR.points)));
       if (animate) { r.classList.add('enter'); r.style.animationDelay = k * 120 + 'ms'; }
       rows.append(r);
@@ -1883,7 +1883,7 @@
     S.teams.forEach((t, i) => {
       const g = q.gained[i] || 0;
       chips.append(el('div', { class: 'qchip' + (q.answers[i] && !reveal ? ' done' : '') + (reveal && g > 0 ? ' won' : ''), 'data-t': i, style: `--tc:${teamColor(t)}` },
-        mascotImg(t.symbol), el('span', {}, t.name),
+        mascotImg(t), el('span', {}, t.name),
         reveal ? el('b', {}, g > 0 ? '+' + g : '0') : el('u', {}, '✓'),
         reveal ? el('small', {}, String(q.scores[i] || 0)) : null));
     });
