@@ -82,6 +82,8 @@ window.CONFIG = {
     { emoji: '😮😯😮😯😮🐌⬇️☀️', title: 'Karališka erdvė – Iš lėto leidžiasi saulė', lyrics: 'O-o-o-o-o, iš lėto leidžiasi saulė', pairs: [[['😮😯😮😯😮', 'O-o-o-o-o'], ['🐌', 'iš lėto'], ['⬇️', 'leidžiasi'], ['☀️', 'saulė']]], mult: 1 },
   ],
   themes: ['Dideli užpakaliai | Twerk IT OUT', 'Pitagoras | Pita Beer Pong\'as', 'Emoji | EmojiMedia', 'Ho ho ho | Rėk Muč Pūstukas', '5 Klasės lygio | SkaičOK', 'Atmintis | Kalėdų eilutė', 'Vaidyba | Šarados MAX', 'Maistas | Šašlik Mašlik'], // "Theme | Game name": the leader picks a theme, then its game is played
+  quizPerSecond: 1, tilesPerSecond: 1, // points for every second left (quiz; a perfect Kalėdų eilutė row)
+  // All point values can also be changed on the host phone: Menu > Points for each game.
   quizBase: 20,                    // points for a correct answer; each full second left adds 1
   // Starting questions. You can change, add, reorder and delete them on the host phone
   // (Menu > Quiz questions). Types: choice, music, image, text. bonus = double points.

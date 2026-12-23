@@ -168,7 +168,7 @@
         a.download = `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
         alert('Backup downloaded. Keep the file safe and send it to Claude to store in the project.'); return;
       }
-      if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; learnAssets(S.quizQs); copyReady.then(() => { syncMusic(); answerNeeds(); }); mirrorQs(); skew = m.s.now - Date.now(); render(); }
+      if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; XG.points.apply(S.pts); learnAssets(S.quizQs); copyReady.then(() => { syncMusic(); answerNeeds(); }); mirrorQs(); skew = m.s.now - Date.now(); render(); }
       if (m.t === 'audAck') onAck(m);
       if (m.t === 'ping') skew = m.now - Date.now();
       if (m.t === 'denied') { app.replaceChildren(el('div', { class: 'body' }, 'The TV did not accept this link. Use the host link made together with the TV link.')); }
@@ -275,6 +275,7 @@
     if (local === 'setup') return setupEditor();
     if (local === 'emojisongs') return emojiEditor();
     if (local === 'charades') return charadesEditor();
+    if (local === 'points') return pointsEditor();
     if (local === 'emusic') return musicList();
     if (local === 'emusicedit') return musicEdit();
     if (local === 'quizlist') return quizList();
@@ -753,7 +754,7 @@
 
 
   function mathScreen() {
-    const M = S.math, pts = CONFIG.mathPts || 5;
+    const M = S.math, pts = CONFIG.mathPts ?? 5;
     const board = el('div', { class: 'body', style: 'margin-top:16px' }, S.teams.map((x, i) => `${x.name}: ${M.correct[i] || 0} right`).join(' · '));
     if (M.phase === 'intro') return screen({
       eyebrow: S.games[S.round] || '', title: 'All teams at once',
@@ -775,11 +776,11 @@
   }
 
   function tilesScreen() {
-    const T = S.tiles, N = T.seqs.length, pts = CONFIG.tilesPoints || 5, bonus = CONFIG.tilesBonus || 5;
+    const T = S.tiles, N = T.seqs.length, pts = CONFIG.tilesPoints ?? 5;
     const sentTxt = S.teams.map((x, i) => `${x.name}: ${T.sent[i] ? 'sent' : '…'}`).join(' · ');
     if (T.phase === 'intro') return screen({
       eyebrow: S.games[S.round] || '', title: `${N} rounds`,
-      body: `Rounds of ${T.seqs.map((s) => s.length).join(', ')} tiles. The TV shows them one by one, teams rebuild the order on their phones in ${T.dur} seconds. ${pts} points for each tile in the right place; a perfect row adds a bonus plus 1 point for every second left when it was sent (${Object.entries(CONFIG.tilesBonusByLen || {}).map(([k, v]) => `${k} tiles +${v}`).join(', ')}).`,
+      body: `Rounds of ${T.seqs.map((s) => s.length).join(', ')} tiles. The TV shows them one by one, teams rebuild the order on their phones in ${T.dur} seconds. ${pts} points for each tile in the right place; a perfect row adds a bonus plus ${CONFIG.tilesPerSecond} for every second left when it was sent (${Object.entries(CONFIG.tilesBonusByLen || {}).map(([k, v]) => `${k} tiles +${v}`).join(', ')}).`,
       primary: 'Start round 1', onPrimary: () => cmd('tilesNext'), upnext: 'Up next: the tiles appear on the TV',
     });
     if (T.phase === 'watch') return screen({ eyebrow: `Round ${T.r + 1} of ${N}`, title: 'Tiles are appearing', body: 'Everyone watches the TV.', primary: null, upnext: 'Nothing to press now' });
@@ -1043,9 +1044,52 @@
       secondary: 'Close', onSecondary: () => { local = null; render(true); }, upnext: S.rounds.length > S.round && S.round >= 0 ? 'The saved round is updated right away' : 'Added to the round when it is saved' });
   }
   let menuSub = null;
+  /* One screen with every game's scoring: what counts, the most a team can get, and editable values. */
+  let ptsDraft = null;
+  function pointsEditor() {
+    const d = ptsDraft || (ptsDraft = XG.points.values());
+    const quizMax = () => (S.quizQs || []).reduce((sum, q) => sum + (q.multi ? (q.corrects || []).length * d.multiRight : d.quizBase + Math.round((CONFIG.quizDuration || 20) * d.quizPerSecond)) * (q.bonus ? 2 : 1), 0);
+    const emojiMax = () => (S.emojiSongs || []).reduce((sum, x) => sum + d.emojiRight * (Number(x.mult) > 1 ? Number(x.mult) : 1), 0);
+    const lens = CONFIG.tilesLens || [];
+    const tilesMax = () => lens.reduce((sum, n) => sum + n * d.tilesPoints + (d['tb' + n] || 0) + Math.round(((CONFIG.tilesDur || 30) - 1) * d.tilesPerSecond), 0);
+    const hand = 'You give them. To balance: 200, 140, 80, 40 by place.';
+    const games = [
+      [CONFIG.quizName, quizMax, 'Faster answers earn more. The bonus question counts double.', [['Right answer', 'quizBase'], ['Per second left', 'quizPerSecond'], ['Multi: each right', 'multiRight'], ['Multi: wrong takes off', 'multiWrong']]],
+      ['Twerk IT OUT', null, hand],
+      ['Pita Beer Pong\'as', null, hand],
+      [CONFIG.emojiName, emojiMax, 'Some songs count 2 or 3 times.', [['Right answer', 'emojiRight'], ['Wrong takes off', 'emojiWrong']]],
+      [CONFIG.turnsName, null, hand],
+      [CONFIG.mathName, () => (CONFIG.mathQs || []).length * d.mathPts, `${CONFIG.mathDuration || 60} seconds. Max means all ${(CONFIG.mathQs || []).length} solved.`, [['Each right answer', 'mathPts']]],
+      [CONFIG.tilesName, tilesMax, `Rounds of ${lens.join(', ')} tiles. A full row adds a bonus and speed points.`, [['Each right tile', 'tilesPoints'], ['Full row, per second left', 'tilesPerSecond']].concat([...new Set(lens)].filter((n) => ('tb' + n) in d).map((n) => [`Full row of ${n}`, 'tb' + n]))],
+      [CONFIG.charadesName, () => d.charadesPoints + CONFIG.charadesMinutes * d.charadesPerMinute, `${CONFIG.charadesMinutes} minutes per team. Not guessed gets 0.`, [['Guessed', 'charadesPoints'], ['Per minute left', 'charadesPerMinute']]],
+      [CONFIG.eatName, () => Math.max(d.eat1, d.eat2, d.eat3, d.eat4), 'By finishing time. Unfinished gets 0.', [['1st place', 'eat1'], ['2nd place', 'eat2'], ['3rd place', 'eat3'], ['4th place', 'eat4']]],
+    ];
+    const v = el('div', { class: 'view pts' }, el('div', { class: 'eyebrow' }, 'Host control'), el('div', { class: 'title' }, 'Points'),
+      el('div', { class: 'body' }, 'Tap a number to change it. “Max” is the most one team can get.'));
+    const maxes = [];
+    games.forEach(([name, max, how, fields]) => {
+      const m = el('div', { class: 'pmax' });
+      const paint = () => { m.textContent = max ? `Max ${Math.round(max())}` : 'No limit'; };
+      paint(); maxes.push(paint);
+      const card = el('div', { class: 'card pcard' }, el('div', { class: 'phead' }, el('div', { class: 'pgame' }, name), m), el('div', { class: 'phow' }, how));
+      (fields || []).forEach(([label, k]) => {
+        const input = el('input', { class: 'pin', type: 'number', inputmode: 'decimal', min: '0', max: '999', step: /PerSecond/.test(k) ? '0.5' : '1', value: String(d[k]), 'aria-label': `${name}: ${label}` });
+        input.addEventListener('input', () => { d[k] = Math.min(999, Math.max(0, Number(input.value) || 0)); maxes.forEach((f) => f()); });
+        card.append(el('label', { class: 'pfield' }, el('span', {}, label), input));
+      });
+      v.append(card);
+    });
+    const done = () => { ptsDraft = null; local = 'menu'; render(true); };
+    v.append(el('div', { class: 'actions psave' }, el('button', { class: 'btn', onclick: () => { XG.points.apply(d); cmd('setPoints', { pts: d }); done(); } }, 'Save points')),
+      el('div', { class: 'actions' }, el('button', { class: 'link', onclick: () => { Object.assign(d, XG.points.balanced); render(true); } }, 'Fill in balanced points'),
+        el('button', { class: 'link', onclick: () => { XG.points.apply({}); ptsDraft = XG.points.values(); XG.points.apply(S.pts); render(true); } }, 'Fill in the original points'),
+        el('button', { class: 'link', onclick: done }, 'Back without saving')));
+    return v;
+  }
+
   function menu() {
     const go = (stage) => () => { cmd('goto', { stage }); local = null; menuSub = null; render(true); };
-    const open = (l) => () => { local = l; render(true); };
+    const open = (l) => () => { local = l; ptsDraft = null; render(true); };
     const grp = (label, sub, hint) => ['›  ' + label, () => { menuSub = sub; render(true); }, hint];
     const list = el('div', { class: 'list' });
     const add = (items) => items.filter(Boolean).forEach(([t, f]) => list.append(el('button', { onclick: f }, t)));
@@ -1081,6 +1125,7 @@
       if (S.teams.length) items.push(['Pause and show captain codes', () => { cmd('showCodes'); local = null; render(true); }], ['Captain codes on this phone', open('links')]);
       if (S.media && S.media.total) items.push([S.media.missing.length ? `⚠ Photo or song missing: ${S.media.missing.join(', ')}` : `✓ All ${S.media.total} photos and songs are ready`, open('quizlist'), S.media.missing.length ? 'Open the question and add it again' : 'Checked on this TV']);
       if (S.media && (S.media.short || []).length) items.push([`♪ Question ${S.media.short.join(', ')}: 30 s clip, repeats until Next. Tap to add the whole song`, open('quizlist')]);
+      items.push(['Points for each game', open('points'), 'See and change what every game is worth']);
       items.push([`Language: ${S.lang === 'en' ? 'English' : 'Lietuvių'}  (tap to switch)`, () => { cmd('setLang', { l: S.lang === 'en' ? 'lt' : 'en' }); }]);
       items.push(grp('Show on the TV', 'tv'), grp('Test a game', 'test'), grp('Set up', 'setup'), grp('Backup', 'backup'), grp('Careful', 'careful'));
     }

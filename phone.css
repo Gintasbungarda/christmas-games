@@ -251,3 +251,18 @@ select.qin option { color: #0B2A17; }
 .edone { width: 120px; height: 64px; background: var(--snow); color: #0B2A17; }
 .eundo { width: 104px; height: 52px; background: rgba(242, 239, 230, .1); color: #C9C3B4; }
 .edone:active { transform: scale(.96); }
+
+/* Host: points for each game */
+.view.pts { padding-bottom: 24px; }
+.view.pts > * { flex: none; }
+.pcard { margin-top: 16px; padding: 16px; }
+.phead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pgame { font: 400 22px/28px var(--serif); }
+.pmax { font: 500 13px/18px var(--sans); color: #C9A45C; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.phow { margin-top: 8px; font: 400 12px/18px var(--sans); color: rgba(242, 239, 230, .72); }
+.pfield { display: flex; align-items: center; gap: 8px; margin-top: 8px; font: 400 13px/18px var(--sans); color: rgba(242, 239, 230, .92); }
+.pfield span { flex: 1; }
+.pin { flex: none; width: 80px; height: 44px; border: 0; border-radius: 12px; background: rgba(242, 239, 230, .12); color: var(--snow); text-align: center; font: 400 24px/28px var(--serif); -moz-appearance: textfield; appearance: textfield; }
+.pin::-webkit-outer-spin-button, .pin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pin:focus { outline: 2px solid rgba(242, 239, 230, .5); }
+.view.pts > .psave { position: sticky; bottom: 0; z-index: 2; margin: 16px -32px 0; padding: 12px 32px; background: #06200F; }

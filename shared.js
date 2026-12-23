@@ -577,7 +577,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '91';
+  const VERSION = '92';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   // Reload once per version with a unique URL, so a cached page can't keep us on the old build (and never loops).
   function bust(ver) {
@@ -594,4 +594,22 @@ const XG = (() => {
   }
   return { TUNES, TUNE_LIST, VERSION, checkVersion, bust, LOCAL, DEMO, randomCode, createHost, createClient, sounds, unlockAudio, audio, $, $$, el, esc, qrSvg, hashParams,
     tileSvg, tileUrl, TILE_ORDER, spinPlan, SYMBOLS, COLORS, symbolImg, TEAM_DEFAULTS, defaultTeamName };
+})();
+
+/* Point values the host can edit. They live on the TV (S.pts) and are laid over the config.js defaults on every screen. */
+(function () {
+  const C = window.CONFIG;
+  const KEYS = ['quizBase', 'quizPerSecond', 'multiRight', 'multiWrong', 'emojiRight', 'emojiWrong', 'mathPts', 'tilesPoints', 'tilesPerSecond', 'tb3', 'tb4', 'tb5', 'tb6', 'tb8', 'charadesPoints', 'charadesPerMinute', 'eat1', 'eat2', 'eat3', 'eat4'];
+  const read = (k) => (/^tb/.test(k) ? (C.tilesBonusByLen || {})[k.slice(2)] : /^eat\d/.test(k) ? (C.eatPoints || [])[k.slice(3) - 1] : C[k]);
+  const write = (k, v) => { if (/^tb/.test(k)) C.tilesBonusByLen[k.slice(2)] = v; else if (/^eat\d/.test(k)) C.eatPoints[k.slice(3) - 1] = v; else C[k] = v; };
+  C.tilesBonusByLen = Object.assign({}, C.tilesBonusByLen); C.eatPoints = (C.eatPoints || []).slice();
+  const defaults = {}; KEYS.forEach((k) => { defaults[k] = Number(read(k)) || 0; });
+  // Only values that differ from config.js are kept, so a later change of the defaults still applies to the rest.
+  const clean = (p) => { const o = {}; KEYS.forEach((k) => { if (!p || p[k] === undefined || p[k] === '') return; const v = Math.round(Math.min(999, Math.max(0, Number(p[k]))) * 10) / 10; if (Number.isFinite(v) && v !== defaults[k]) o[k] = v; }); return o; };
+  XG.points = {
+    clean,
+    apply(over) { const o = clean(over); KEYS.forEach((k) => write(k, k in o ? o[k] : defaults[k])); },
+    values() { const o = {}; KEYS.forEach((k) => { o[k] = Number(read(k)) || 0; }); return o; },
+    balanced: { quizBase: 10, quizPerSecond: 0.5, multiRight: 5, multiWrong: 3, emojiRight: 20, emojiWrong: 10, mathPts: 10, tilesPoints: 3, tilesPerSecond: 0.5, tb3: 5, tb4: 8, tb5: 10, tb6: 12, tb8: 20, charadesPoints: 100, charadesPerMinute: 20, eat1: 200, eat2: 140, eat3: 80, eat4: 40 },
+  };
 })();

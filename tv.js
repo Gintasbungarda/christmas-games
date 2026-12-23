@@ -214,7 +214,7 @@
   async function makeBackup(have) { // have: song ids the phone already holds, so they are not sent again
     const audio = {};
     for (const Q of S.quizQs.concat(S.emojiSongs || [])) if (Q.aud && audioUrls[Q.aud] && !audio[Q.aud] && !(have || []).includes(Q.aud)) { try { audio[Q.aud] = b64(await (await fetch(audioUrls[Q.aud])).arrayBuffer()); } catch (e) {} }
-    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, charades: S.charades, charadesRev: S.charadesRev, emojiSongs: S.emojiSongs, themes: S.themes.map((n, i) => n + ' | ' + (S.themeGames[i] || n)), teamCount: S.teamCount };
+    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, charades: S.charades, charadesRev: S.charadesRev, pts: S.pts || {}, emojiSongs: S.emojiSongs, themes: S.themes.map((n, i) => n + ' | ' + (S.themeGames[i] || n)), teamCount: S.teamCount };
   }
   function restoreBackup(d) {
     if (!d || d.app !== 'christmas-games') return;
@@ -222,6 +222,7 @@
     const l = cleanQuiz(d.quizQs); if (l.length) S.quizQs = l;
     if (Array.isArray(d.players) && !S.draw) S.players = d.players.map((x) => String(x).trim()).filter(Boolean).slice(0, 40);
     if (Array.isArray(d.charades) && d.charades.length && (d.charadesRev || 0) >= CONFIG.charadesRev) S.charades = d.charades.map((x) => String(x).slice(0, 160)).slice(0, 20);
+    if (d.pts) { S.pts = XG.points.clean(d.pts); XG.points.apply(S.pts); }
     if (Array.isArray(d.emojiSongs) && d.emojiSongs.length) S.emojiSongs = d.emojiSongs.slice(0, 40);
     if (Array.isArray(d.themes) && d.themes.length) { const p = parseThemes(d.themes); S.themes = p.th; S.themeGames = p.gm; }
     if (Array.isArray(d.games) && !S.rounds.length) S.games = d.games.map((x) => String(x).trim()).filter(Boolean).slice(0, 30);
@@ -306,6 +307,7 @@
   let S;
   try { S = JSON.parse(localStorage.getItem(SAVE_KEY)) || freshState(); } catch (e) { S = freshState(); }
   if (!S || S.v !== 1) S = freshState();
+  XG.points.apply(S.pts);
   // Placeholder theme/game names from an older build are replaced by the real ones in config.js (once, before any theme game was played).
   if (Array.isArray(S.themes) && (S.themes.some((n) => /^Theme \d/.test(n)) || (S.themeGames || []).some((n) => /^Game \d/.test(n))) && (S.rounds || []).length <= 1) {
     const p = parseThemes(CONFIG.themes); S.themes = p.th; S.themeGames = p.gm;
@@ -512,6 +514,7 @@
       case 'react': react(m.kind); break;
       case 'turnNext': turnNext(); break;
       case 'turnPts': turnPts(m.i, m.d, m.v); break;
+      case 'setPoints': { S.pts = XG.points.clean(m.pts); XG.points.apply(S.pts); commit(); if (['clock', 'math', 'tiles'].includes(S.stage)) show(S.stage, false); break; }
       case 'setCharades': { if (!Array.isArray(m.list)) return; S.charades = m.list.map((x) => String(x || '').trim().slice(0, 160)).filter(Boolean).slice(0, 20); commit(); if (S.stage === 'clock') show('clock', false); break; }
       case 'clockNext': clockNext(m.mode); break;
       case 'clockBack': clockBack(); break;
@@ -561,7 +564,7 @@
       case 'undoRound':
         if (S.rounds.length) { S.rounds.pop(); S.round = S.rounds.length - 1; commit(); if (S.stage === 'results' || S.stage === 'standings') go('standings'); }
         break;
-      case 'reset': { const o = $('#codes'); if (o) o.remove(); } S = freshState(); zeroed = false; save(); show('countdown'); broadcast(); break;
+      case 'reset': { const o = $('#codes'); if (o) o.remove(); } const pts = S.pts; S = freshState(); S.pts = pts; zeroed = false; save(); show('countdown'); broadcast(); break;
     }
   }
   /* Captain codes overlay: pauses the game, shows every team's QR again */
@@ -1174,7 +1177,7 @@
 
 
   /* ---------------- SkaičOK: all teams solve the same sums at the same time ---------------- */
-  const mathPts = () => CONFIG.mathPts || 5;
+  const mathPts = () => CONFIG.mathPts ?? 5;
   const mathScores = () => S.teams.map((t, i) => ((S.math && S.math.correct[i]) || 0) * mathPts());
   const mathLeftMs = () => { const M = S.math; return Math.max(0, M.startAt + M.dur * 1000 - now()); };
   const mathQ = (i) => { const qs = CONFIG.mathQs || []; return qs[S.math.q[i] % qs.length]; };
@@ -1252,7 +1255,7 @@
   const tsz = (n) => Math.min(232, Math.floor((1728 - 32 * (n - 1)) / n));
   const tileEl = (k, cls) => el('div', { class: 'tl ' + (cls || ''), style: `background-image:${XG.tileUrl[PAL[k]]}` });
   function tilesLeftMs() { const T = S.tiles; return Math.max(0, T.startAt + T.dur * 1000 - now()); }
-  function tilesScoreRow(row, seq) { let ok = 0; seq.forEach((v, i) => { if (row && row[i] === v) ok++; }); return { ok, pts: ok * (CONFIG.tilesPoints || 5) + (ok === seq.length ? ((CONFIG.tilesBonusByLen || {})[seq.length] ?? CONFIG.tilesBonus ?? 0) : 0) }; }
+  function tilesScoreRow(row, seq) { let ok = 0; seq.forEach((v, i) => { if (row && row[i] === v) ok++; }); return { ok, pts: ok * (CONFIG.tilesPoints ?? 5) + (ok === seq.length ? ((CONFIG.tilesBonusByLen || {})[seq.length] ?? CONFIG.tilesBonus ?? 0) : 0) }; }
   function tilesView(ti) {
     const T = S.tiles;
     if (!T || S.stage !== 'tiles' || !S.teams[ti]) return null;
@@ -1290,7 +1293,7 @@
     const T = S.tiles;
     if (S.stage !== 'tiles' || !T || T.phase !== 'build') return;
     const seq = T.seqs[T.r];
-    S.teams.forEach((t, i) => { const sr = tilesScoreRow(T.sent[i], seq); const sp = sr.ok === seq.length && T.sentAt && T.sentAt[i] ? Math.max(0, Math.floor(T.dur - (T.sentAt[i] - T.startAt) / 1000)) : 0; const g = sr.pts + sp; T.gained[i] = g; T.scores[i] += g; });
+    S.teams.forEach((t, i) => { const sr = tilesScoreRow(T.sent[i], seq); const sp = sr.ok === seq.length && T.sentAt && T.sentAt[i] ? Math.round(Math.max(0, Math.floor(T.dur - (T.sentAt[i] - T.startAt) / 1000)) * (CONFIG.tilesPerSecond ?? 1)) : 0; const g = sr.pts + sp; T.gained[i] = g; T.scores[i] += g; });
     T.phase = 'reveal'; commit(); show('tiles', true); sounds.fanfare ? sounds.fanfare() : sounds.medium();
   }
   renderers.tiles = (sec, animate) => {
@@ -1572,10 +1575,10 @@
     if (S.stage !== 'emoji' || !E || E.phase !== 'buzzed') return;
     const ti = E.buzz;
     if (ok) {
-      const p = (CONFIG.emojiRight || 20) * emMult(); E.gained[ti] = (E.gained[ti] || 0) + p; E.scores[ti] += p;
+      const p = (CONFIG.emojiRight ?? 20) * emMult(); E.gained[ti] = (E.gained[ti] || 0) + p; E.scores[ti] += p;
       emojiReveal(ti); return;
     }
-    const p = (CONFIG.emojiWrong || 10) * emMult(); E.gained[ti] = (E.gained[ti] || 0) - p; E.scores[ti] -= p;
+    const p = (CONFIG.emojiWrong ?? 10) * emMult(); E.gained[ti] = (E.gained[ti] || 0) - p; E.scores[ti] -= p;
     E.out.push(ti); E.buzz = null; sounds.tick();
     if (E.out.length >= S.teams.length) { emojiReveal(null); return; }
     E.phase = 'play'; E.startAt = now() - (E.dur * 1000 - E.pausedLeft);
@@ -1614,14 +1617,14 @@
           return el('div', { class: 'lcard' + (on ? ' on' : '') + (isNew ? ' new' : '') }, el('div', { class: 'lem' }, em), el('div', { class: 'lw' }, on ? w : w.replace(/[^\s]/g, '·')));
         }))));
         const w = E.winner;
-        const winLine = el('div', { class: 'emline lwin' }, w != null ? `${S.teams[w].name} · +${(CONFIG.emojiRight || 20) * emMult()}` : STR.emojiNobody);
+        const winLine = el('div', { class: 'emline lwin' }, w != null ? `${S.teams[w].name} · +${(CONFIG.emojiRight ?? 20) * emMult()}` : STR.emojiNobody);
         sec.append(el('div', { class: 'qhead eyebrow' }, done ? STR.emojiWas : STR.emojiSong(E.idx + 1, n) + ' · ' + STR.emojiLyrics));
         if (done) sec.append(el('div', { class: 'ltitle' }, song.title));
         sec.append(rows, ...(done ? [winLine] : []));
         return;
       }
       const ly = song && song.lyrics ? song.lyrics : '';
-      const winLine = el('div', { class: 'emline' }, w != null ? `${S.teams[w].name} · +${(CONFIG.emojiRight || 20) * emMult()}` : STR.emojiNobody);
+      const winLine = el('div', { class: 'emline' }, w != null ? `${S.teams[w].name} · +${(CONFIG.emojiRight ?? 20) * emMult()}` : STR.emojiNobody);
       if (ly) sec.append(el('div', { class: 'emrev withly' }, el('div', { class: 'eyebrow' }, STR.emojiWas), el('div', { class: 'emtitle small' }, song.title), el('div', { class: 'emlyrics' + (ly.split('\n').length > 4 ? ' long' : '') }, ly), winLine));
       else sec.append(el('div', { class: 'emrev' }, el('div', { class: 'eyebrow' }, STR.emojiWas), el('div', { class: 'emtitle' }, song ? song.title : ''), winLine));
       return;
@@ -1811,7 +1814,7 @@
       if (Q.multi) {
         // Several right answers: +10 per right option ticked, -5 per wrong one, never below 0.
         let pts = 0;
-        if (a) a.a.forEach((k) => { pts += Q.corrects.includes(k) ? (CONFIG.multiRight || 10) : -(CONFIG.multiWrong || 5); });
+        if (a) a.a.forEach((k) => { pts += Q.corrects.includes(k) ? (CONFIG.multiRight ?? 10) : -(CONFIG.multiWrong ?? 5); });
         pts = Math.max(0, pts); if (Q.bonus) pts *= 2;
         q.gained[i] = pts; q.scores[i] += pts; return;
       }
@@ -1819,7 +1822,7 @@
       if (a) ok = Q.type === 'text' ? Q.answers.some((x) => normAns(x) === normAns(a.a)) : Q.type === 'order' ? a.a.every((v, i) => v === i) : Q.multi ? JSON.stringify(a.a) === JSON.stringify(Q.corrects) : a.a === Q.correct;
       if (ok) {
         const left = Math.min(CONFIG.quizDuration || 20, Math.max(0, Math.floor(q.dur - (a.at - q.startAt) / 1000)));
-        let pts = (CONFIG.quizBase || 20) + left;
+        let pts = (CONFIG.quizBase ?? 20) + Math.round(left * (CONFIG.quizPerSecond ?? 1));
         if (Q.bonus) pts *= 2;
         q.gained[i] = pts; q.scores[i] += pts;
       } else q.gained[i] = 0;
