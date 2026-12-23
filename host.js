@@ -342,7 +342,7 @@
     if (st === 'intro') {
       return screen({
         eyebrow: `Round ${S.round + 1} of ${S.games.length}`, title: S.games[S.round],
-        body: 'The round is under way. When it is decided, enter the scores.',
+        body: 'The round is under way. When it is decided, enter the scores.', extra: byHand(S.games[S.round]) ? [placeHint()] : [],
         primary: 'Enter results', onPrimary: () => { draft = S.teams.map(() => 0); local = 'scores'; render(true); },
         upnext: 'Up next: round results, then the overall standings',
       });
@@ -709,6 +709,9 @@
     return box;
   }
 
+  // Games with no built-in points get a small reminder of what to give each place.
+  const byHand = (name) => ![CONFIG.quizName, 'Quiz', CONFIG.emojiName, CONFIG.mathName, CONFIG.tilesName, CONFIG.charadesName, CONFIG.eatName].some((n) => String(n).toLowerCase() === String(name || '').toLowerCase());
+  const placeHint = () => el('div', { class: 'phint' }, XG.points.placeHint(S.teams.length));
   function scoreEntry() {
     const step = CONFIG.scoreStep || 5;
     const rows = el('div', { class: 'scores' });
@@ -726,7 +729,7 @@
     });
     const r = S.rounds.length > S.round ? S.round : S.round;
     return screen({
-      eyebrow: `Round ${r + 1} of ${S.games.length}`, title: 'Enter scores', extra: [rows],
+      eyebrow: `Round ${r + 1} of ${S.games.length}`, title: 'Enter scores', extra: [byHand(S.games[r]) ? placeHint() : null, rows],
       primary: 'Save results', onPrimary: () => { cmd('saveScores', { scores: draft }); local = null; render(true); },
       secondary: 'Cancel', onSecondary: () => { local = null; render(true); },
       upnext: `Tap + or − for ${step} points, or tap a number to type it`,
@@ -803,7 +806,7 @@
     const T = S.turns, game = S.games[S.round] || '';
     if (T.phase === 'intro') return screen({
       eyebrow: game, title: 'Everyone at once',
-      body: 'All teams play together. Add points to any team whenever they earn them.',
+      body: 'All teams play together. Add points to any team whenever they earn them.', extra: [placeHint()],
       primary: 'Start the game', onPrimary: () => cmd('turnNext'),
     });
     const rows = S.teams.map((t, i) => {
@@ -817,9 +820,9 @@
     });
     return screen({
       eyebrow: game, title: 'Add points',
-      extra: rows,
-      primary: 'End the game', onPrimary: () => { if (confirm('End the game and show the standings?')) cmd('turnNext'); },
-      upnext: 'Then: standings on the TV',
+      extra: [placeHint(), ...rows],
+      primary: 'End the game', onPrimary: () => { if (confirm('End the game and show the results?')) cmd('turnNext'); },
+      upnext: 'Then: results on the TV',
     });
   }
 
@@ -1052,7 +1055,7 @@
     const emojiMax = () => (S.emojiSongs || []).reduce((sum, x) => sum + d.emojiRight * (Number(x.mult) > 1 ? Number(x.mult) : 1), 0);
     const lens = CONFIG.tilesLens || [];
     const tilesMax = () => lens.reduce((sum, n) => sum + n * d.tilesPoints + (d['tb' + n] || 0) + Math.round(((CONFIG.tilesDur || 30) - 1) * d.tilesPerSecond), 0);
-    const hand = 'You give them. To balance: 200, 140, 80, 40 by place.';
+    const hand = 'You give them. ' + XG.points.placeHint(S.teams.length) + '.';
     const games = [
       [CONFIG.quizName, quizMax, 'Faster answers earn more. The bonus question counts double.', [['Right answer', 'quizBase'], ['Per second left', 'quizPerSecond'], ['Multi: each right', 'multiRight'], ['Multi: wrong takes off', 'multiWrong']]],
       ['Twerk IT OUT', null, hand],
@@ -1081,8 +1084,7 @@
     });
     const done = () => { ptsDraft = null; local = 'menu'; render(true); };
     v.append(el('div', { class: 'actions psave' }, el('button', { class: 'btn', onclick: () => { XG.points.apply(d); cmd('setPoints', { pts: d }); done(); } }, 'Save points')),
-      el('div', { class: 'actions' }, el('button', { class: 'link', onclick: () => { Object.assign(d, XG.points.balanced); render(true); } }, 'Fill in balanced points'),
-        el('button', { class: 'link', onclick: () => { XG.points.apply({}); ptsDraft = XG.points.values(); XG.points.apply(S.pts); render(true); } }, 'Fill in the original points'),
+      el('div', { class: 'actions' }, el('button', { class: 'link', onclick: () => { XG.points.apply({}); ptsDraft = XG.points.values(); XG.points.apply(S.pts); render(true); } }, 'Fill in the agreed points'),
         el('button', { class: 'link', onclick: done }, 'Back without saving')));
     return v;
   }

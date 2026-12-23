@@ -14,8 +14,8 @@ window.CONFIG = {
   quizName: '(Š)protmūšis',                // a game with exactly this name is played as the quiz
   quizDuration: 20,                // seconds per question
   quizMusicDuration: 40,
-  multiRight: 10,
-  multiWrong: 5,
+  multiRight: 5,
+  multiWrong: 3,
   quizBoardAfter: 5,
   emojiName: 'EmojiMedia',                 // a game with this name is played as the emoji-song round
   mathQs: [
@@ -60,8 +60,8 @@ window.CONFIG = {
     { q: '4 × 25 + 10', a: 110 },
     { q: '√49 + 3', a: 10 },
   ],
-  tilesName: 'Kalėdų eilutė', tilesLens: [3, 4, 5, 5, 6, 8], tilesWatchMs: 1500, tilesDur: 30, tilesPoints: 5, tilesBonus: 0, tilesBonusByLen: { 3: 10, 4: 15, 5: 20, 6: 25, 8: 40 },
-  mathName: 'SkaičOK', mathDuration: 60, mathPts: 5,
+  tilesName: 'Kalėdų eilutė', tilesLens: [3, 4, 5, 5, 6, 8], tilesWatchMs: 1500, tilesDur: 30, tilesPoints: 3, tilesBonus: 0, tilesBonusByLen: { 3: 5, 4: 8, 5: 10, 6: 12, 8: 20 },
+  mathName: 'SkaičOK', mathDuration: 60, mathPts: 10,
   turnsName: 'Rėk Muč Pūstukas',
   // Timed games: one turn per team.
   charadesName: 'Šarados MAX', charadesMinutes: 5, charadesPoints: 100, charadesPerMinute: 20,
@@ -82,9 +82,9 @@ window.CONFIG = {
     { emoji: '😮😯😮😯😮🐌⬇️☀️', title: 'Karališka erdvė – Iš lėto leidžiasi saulė', lyrics: 'O-o-o-o-o, iš lėto leidžiasi saulė', pairs: [[['😮😯😮😯😮', 'O-o-o-o-o'], ['🐌', 'iš lėto'], ['⬇️', 'leidžiasi'], ['☀️', 'saulė']]], mult: 1 },
   ],
   themes: ['Dideli užpakaliai | Twerk IT OUT', 'Pitagoras | Pita Beer Pong\'as', 'Emoji | EmojiMedia', 'Ho ho ho | Rėk Muč Pūstukas', '5 Klasės lygio | SkaičOK', 'Atmintis | Kalėdų eilutė', 'Vaidyba | Šarados MAX', 'Maistas | Šašlik Mašlik'], // "Theme | Game name": the leader picks a theme, then its game is played
-  quizPerSecond: 1, tilesPerSecond: 1, // points for every second left (quiz; a perfect Kalėdų eilutė row)
+  quizPerSecond: 0.5, tilesPerSecond: 0.5, // points for every second left (quiz; a perfect Kalėdų eilutė row)
   // All point values can also be changed on the host phone: Menu > Points for each game.
-  quizBase: 20,                    // points for a correct answer; each full second left adds 1
+  quizBase: 10,                    // points for a correct answer, plus quizPerSecond for each full second left
   // Starting questions. You can change, add, reorder and delete them on the host phone
   // (Menu > Quiz questions). Types: choice, music, image, text. bonus = double points.
   quiz: [

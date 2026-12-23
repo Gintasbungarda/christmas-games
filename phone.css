@@ -266,3 +266,6 @@ select.qin option { color: #0B2A17; }
 .pin::-webkit-outer-spin-button, .pin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .pin:focus { outline: 2px solid rgba(242, 239, 230, .5); }
 .view.pts > .psave { position: sticky; bottom: 0; z-index: 2; margin: 16px -32px 0; padding: 12px 32px; background: #06200F; }
+
+/* Host: suggested points by place */
+.phint { margin-top: 12px; font: 400 12px/18px var(--sans); color: #C9A45C; font-variant-numeric: tabular-nums; }

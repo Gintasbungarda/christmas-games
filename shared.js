@@ -577,7 +577,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '92';
+  const VERSION = '93';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   // Reload once per version with a unique URL, so a cached page can't keep us on the old build (and never loops).
   function bust(ver) {
@@ -609,7 +609,8 @@ const XG = (() => {
   XG.points = {
     clean,
     apply(over) { const o = clean(over); KEYS.forEach((k) => write(k, k in o ? o[k] : defaults[k])); },
+    // For games the host scores by hand: what to give each place so every game weighs about the same.
+    placeHint(teams) { return 'Suggested: ' + ['1st 200', '2nd 140', '3rd 80', '4th 40'].slice(0, teams || 4).join(' · '); },
     values() { const o = {}; KEYS.forEach((k) => { o[k] = Number(read(k)) || 0; }); return o; },
-    balanced: { quizBase: 10, quizPerSecond: 0.5, multiRight: 5, multiWrong: 3, emojiRight: 20, emojiWrong: 10, mathPts: 10, tilesPoints: 3, tilesPerSecond: 0.5, tb3: 5, tb4: 8, tb5: 10, tb6: 12, tb8: 20, charadesPoints: 100, charadesPerMinute: 20, eat1: 200, eat2: 140, eat3: 80, eat4: 40 },
   };
 })();
