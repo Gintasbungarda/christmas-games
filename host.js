@@ -831,6 +831,12 @@
     const taskText = !eat && (S.charades || [])[C.idx];
     const task = () => (taskText ? el('div', { class: 'card', style: 'margin-top:16px' }, el('div', { class: 'eyebrow' }, 'Their task'), el('div', { class: 'title', style: 'font-size:24px;line-height:32px' }, taskText)) : null);
     const redo = () => el('button', { class: 'link', onclick: () => { if (confirm(`Throw away this time and start ${t.name} again?`)) cmd('clockRedo'); } }, 'Start this team again');
+    if (C.phase === 'intro' && eat) return screen({
+      eyebrow: game, title: 'How are you playing?', body: `The fastest team gets ${CONFIG.eatPoints.join(', ')} points.`,
+      primary: 'All teams at once', onPrimary: () => cmd('clockNext', { mode: 'all' }),
+      secondary: 'One team at a time', onSecondary: () => cmd('clockNext', { mode: 'turns' }),
+    });
+    if (C.mode === 'all') return allAtOnce(C, game, fmt);
     if (C.phase === 'intro') return screen({
       eyebrow: game, title: `${n} teams, one turn each`,
       body: eat ? `Start the clock, then press Done when the team finishes. Fastest gets ${CONFIG.eatPoints.join(', ')} points.` : `${CONFIG.charadesMinutes} minutes per team. Correct answer: ${CONFIG.charadesPoints} points plus ${CONFIG.charadesPerMinute} for every minute left.`,
@@ -838,7 +844,7 @@
     });
     if (C.phase === 'ready') return screen({
       eyebrow, title: t.name, body: 'Press Start when they are ready. The clock starts on the TV.', extra: [task()].filter(Boolean),
-      primary: 'Start the clock', onPrimary: () => cmd('clockStart'), upnext: eat ? 'Then press Done when they finish' : 'Then press Correct answer when they guess',
+      primary: 'Start the clock', onPrimary: () => cmd('clockStart'), secondary: eat && !C.res.length ? 'Change how to play' : null, onSecondary: () => cmd('clockBack'), upnext: eat ? 'Then press Done when they finish' : 'Then press Correct answer when they guess',
     });
     if (C.phase === 'run') {
       const val = el('div', { class: 'title', style: 'text-align:center;font-size:88px;line-height:104px;margin-top:24px;font-variant-numeric:tabular-nums' });
@@ -864,6 +870,31 @@
       });
     }
     return screen({ eyebrow: game, title: 'Results are on the TV', body: 'Let everyone look, then continue.', primary: 'Show standings', onPrimary: () => cmd('clockNext'), upnext: 'Up next: round results and standings' });
+  }
+
+  function allAtOnce(C, game, fmt) {
+    if (C.phase === 'ready') return screen({
+      eyebrow: game, title: 'All teams at once', body: 'Press Start when everyone is ready. The clock starts on the TV.',
+      primary: 'Start the clock', onPrimary: () => cmd('clockStart'), secondary: 'Change how to play', onSecondary: () => cmd('clockBack'), upnext: 'Then press Done for each team as it finishes',
+    });
+    const tenth = (ms) => `${fmt(ms, true)}.${Math.floor(ms / 100) % 10}`;
+    const val = el('div', { class: 'etimer' });
+    const paint = () => { val.textContent = fmt(C.phase === 'done' ? Math.max(...C.res.map((o) => o.ms)) : Math.max(0, (S.codes || tvNow()) - C.startAt), true); };
+    paint(); if (C.phase === 'run') clockTimer = setInterval(paint, 200);
+    const rows = S.teams.map((x, i) => {
+      const o = C.res[i];
+      return el('div', { class: 'rrow erow', style: `--tc:${COLORS[x.color].hex}` },
+        el('img', { src: XG.symbolImg(x.symbol, x.color), alt: '' }),
+        el('div', { class: 'ename' }, el('span', {}, x.name), o ? el('b', {}, tenth(o.ms)) : null),
+        o ? el('button', { class: 'eundo', 'aria-label': `Undo ${x.name}`, onclick: () => cmd('clockUndo', { i }) }, 'Undo')
+          : el('button', { class: 'edone', 'aria-label': `Done ${x.name}`, onclick: () => { cmd('clockStop', { ok: true, i }); if (navigator.vibrate) navigator.vibrate(30); } }, 'Done'));
+    });
+    const left = S.teams.filter((x, i) => !C.res[i]).length;
+    return screen({
+      eyebrow: game, extra: [val, ...rows],
+      primary: 'Show the results', onPrimary: () => { if (left && !confirm(`${left === 1 ? '1 team has' : left + ' teams have'} not finished and will get 0. Show the results?`)) return; cmd('clockNext'); },
+      upnext: left ? 'Unfinished teams get 0' : 'Up next: round results and standings',
+    });
   }
 
   function emojiScreen() {

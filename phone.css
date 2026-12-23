@@ -241,3 +241,13 @@ select.qin option { color: #0B2A17; }
 .topbar .react.boo { background: rgba(198, 43, 29, .22); box-shadow: inset 0 0 0 1.5px #C62B1D; }
 .topbar .react:active { transform: scale(.92); }
 .topbar { height: 44px; }
+/* eating host, all teams at once */
+.etimer { text-align: center; font: 400 64px/72px var(--serif); font-variant-numeric: tabular-nums; }
+.rrow.erow { display: flex; align-items: center; gap: 12px; min-height: 88px; }
+.erow img { width: 48px; height: 48px; object-fit: contain; flex: none; }
+.ename { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; font: 500 15px/20px var(--sans); }
+.ename b { font: 400 32px/36px var(--serif); color: #C9A45C; font-variant-numeric: tabular-nums; }
+.edone, .eundo { flex: none; border: 0; border-radius: 32px; font: 500 17px/22px var(--sans); touch-action: manipulation; }
+.edone { width: 120px; height: 64px; background: var(--snow); color: #0B2A17; }
+.eundo { width: 104px; height: 52px; background: rgba(242, 239, 230, .1); color: #C9C3B4; }
+.edone:active { transform: scale(.96); }

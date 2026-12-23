@@ -417,3 +417,13 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .qchips .qchip img, .emchips .emchip img, .screen[data-s='clock'] .emchips.tight .emchip img { width: 88px; height: 88px; padding: 8px; box-sizing: border-box; border-radius: 50%; background: rgba(242, 239, 230, .16); object-fit: contain; flex: none; margin: 0; }
 .qchips .qchip b { font-size: 24px; }
 .emchips { gap: 16px; } .emchips .emchip { letter-spacing: 0; }
+/* eating, all teams at once (Figma, section 12) */
+.ctime.all { top: 248px; font-size: 240px; line-height: 280px; }
+.ecards { position: absolute; left: 96px; right: 96px; top: 576px; height: 432px; display: flex; gap: 32px; justify-content: center; }
+.ecards .rcard { padding: 24px 8px 16px; }
+.ecards .rcard img { height: 128px; }
+.ecards .rname { margin-top: 16px; }
+.etime { margin-top: 4px; font: 400 96px/108px var(--serif); font-variant-numeric: tabular-nums; }
+.rcard.lead .etime { color: #C9A45C; }
+.eplace, .ewait { font: 300 32px/40px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #C9C3B4; }
+.ewait { margin-top: 32px; }

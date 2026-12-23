@@ -122,6 +122,7 @@ window.STR = {
   mathDone: 'Time is up!',
   turnsAll: 'All teams play at once',
   charadesIntro: (m, base, per) => `${m} minutes per team · ${base} + ${per} for every minute left`,
+  eating: 'Eating…',
   eatIntro: (list) => `One turn for each team · fastest gets ${list}`,
   clockNow: (p) => `+${p} if you guess now`,
   clockGuessed: (t) => `Guessed in ${t}`,

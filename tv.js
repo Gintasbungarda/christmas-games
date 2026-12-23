@@ -513,10 +513,11 @@
       case 'turnNext': turnNext(); break;
       case 'turnPts': turnPts(m.i, m.d, m.v); break;
       case 'setCharades': { if (!Array.isArray(m.list)) return; S.charades = m.list.map((x) => String(x || '').trim().slice(0, 160)).filter(Boolean).slice(0, 20); commit(); if (S.stage === 'clock') show('clock', false); break; }
-      case 'clockNext': clockNext(); break;
+      case 'clockNext': clockNext(m.mode); break;
+      case 'clockBack': clockBack(); break;
       case 'clockStart': clockStart(); break;
-      case 'clockStop': clockStop(!!m.ok); break;
-      case 'clockUndo': clockUndo(); break;
+      case 'clockStop': clockStop(!!m.ok, m.i); break;
+      case 'clockUndo': clockUndo(m.i); break;
       case 'clockRedo': clockRedo(); break;
       case 'emojiNext': emojiNext(); break;
       case 'emojiJudge': emojiJudge(!!m.ok); break;
@@ -1413,10 +1414,11 @@
     go('clock', { cascade: true });
   }
   const clockOn = (phase) => S.stage === 'clock' && S.clock && !S.codes && (!phase || S.clock.phase === phase);
-  function clockNext() {
+  function clockNext(mode) {
     if (!clockOn()) return;
     const C = S.clock;
-    if (C.phase === 'intro') C.phase = 'ready';
+    if (C.phase === 'intro') { C.mode = C.kind === 'eat' && mode === 'all' ? 'all' : 'turns'; C.res = []; C.idx = 0; C.phase = 'ready'; }
+    else if (C.mode === 'all') { if (C.phase !== 'run' && C.phase !== 'done') return; saveScores(clockScores()); return; }
     else if (C.phase === 'done' && C.idx + 1 < S.teams.length) { C.idx++; C.phase = 'ready'; }
     else if (C.phase === 'done' || C.phase === 'board') { saveScores(clockScores()); return; } // 'board' only exists in a game saved by v75
     else return;
@@ -1427,15 +1429,26 @@
     S.clock.phase = 'run'; S.clock.startAt = now();
     commit(); show('clock', false); sounds.medium();
   }
-  function clockStop(ok) {
+  function clockBack() { // wrong way of playing picked: back to the choice, before anyone has a time
+    if (!clockOn('ready') || S.clock.res.some(Boolean)) return;
+    S.clock.phase = 'intro'; commit(); show('clock', false);
+  }
+  function clockStop(ok, i) {
     if (!clockOn('run')) return;
     const C = S.clock;
+    if (C.mode === 'all') { // one Done per team, the clock runs until the last one
+      if (!(i >= 0 && i < S.teams.length) || C.res[i]) return;
+      C.res[i] = { ms: Math.max(0, now() - C.startAt), ok: true };
+      if (S.teams.every((t, k) => C.res[k])) C.phase = 'done';
+      commit(); show('clock', false); sounds.medium(); return;
+    }
     C.res[C.idx] = { ms: Math.max(0, now() - C.startAt), ok };
     C.phase = 'done';
     commit(); show('clock', true);
     if (ok) sounds.medium(); else sounds.softBell();
   }
-  function clockUndo() { // pressed by mistake: the time carries on as if nothing happened
+  function clockUndo(i) { // pressed by mistake: the time carries on as if nothing happened
+    if (S.clock && S.clock.mode === 'all') { const C = S.clock; if (!clockOn() || !C.res[i]) return; C.res[i] = null; C.phase = 'run'; commit(); show('clock', false); return; }
     if (!clockOn('done')) return;
     const C = S.clock; C.res[C.idx] = null; C.phase = 'run';
     commit(); show('clock', false);
@@ -1464,7 +1477,7 @@
     const game = S.games[S.round] || '', sy = symbolFor(game), list = CONFIG.eatPoints.join(' · ');
     if (C.phase === 'intro') {
       const h = el('div', { class: 'headline' }, game);
-      const cap = C.kind === 'eat' ? STR.eatIntro(list) : STR.charadesIntro(CONFIG.charadesMinutes, CONFIG.charadesPoints, CONFIG.charadesPerMinute);
+      const cap = C.kind === 'eat' ? STR.clockFastest(list) : STR.charadesIntro(CONFIG.charadesMinutes, CONFIG.charadesPoints, CONFIG.charadesPerMinute);
       const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.roundOf(S.round + 1, S.games.length)), h, el('div', { class: 'caption' }, cap));
       if (sy) sec.append(el('img', { class: 'gsym', src: sy, alt: '' }));
       sec.append(msg, strip(12)); fitHeadline(h);
@@ -1472,6 +1485,20 @@
       return;
     }
     if (sy) sec.append(el('img', { class: 'gsym wm', src: sy, alt: '' }));
+    if (C.mode === 'all') {
+      const sc = clockScores();
+      const clock = el('div', { class: 'ctime all' });
+      if (C.phase === 'done') { clock.classList.add('gold'); digits(clock, mmss(Math.max(...C.res.map((o) => o.ms)), true)); } else digits(clock, mmss(C.phase === 'run' ? clockMs() : 0, true));
+      const cards = el('div', { class: 'ecards' }, ...S.teams.map((x, i) => {
+        const o = C.res[i], place = o ? 1 + C.res.filter((p) => p && eatTenths(p.ms) < eatTenths(o.ms)).length : 0;
+        return el('div', { class: 'rcard' + (place === 1 ? ' lead' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x), el('div', { class: 'rname' }, x.name),
+          o ? el('div', { class: 'etime' }, precise(o.ms)) : el('div', { class: 'ewait' }, C.phase === 'run' ? STR.eating : STR.mathReady),
+          o ? el('div', { class: 'eplace' }, STR.place(place)) : null);
+      }));
+      const head = heading(STR.turnsAll, game); head.style.top = '64px';
+      sec.append(head, clock, cards);
+      return;
+    }
     const t = S.teams[C.idx], r = C.res[C.idx], eat = C.kind === 'eat';
     const done = C.phase === 'done';
     let head = `${game} · ${STR.turnOf(C.idx + 1, S.teams.length)}`, big = null, note = '';
