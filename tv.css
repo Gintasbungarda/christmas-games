@@ -374,3 +374,11 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .ctask.long { font-size: 72px; line-height: 88px; }
 .cpts { position: absolute; left: 0; right: 0; top: 704px; text-align: center; font: 400 104px/112px var(--serif); color: #C9A45C; }
 .cnote.low { top: 832px; font-size: 32px; line-height: 48px; }
+.scanlbl { white-space: normal; text-align: center; width: 372px; flex: none; letter-spacing: .02em; line-height: 28px; text-wrap: balance; }
+.qchips { gap: 16px; }
+.qchip { flex: 0 1 auto; min-width: 0; min-height: 80px; white-space: normal; }
+.qchip span { line-height: 32px; }
+.qchip b, .qchip small { white-space: nowrap; }
+.screen[data-s='turns'] .emchips.tight { left: 96px; right: 96px; width: auto; transform: none; gap: 16px; }
+.screen[data-s='turns'] .emchips.tight .emchip { flex: 1 1 0; min-width: 0; min-height: 80px; gap: 12px; padding: 0 20px 0 8px; font-size: 28px; line-height: 32px; letter-spacing: 0; }
+.mcnt { font-size: 28px; line-height: 36px; text-align: center; min-height: 72px; }

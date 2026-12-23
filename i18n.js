@@ -14,6 +14,12 @@
     "Waiting for the old TV tab to close…": "Laukiama, kol užsidarys senas TV langas…",
     "Reconnecting…": "Jungiamasi iš naujo…",
     "Team": "Komanda",
+    "{ {n} → {t} }": "{ {n} → {t} }",
+    "{ REMEMBER THE ORDER }": "{ ATSIMINKITE EILĖS TVARKĄ }",
+    "{ REBUILD THE ROW ON YOUR PHONES }": "{ SUDĖKITE EILUTĘ SAVO TELEFONUOSE }",
+    "{n} correct answers": "Teisingi atsakymai: {n}",
+    "Sky": "Žydra",
+    "Ember": "Oranžinė",
     "You're all set": "Viskas paruošta",
     "{m} minutes per team": "{m} min. kiekvienai komandai",
     "{a} + {b} for every minute left": "{a} + {b} už kiekvieną likusią minutę",
@@ -35,7 +41,8 @@
   Object.keys(DATA).forEach((en) => {
     const k = norm(en);
     if (/\{\w+\}/.test(k)) {
-      const names = []; const src = k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (m, n) => { names.push(n); return '(.+?)'; });
+      const names = []; let src = k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (m, n) => { names.push(n); return '(.+?)'; });
+      if (k === 'Team {label}') src = 'Team (Fish|Tree|Star|Goat|Pig|Stocking|[A-D])';
       pats.push({ re: new RegExp('^' + src.replace(/\{/g, '\\{').replace(/\}/g, '\\}') + '$'), names, out: DATA[en] });
     } else exact.set(k, DATA[en]);
   });

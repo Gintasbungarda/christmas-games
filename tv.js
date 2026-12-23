@@ -550,7 +550,7 @@
     S.teams.forEach((t, i) => {
       const slot = el('div', { class: 'slotbox' }, el('div', { class: 'qr', html: XG.qrSvg(captainUrl(i)) }), el('div', { class: 'scanlbl' }, STR.scanToReconnect));
       const c = teamCard(t, i, { after: [slot] });
-      c.style.height = '640px';
+      c.style.height = '672px';
       row.append(c);
     });
     sec.append(heading(STR.paused, STR.captainCodes), row, foot(STR.pausedFoot));
@@ -1353,7 +1353,7 @@
       el('div', { class: 'tnname', style: `color:${teamColor(t)}` }, t.name),
       el('div', { class: 'tncap caption' }, STR.turnTeamOf(mine, CONFIG.turnsPerTeam || 3)),
       el('div', { class: 'tnpts' }, (p > 0 ? '+' : '') + p),
-      el('div', { class: 'emchips' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === ti ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x.symbol), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, String(tot[i]))))));
+      el('div', { class: 'emchips tight' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === ti ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x.symbol), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, String(tot[i]))))));
     if (animate) sec.querySelector('.tnname').animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
   };
 
