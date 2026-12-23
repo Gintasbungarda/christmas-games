@@ -234,3 +234,10 @@ select.qin option { color: #0B2A17; }
 .rstep { min-height: 48px; border: 0; border-radius: 26px; background: rgba(242, 239, 230, .1); color: var(--snow); font: 500 18px/24px var(--sans); touch-action: manipulation; }
 .rstep.up { background: rgba(242, 239, 230, .2); }
 .rstep:active { transform: scale(.96); }
+/* host header: applause and boo */
+.topbar .reacts { display: flex; gap: 8px; margin-right: auto; margin-left: 16px; }
+.topbar .react { width: 48px; height: 44px; padding: 0; border-radius: 22px; font-size: 22px; line-height: 40px; touch-action: manipulation; }
+.topbar .react.clap { background: rgba(201, 164, 92, .22); box-shadow: inset 0 0 0 1.5px #C9A45C; }
+.topbar .react.boo { background: rgba(198, 43, 29, .22); box-shadow: inset 0 0 0 1.5px #C62B1D; }
+.topbar .react:active { transform: scale(.92); }
+.topbar { height: 44px; }

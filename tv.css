@@ -400,3 +400,13 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .rpts { margin-top: auto; font: 400 200px/220px var(--serif); color: var(--snow); font-variant-numeric: tabular-nums; }
 .rcard.lead { background: rgba(201, 164, 92, .14); box-shadow: inset 0 0 0 5px #C9A45C; }
 .rcard.lead .rpts { color: #C9A45C; }
+/* applause / boo pop-up (Figma, section 11) */
+#react { position: absolute; inset: 0; z-index: 8; background: rgba(2, 15, 7, .78); pointer-events: none; }
+#react.hidden { display: none; }
+.rx-card { position: absolute; left: 256px; top: 220px; width: 1408px; height: 640px; border-radius: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 48px; }
+.rx-card.clap { background: linear-gradient(180deg, #2A6B3E, #03170B); box-shadow: inset 0 0 0 5px #C9A45C; }
+.rx-card.boo { background: linear-gradient(180deg, #4A1710, #03170B); box-shadow: inset 0 0 0 5px #C62B1D; }
+.rx-emoji { display: flex; gap: 48px; font-size: 176px; line-height: 216px; }
+.rx-emoji span { display: inline-block; }
+.rx-text { font: 400 176px/208px var(--serif); color: var(--snow); }
+.rx-card.boo .rx-text { font-size: 200px; }

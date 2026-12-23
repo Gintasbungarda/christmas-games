@@ -157,7 +157,8 @@
       online = st === 'online';
       const c = $('#conn');
       c.classList.toggle('on', online);
-      c.lastChild.textContent = online ? 'TV connected' : st === 'notv' ? 'Looking for the TV…' : 'Connecting…';
+      c.lastChild.textContent = online ? 'TV' : st === 'notv' ? 'No TV' : '…';
+      c.title = online ? 'TV connected' : 'Connecting to the TV';
     },
     onOpen() { client.send({ t: 'hello', role: 'host', key: KEY }); },
     onMessage(m) {
@@ -182,6 +183,11 @@
     let tries = 0;
     const iv = setInterval(() => { if (client.sendQuiet(msg)) clearInterval(iv); else if (++tries > 100) { clearInterval(iv); alert('Not saved: no connection to the TV. Please try again.'); } }, 300);
   };
+  // applause and boo: shown with their sound on the TV, from any screen
+  [['clapBtn', 'clap'], ['booBtn', 'boo']].forEach(([id, kind]) => $('#' + id).addEventListener('click', () => {
+    if (!online) return alert('No connection to the TV yet.');
+    cmd('react', { kind });
+  }));
   if ($('#penBtn')) $('#penBtn').addEventListener('click', () => { if (!S || !S.teams || !S.teams.length) return alert('No teams yet.'); local = local === 'adjust' ? null : 'adjust'; render(true); });
   $('#menuBtn').addEventListener('click', () => { menuSub = null; local = local === 'menu' ? null : 'menu'; render(true); });
 

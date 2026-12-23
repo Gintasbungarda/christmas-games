@@ -455,6 +455,26 @@
 
   function commit() { settleImgs(); S.seq++; save(); broadcast(); }
 
+  /* ---------------- applause / boo pop-up ---------------- */
+  const REACTS = {
+    clap: { emoji: '👏', text: 'Aplodismentai!', src: 'assets/applause.mp3', ms: 6000 },
+    boo: { emoji: '👎', text: 'Booooooo…', src: 'assets/boo.mp3', ms: 5000 },
+  };
+  Object.values(REACTS).forEach((r) => { r.audio = new Audio(`${r.src}?v=${XG.VERSION}`); r.audio.preload = 'auto'; });
+  let reactTimer = 0;
+  function react(kind) {
+    const r = REACTS[kind], box = $('#react');
+    if (!r || !box) return;
+    clearTimeout(reactTimer);
+    Object.values(REACTS).forEach((x) => { x.audio.pause(); x.audio.currentTime = 0; });
+    const card = el('div', { class: 'rx-card ' + kind }, el('div', { class: 'rx-emoji' }, ...[0, 1, 2].map(() => el('span', {}, r.emoji))), el('div', { class: 'rx-text' }, r.text));
+    box.replaceChildren(card); box.classList.remove('hidden');
+    r.audio.play().catch(() => {});
+    card.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 350, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+    [...card.querySelectorAll('.rx-emoji span')].forEach((s, i) => s.animate(kind === 'clap' ? [{ transform: 'scale(1)' }, { transform: 'scale(1.18) rotate(-8deg)' }, { transform: 'scale(1)' }] : [{ transform: 'translateY(0)' }, { transform: 'translateY(20px)' }, { transform: 'translateY(0)' }], { duration: kind === 'clap' ? 420 : 900, delay: i * 120, iterations: Infinity }));
+    reactTimer = setTimeout(() => { box.classList.add('hidden'); box.replaceChildren(); }, r.ms);
+  }
+
   /* ---------------- commands ---------------- */
   function hostCmd(m) {
     switch (m.c) {
@@ -489,6 +509,7 @@
       case 'tilesNext': tilesNext(); break;
       case 'tilesEnd': tilesReveal(); break;
       case 'mathNext': mathNext(); break;
+      case 'react': react(m.kind); break;
       case 'turnNext': turnNext(); break;
       case 'turnPts': turnPts(m.i, m.d, m.v); break;
       case 'setCharades': { if (!Array.isArray(m.list)) return; S.charades = m.list.map((x) => String(x || '').trim().slice(0, 160)).filter(Boolean).slice(0, 20); commit(); if (S.stage === 'clock') show('clock', false); break; }
