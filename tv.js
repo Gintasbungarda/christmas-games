@@ -636,7 +636,7 @@
     clearTimeout(autoTimer);
     S.stage = stageName;
     commit();
-    if (opt.cascade) cascade(() => show(stageName, true), stripFor(stageName));
+    if (opt.cascade) cascade(() => show(S.stage, true), stripFor(stageName)); // S.stage: the host may have moved on while the tiles were falling
     else show(stageName, true);
     if (stageName === 'gameon') autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'gameon') go('roster'); }, 7000);
   }
