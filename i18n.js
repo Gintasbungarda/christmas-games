@@ -14,6 +14,21 @@
     "Waiting for the old TV tab to close…": "Laukiama, kol užsidarys senas TV langas…",
     "Reconnecting…": "Jungiamasi iš naujo…",
     "Team": "Komanda",
+    "You're all set": "Viskas paruošta",
+    "{m} minutes per team": "{m} min. kiekvienai komandai",
+    "{a} + {b} for every minute left": "{a} + {b} už kiekvieną likusią minutę",
+    "One turn for each team": "Po vieną kartą kiekvienai komandai",
+    "fastest gets {list}": "greičiausia gauna {list}",
+    "+{p} if you guess now": "+{p}, jei atspėsite dabar",
+    "Guessed in {t}": "Atspėta per {t}",
+    "Not guessed": "Neatspėta",
+    "{a} for the answer": "{a} už atsakymą",
+    "{b} for the time": "{b} už laiką",
+    "Fastest team gets {list}": "Greičiausia komanda gauna {list}",
+    "Finished!": "Baigta!",
+    "Did not finish": "Nebaigė",
+    "Results": "Rezultatai",
+    "points": "taškai",
   });
   const exact = new Map(), pats = [];
   const norm = (s) => s.replace(/\u2019/g, "'").replace(/\u2011/g, '-');

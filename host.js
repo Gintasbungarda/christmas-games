@@ -318,6 +318,7 @@
     if (st === 'quiz') return quizScreen();
     if (st === 'emoji' && S.emoji) return emojiScreen();
     if (st === 'turns' && S.turns) return turnsScreen();
+    if (st === 'clock' && S.clock) return clockScreen();
     if (st === 'math' && S.math) return mathScreen();
     if (st === 'tiles' && S.tiles) return tilesScreen();
     if (st === 'captains') {
@@ -814,6 +815,48 @@
       primary: last ? 'End the game' : `Next team: ${nxt}`, onPrimary: () => { if (last && !confirm('End the game and show the standings?')) return; cmd('turnNext'); },
       upnext: last ? 'Up next: round results and standings' : `Up next: ${nxt}`,
     });
+  }
+
+  let clockTimer = 0;
+  function clockScreen() {
+    clearInterval(clockTimer);
+    const C = S.clock, eat = C.kind === 'eat', n = S.teams.length, game = S.games[S.round] || '';
+    const t = S.teams[C.idx], r = C.res[C.idx], eyebrow = `${game} · team ${C.idx + 1} of ${n}`;
+    const fmt = (ms, up) => { const s = up ? Math.floor(ms / 1000) : Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const redo = () => el('button', { class: 'link', onclick: () => { if (confirm(`Throw away this time and start ${t.name} again?`)) cmd('clockRedo'); } }, 'Start this team again');
+    if (C.phase === 'intro') return screen({
+      eyebrow: game, title: `${n} teams, one turn each`,
+      body: eat ? `Start the clock, then press Done when the team finishes. Fastest gets ${CONFIG.eatPoints.join(', ')} points.` : `${CONFIG.charadesMinutes} minutes per team. Correct answer: ${CONFIG.charadesPoints} points plus ${CONFIG.charadesPerMinute} for every minute left.`,
+      primary: 'Show team 1', onPrimary: () => cmd('clockNext'), upnext: `Up next: ${S.teams[0].name}`,
+    });
+    if (C.phase === 'ready') return screen({
+      eyebrow, title: t.name, body: 'Press Start when they are ready. The clock starts on the TV.',
+      primary: 'Start the clock', onPrimary: () => cmd('clockStart'), upnext: eat ? 'Then press Done when they finish' : 'Then press Correct answer when they guess',
+    });
+    if (C.phase === 'run') {
+      const val = el('div', { class: 'title', style: 'text-align:center;font-size:88px;line-height:104px;margin-top:24px;font-variant-numeric:tabular-nums' });
+      const paint = () => { const ms = Math.max(0, (S.codes || tvNow()) - C.startAt); val.textContent = eat ? fmt(ms, true) : fmt(Math.max(0, CONFIG.charadesMinutes * 60000 - ms)); };
+      paint(); clockTimer = setInterval(paint, 200);
+      return screen({
+        eyebrow, title: t.name, body: eat ? 'Press Done the moment they finish.' : 'Press Correct answer the moment they guess. After 0:00 it is still worth the answer points.',
+        extra: [val, redo()],
+        primary: eat ? 'Done' : 'Correct answer', onPrimary: () => { cmd('clockStop', { ok: true }); if (navigator.vibrate) navigator.vibrate(30); },
+        secondary: eat ? 'Did not finish' : 'Did not answer', onSecondary: () => { if (confirm(`${t.name} gets 0 for this game?`)) cmd('clockStop', { ok: false }); },
+        upnext: 'The TV shows the clock',
+      });
+    }
+    if (C.phase === 'done') {
+      const last = C.idx + 1 >= n;
+      const bonus = Math.max(0, Math.ceil((CONFIG.charadesMinutes * 60000 - r.ms) / 60000)) * CONFIG.charadesPerMinute;
+      const title = !r.ok ? '0 points' : eat ? `${fmt(r.ms, true)}.${Math.floor(r.ms / 100) % 10}` : `+${CONFIG.charadesPoints + bonus} points`;
+      return screen({
+        eyebrow, title, body: t.name,
+        extra: [el('button', { class: 'link', onclick: () => cmd('clockUndo') }, 'Pressed by mistake: keep the clock running'), redo()],
+        primary: !last ? `Next team: ${S.teams[C.idx + 1].name}` : eat ? 'Show the results' : 'End the game', onPrimary: () => cmd('clockNext'),
+        upnext: !last ? `Up next: ${S.teams[C.idx + 1].name}` : eat ? 'Up next: who was fastest' : 'Up next: round results and standings',
+      });
+    }
+    return screen({ eyebrow: game, title: 'Results are on the TV', body: 'Let everyone look, then continue.', primary: 'Show standings', onPrimary: () => cmd('clockNext'), upnext: 'Up next: round results and standings' });
   }
 
   function emojiScreen() {

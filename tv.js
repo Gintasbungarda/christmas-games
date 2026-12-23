@@ -274,7 +274,7 @@
     return out;
   }
   // Themes are written "Theme | Game name". The theme is what gets picked, the game is what is then played.
-  const parseThemes = (lines) => { const th = [], gm = []; lines.forEach((s) => { const [a, b] = String(s).split('|'); const n = (a || '').trim().slice(0, 40); if (n) { th.push(n); gm.push(((b || '').trim() || n).slice(0, 40)); } }); return { th: th.slice(0, 6), gm: gm.slice(0, 6) }; };
+  const parseThemes = (lines) => { const th = [], gm = []; lines.forEach((s) => { const [a, b] = String(s).split('|'); const n = (a || '').trim().slice(0, 40); if (n) { th.push(n); gm.push(((b || '').trim() || n).slice(0, 40)); } }); return { th: th.slice(0, 8), gm: gm.slice(0, 8) }; };
   function freshState() {
     return {
       v: 1,
@@ -336,6 +336,7 @@
     S.emojiSongs.forEach((x) => { if (!x.aud && m[x.title]) Object.assign(x, m[x.title]); });
   })();
   if (S.turns === undefined) S.turns = null;
+  if (S.clock === undefined) S.clock = null;
   if (S.math === undefined) S.math = null;
   if (!Array.isArray(S.adj)) S.adj = [];
   if (S.tiles === undefined) S.tiles = null;
@@ -343,6 +344,16 @@
   if (!Array.isArray(S.themeGames) || S.themeGames.length !== S.themes.length) S.themeGames = S.themes.slice();
   if (!Array.isArray(S.themesUsed)) S.themesUsed = [];
   if (typeof S.pickedFor !== 'number') S.pickedFor = -1;
+  // Saved nights from before the two timed games get them once.
+  if (!S.timedAdded) {
+    S.timedAdded = true;
+    const p = parseThemes(CONFIG.themes);
+    p.gm.forEach((g, i) => {
+      if (![CONFIG.charadesName, CONFIG.eatName].includes(g) || !Array.isArray(S.themeGames) || S.themeGames.includes(g)) return;
+      S.themes.push(p.th[i]); S.themeGames.push(g);
+      if (!S.games.includes(g)) S.games.push(g);
+    });
+  }
   if (S.th === undefined) S.th = null;
   if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
   const MUSIC = 'xg-music';
@@ -380,7 +391,7 @@
     s.now = now();
     s.ver = XG.VERSION;
     s.leaders = leaders();
-    if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; delete s.emojiSongs; delete s.emoji; delete s.math; delete s.tiles; s.kz = tilesView(c ? c.team : -1); delete s.testBackup; s.mz = mathView(c ? c.team : -1); s.qz = quizView(c ? c.team : -1); s.ez = emojiView(c ? c.team : -1); }
+    if (!c || c.role !== 'host') { delete s.quizQs; delete s.quiz; delete s.emojiSongs; delete s.emoji; delete s.math; delete s.tiles; delete s.clock; s.kz = tilesView(c ? c.team : -1); delete s.testBackup; s.mz = mathView(c ? c.team : -1); s.qz = quizView(c ? c.team : -1); s.ez = emojiView(c ? c.team : -1); }
     return s;
   }
   function quizView(ti) {
@@ -469,6 +480,11 @@
       case 'mathNext': mathNext(); break;
       case 'turnNext': turnNext(); break;
       case 'turnPts': turnPts(m.d); break;
+      case 'clockNext': clockNext(); break;
+      case 'clockStart': clockStart(); break;
+      case 'clockStop': clockStop(!!m.ok); break;
+      case 'clockUndo': clockUndo(); break;
+      case 'clockRedo': clockRedo(); break;
       case 'emojiNext': emojiNext(); break;
       case 'emojiJudge': emojiJudge(!!m.ok); break;
       case 'emojiGiveUp': emojiReveal(null); break;
@@ -538,6 +554,7 @@
     if (S.math && S.math.phase === 'play') S.math.startAt += gap;
     if (S.tiles && S.tiles.phase === 'build') S.tiles.startAt += gap;
     if (S.tiles && S.tiles.phase === 'watch') S.tiles.watchAt += gap;
+    if (S.clock && S.clock.phase === 'run') S.clock.startAt += gap;
     S.codes = 0;
     commit();
     if (S.quiz && S.quiz.phase === 'q' && S.teams.every((t, i) => S.quiz.answers[i])) setTimeout(quizReveal, 600);
@@ -640,12 +657,12 @@
     autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'teams') go('captains', { cascade: true }); }, 10000);
   }
   /* Test one game on its own: borrows the state, then endTest puts everything back. */
-  const TEST_KEYS = ['games', 'rounds', 'round', 'teams', 'pickedFor', 'themesUsed', 'stage', 'th', 'quiz', 'emoji', 'turns', 'math', 'tiles', 'podium', 'draw'];
+  const TEST_KEYS = ['games', 'rounds', 'round', 'teams', 'pickedFor', 'themesUsed', 'stage', 'th', 'quiz', 'emoji', 'turns', 'clock', 'math', 'tiles', 'podium', 'draw'];
   function testGame(name) {
     if (!name || S.codes) return;
     if (!S.testBackup) { const b = {}; TEST_KEYS.forEach((k) => { b[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); }); S.testBackup = b; }
     if (!S.teams.length || S.teams.some((x) => !x.ready)) { S.teams = makeTeams(S.teamCount); S.teams.forEach((x, i) => { x.ready = true; x.members = shuffle(S.players).filter((p, k) => k % S.teams.length === i); }); }
-    S.games = [name]; S.rounds = []; S.round = -1; S.pickedFor = -1; S.themesUsed = []; S.th = null; S.quiz = null; S.emoji = null; S.turns = null; S.math = null; S.tiles = null;
+    S.games = [name]; S.rounds = []; S.round = -1; S.pickedFor = -1; S.themesUsed = []; S.th = null; S.quiz = null; S.emoji = null; S.turns = null; S.clock = null; S.math = null; S.tiles = null;
     startRound();
   }
   function endTest() {
@@ -666,6 +683,7 @@
     if (isQuizName(S.games[next]) && S.quizQs.length) { startQuiz(); return; }
     if (isEmojiName(S.games[next]) && S.emojiSongs.length) { startEmoji(); return; }
     if (isTurnsName(S.games[next])) { startTurns(); return; }
+    if (clockKind(S.games[next])) { startClock(clockKind(S.games[next])); return; }
     if (isMathName(S.games[next]) && (CONFIG.mathQs || []).length) { startMath(); return; }
     if (isTilesName(S.games[next])) { startTiles(); return; }
     S.round = next;
@@ -718,7 +736,7 @@
   /* ---------------- rendering ---------------- */
   const screens = $('#screens');
   let current = null;
-  const glowAt = { tiles: [410, -120], turns: [410, -120], math: [410, -120], countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], emoji: [410, 40], theme: [410, 40], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
+  const glowAt = { clock: [410, -120], tiles: [410, -120], turns: [410, -120], math: [410, -120], countdown: [1000, 260], gameon: [410, -120], intro: [410, -120], roster: [1250, -120], drawing: [410, 160], teams: [410, -200], captains: [410, -200], results: [410, -200], emoji: [410, 40], theme: [410, 40], standings: [410, 40], podium: [760, -200], quiz: [410, -120] };
   function show(name, animate) {
     if (name !== 'emoji' && name !== 'quiz') stopAudio();
     if (typeof clearDrawTimers === 'function') clearDrawTimers();
@@ -1097,6 +1115,7 @@
       if (animate) tile.style.animationDelay = (i * 90) + 'ms';
       grid.append(tile);
     });
+    if (S.themes.length > 6) grid.classList.add('many');
     sec.append(who, grid);
     if (chosen && lead.length) { /* highlight stays on the tile */ }
   };
@@ -1325,6 +1344,125 @@
       el('div', { class: 'tnpts' }, (p > 0 ? '+' : '') + p),
       el('div', { class: 'emchips' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === ti ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x.symbol), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, String(tot[i]))))));
     if (animate) sec.querySelector('.tnname').animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+  };
+
+  /* ---------------- Timed games: Šarados MAX counts down, the eating challenge counts up ---------------- */
+  const clockKind = (g) => (normName(g) === normName(CONFIG.charadesName) ? 'charades' : normName(g) === normName(CONFIG.eatName) ? 'eat' : '');
+  const clockLimit = () => (CONFIG.charadesMinutes || 5) * 60000;
+  const clockMs = () => { const C = S.clock; return C.phase === 'run' ? Math.max(0, (S.codes || now()) - C.startAt) : (C.res[C.idx] || {}).ms || 0; };
+  const charadesBonus = (ms) => Math.max(0, Math.ceil((clockLimit() - ms) / 60000)) * CONFIG.charadesPerMinute;
+  const eatTenths = (ms) => Math.floor(ms / 100);
+  function clockScores() {
+    const C = S.clock;
+    return S.teams.map((x, i) => {
+      const r = C.res[i];
+      if (!r || !r.ok) return 0;
+      if (C.kind === 'charades') return CONFIG.charadesPoints + charadesBonus(r.ms);
+      const faster = C.res.filter((o) => o && o.ok && eatTenths(o.ms) < eatTenths(r.ms)).length;
+      return CONFIG.eatPoints[faster] || 0;
+    });
+  }
+  const mmss = (ms, up) => { const t = up ? Math.floor(ms / 1000) : Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  const precise = (ms) => `${mmss(ms, true)}.${eatTenths(ms) % 10}`;
+  // The display font has no fixed-width figures, so every digit gets its own box.
+  const digits = (node, str) => { if (node.dataset.v === str) return; node.dataset.v = str; node.replaceChildren(...[...str].map((c) => el('i', { class: /\d/.test(c) ? 'd' : 'p' }, c))); };
+  function startClock(kind) {
+    S.round = S.rounds.length;
+    S.clock = { kind, idx: 0, phase: 'intro', startAt: 0, res: [] };
+    go('clock', { cascade: true });
+  }
+  const clockOn = (phase) => S.stage === 'clock' && S.clock && !S.codes && (!phase || S.clock.phase === phase);
+  function clockNext() {
+    if (!clockOn()) return;
+    const C = S.clock;
+    if (C.phase === 'intro') C.phase = 'ready';
+    else if (C.phase === 'done' && C.idx + 1 < S.teams.length) { C.idx++; C.phase = 'ready'; }
+    else if (C.phase === 'done' && C.kind === 'eat') { C.phase = 'board'; sounds.big(); }
+    else if (C.phase === 'done' || C.phase === 'board') { saveScores(clockScores()); return; }
+    else return;
+    commit(); show('clock', true); sounds.softBell();
+  }
+  function clockStart() {
+    if (!clockOn('ready')) return;
+    S.clock.phase = 'run'; S.clock.startAt = now();
+    commit(); show('clock', false); sounds.medium();
+  }
+  function clockStop(ok) {
+    if (!clockOn('run')) return;
+    const C = S.clock;
+    C.res[C.idx] = { ms: Math.max(0, now() - C.startAt), ok };
+    C.phase = 'done';
+    commit(); show('clock', true);
+    if (ok) sounds.medium(); else sounds.softBell();
+  }
+  function clockUndo() { // pressed by mistake: the time carries on as if nothing happened
+    if (!clockOn('done')) return;
+    const C = S.clock; C.res[C.idx] = null; C.phase = 'run';
+    commit(); show('clock', false);
+  }
+  function clockRedo() {
+    if (!clockOn() || !['run', 'done'].includes(S.clock.phase)) return;
+    const C = S.clock; C.res[C.idx] = null; C.phase = 'ready';
+    commit(); show('clock', false);
+  }
+  let clockSec = -1;
+  function clockPaint(sec) {
+    const C = S.clock, node = sec && sec.querySelector('.ctime');
+    if (!node || !C || (C.phase !== 'run' && C.phase !== 'ready')) return;
+    const ms = C.phase === 'run' ? clockMs() : 0;
+    if (C.kind === 'eat') { digits(node, mmss(ms, true)); return; }
+    const left = Math.max(0, clockLimit() - ms);
+    digits(node, mmss(left));
+    const note = sec.querySelector('.cnote');
+    if (note && C.phase === 'run') { const txt = STR.clockNow(CONFIG.charadesPoints + charadesBonus(ms)); if (note.dataset.v !== txt) { note.dataset.v = txt; note.textContent = txt; } }
+    const s = Math.ceil(left / 1000);
+    if (C.phase === 'run' && !S.codes && s !== clockSec) { clockSec = s; if (s > 0 && s <= 10) sounds.tickSoft(); if (s === 0) sounds.big(); }
+  }
+  setInterval(() => { if (S.stage === 'clock') clockPaint(current); }, 100);
+  renderers.clock = (sec, animate) => {
+    const C = S.clock; if (!C) return;
+    const game = S.games[S.round] || '', sy = symbolFor(game), list = CONFIG.eatPoints.join(' · ');
+    if (C.phase === 'intro') {
+      const h = el('div', { class: 'headline' }, game);
+      const cap = C.kind === 'eat' ? STR.eatIntro(list) : STR.charadesIntro(CONFIG.charadesMinutes, CONFIG.charadesPoints, CONFIG.charadesPerMinute);
+      const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.roundOf(S.round + 1, S.games.length)), h, el('div', { class: 'caption' }, cap));
+      if (sy) sec.append(el('img', { class: 'gsym', src: sy, alt: '' }));
+      sec.append(msg, strip(12)); fitHeadline(h);
+      if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+      return;
+    }
+    if (sy) sec.append(el('img', { class: 'gsym wm', src: sy, alt: '' }));
+    if (C.phase === 'board') {
+      const sc = clockScores();
+      const order = S.teams.map((x, i) => i).sort((a, b) => ((C.res[a] || {}).ok ? C.res[a].ms : Infinity) - ((C.res[b] || {}).ok ? C.res[b].ms : Infinity));
+      const rows = order.map((i, k) => {
+        const r = C.res[i], ok = r && r.ok, place = ok ? 1 + C.res.filter((o) => o && o.ok && eatTenths(o.ms) < eatTenths(r.ms)).length : 0;
+        const row = el('div', { class: 'crow' + (place === 1 ? ' first' : '') }, el('b', {}, place ? String(place) : '–'), el('span', { style: `color:${teamColor(S.teams[i])}` }, S.teams[i].name), el('time', {}, ok ? precise(r.ms) : STR.clockDnf), el('em', {}, sc[i] ? '+' + sc[i] : '0'));
+        if (animate) row.animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], { duration: 500, delay: 250 * (order.length - 1 - k), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+        return row;
+      });
+      sec.append(el('div', { class: 'qhead eyebrow' }, game), el('div', { class: 'cname' }, STR.clockResults), el('div', { class: 'crows' }, ...rows));
+      return;
+    }
+    const t = S.teams[C.idx], r = C.res[C.idx], eat = C.kind === 'eat';
+    const done = C.phase === 'done';
+    let head = `${game} · ${STR.turnOf(C.idx + 1, S.teams.length)}`, big = null, note = '';
+    if (done) {
+      if (eat) { head = `${game} · ${r.ok ? STR.clockFinished : STR.clockDnf}`; big = el('div', { class: 'ctime gold' }); digits(big, r.ok ? precise(r.ms) : '–'); note = STR.clockFastest(list); }
+      else { head = `${game} · ${r.ok ? STR.clockGuessed(mmss(r.ms, true)) : STR.clockMissed}`; big = el('div', { class: 'ctime gold' }); digits(big, String(clockScores()[C.idx])); note = r.ok ? STR.clockBreakdown(CONFIG.charadesPoints, charadesBonus(r.ms)) : STR.clockPoints; }
+    } else {
+      big = el('div', { class: 'ctime' });
+      note = C.phase === 'ready' ? STR.mathReady : eat ? STR.clockFastest(list) : '';
+    }
+    const foot = [];
+    if (eat) { const last = C.res.slice(0, C.idx).map((o, i) => (o && o.ok ? { i, o } : null)).filter(Boolean); if (last.length) foot.push(el('div', { class: 'cfoot' }, ...last.map((x) => el('span', {}, el('span', {}, S.teams[x.i].name), el('b', {}, precise(x.o.ms)))))); }
+    else {
+      const sc = clockScores();
+      foot.push(el('div', { class: 'emchips tight' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === C.idx ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x.symbol), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, C.res[i] ? String(sc[i]) : '–')))));
+    }
+    sec.append(el('div', { class: 'qhead eyebrow' }, head), el('div', { class: 'cname', style: `color:${teamColor(t)}` }, t.name), big, el('div', { class: 'cnote' }, note), ...foot);
+    clockPaint(sec);
+    if (animate && done) big.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
   };
 
   /* ---------------- EmojiMedia: guess the song from emoji lyrics ---------------- */
@@ -1920,7 +2058,7 @@
   /* The TV updates itself: when a newer build is published it reloads (only between games, state is kept). */
   setInterval(async () => {
     try {
-      if (['quiz', 'emoji', 'math', 'tiles', 'turns', 'theme', 'drawing', 'podium'].includes(S.stage) || S.codes) return;
+      if (['quiz', 'emoji', 'math', 'tiles', 'turns', 'clock', 'theme', 'drawing', 'podium'].includes(S.stage) || S.codes) return;
       const r = await fetch('shared.js?nc=' + Date.now(), { cache: 'no-store' });
       const m = /VERSION = '(\d+)'/.exec(await r.text());
       if (!m || m[1] === XG.VERSION) return;
