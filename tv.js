@@ -1039,26 +1039,32 @@
   }
 
   /* Round results */
-  renderers.results = (sec) => {
-    const r = S.rounds[S.round] || S.rounds[S.rounds.length - 1];
-    if (!r) return;
-    const idx = S.teams.map((t, i) => i).sort((a, b) => r.scores[b] - r.scores[a]);
+  // „1 taškas, 2 taškai, 10 taškų“: the noun follows the number
+  const ptsLabel = (n) => { if (!window.I18N || window.I18N.lang !== 'lt') return STR.points; const a = Math.abs(n), d = a % 10, h = a % 100; return d === 0 || (h > 10 && h < 20) ? 'taškų' : d === 1 ? 'taškas' : 'taškai'; };
+  // One card per team, best first. Used for round results and for every points screen inside a game.
+  function pointCards(sec, scores, eyebrow, title, footer) {
+    const idx = S.teams.map((t, i) => i).sort((a, b) => scores[b] - scores[a]);
     const row = el('div', { class: 'cards', style: 'top:250px' });
     let place = 0, lastScore = null;
     idx.forEach((i, k) => {
-      if (r.scores[i] !== lastScore) { place = k + 1; lastScore = r.scores[i]; }
+      if (scores[i] !== lastScore) { place = k + 1; lastScore = scores[i]; }
       const t = S.teams[i];
       const score = el('div', { class: 'score' }, '0');
       const c = teamCard(t, i, {
         place: el('div', { class: 'place' + (place === 1 ? ' lead' : '') }, STR.place(place)),
-        after: [score, el('div', { class: 'plabel' }, STR.points)],
+        after: [score, el('div', { class: 'plabel' }, ptsLabel(scores[i]))],
       });
       c.style.height = '620px';
       c.classList.add('enter'); c.style.animationDelay = (idx.length - 1 - k) * 220 + 'ms';
       row.append(c);
-      countUp(score, r.scores[i], 1200, 300 + (idx.length - 1 - k) * 220);
+      countUp(score, scores[i], 1200, 300 + (idx.length - 1 - k) * 220);
     });
-    sec.append(heading(STR.roundResults(S.rounds.indexOf(r) + 1), r.game), row, foot(STR.nextRoundSoon));
+    sec.append(heading(eyebrow, title), row, foot(footer));
+  }
+  renderers.results = (sec) => {
+    const r = S.rounds[S.round] || S.rounds[S.rounds.length - 1];
+    if (!r) return;
+    pointCards(sec, r.scores, STR.roundResults(S.rounds.indexOf(r) + 1), r.game, STR.nextRoundSoon);
     setTimeout(() => sounds.big(), 300);
   };
   function countUp(node, to, dur, delay) {
@@ -1296,7 +1302,7 @@
     }
     const head = el('div', { class: 'qhead eyebrow' }, STR.tilesRound(T.r + 1, T.seqs.length));
     if (T.phase === 'board') {
-      renderers.standings(sec, animate, { tot: T.scores.slice(), gained: T.gained.slice(), eyebrow: STR.tilesRound(T.r + 1, T.seqs.length), title: STR.emojiPoints });
+      pointCards(sec, T.scores.slice(), STR.tilesRound(T.r + 1, T.seqs.length), STR.emojiPoints, '');
       return;
     }
     if (T.phase === 'watch') {
@@ -1566,10 +1572,6 @@
       if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
       return;
     }
-    if (E.phase === 'board') {
-      renderers.standings(sec, animate, { tot: E.scores.slice(), gained: E.gained.slice(), eyebrow: STR.emojiAfter(E.idx + 1, n), title: STR.emojiPoints });
-      return;
-    }
     if (E.phase === 'reveal') {
       if (sy) sec.append(el('img', { class: 'gsym rv', src: sy, alt: '' }));
       const w = E.winner;
@@ -1673,7 +1675,7 @@
         el('div', { class: 'pmascot' }, mascotImg(t)),
         el('div', { class: 'pname' }, t.name),
         el('div', { class: 'pscore' }, String(score)),
-        el('div', { class: 'plabel' }, STR.points),
+        el('div', { class: 'plabel' }, ptsLabel(score)),
         conf);
       if (animate) Array.from(body.children).forEach((c, k) => { if (!c.classList.contains('confetti')) { c.classList.add('reveal'); c.style.animationDelay = (k * 70) + 'ms'; } });
       const titleEl = el('div', { class: 'spot' }, el('div', { class: 'ptitle' }, STR.placeTitle(place)));
@@ -1688,7 +1690,7 @@
     rank.forEach(({ t, score }, k) => {
       const r = el('div', { class: 'row' + (k === 0 ? ' win' : ''), style: `--tc:${teamColor(t)}` },
         el('div', { class: 'rank' }, String(k + 1)), el('div', { class: 'rm' }, mascotImg(t)),
-        el('div', { class: 'rname' }, t.name), el('div', { class: 'rs' }, el('b', {}, String(score)), el('small', {}, STR.points)));
+        el('div', { class: 'rname' }, t.name), el('div', { class: 'rs' }, el('b', {}, String(score)), el('small', {}, ptsLabel(score))));
       if (animate) { r.classList.add('enter'); r.style.animationDelay = k * 120 + 'ms'; }
       rows.append(r);
     });
@@ -1835,7 +1837,7 @@
       return;
     }
     if (q.phase === 'board') {
-      renderers.standings(sec, animate, { tot: q.scores.slice(), gained: (q.gained || []).slice(), eyebrow: STR.quizBoardEyebrow(q.idx + 1, S.quizQs.length), title: STR.quizBoardTitle });
+      pointCards(sec, q.scores.slice(), STR.quizBoardEyebrow(q.idx + 1, S.quizQs.length), STR.quizBoardTitle, '');
       return;
     }
     if (q.phase !== 'q' && q.phase !== 'reveal') stopAudio();
