@@ -1515,9 +1515,8 @@
   function emojiNext() {
     const E = S.emoji;
     if (S.stage !== 'emoji' || !E || S.codes) return;
-    if (E.phase === 'reveal') { E.phase = 'board'; commit(); show('emoji', true); sounds.softBell(); setTimeout(() => sounds.medium(), 200); return; }
-    if (E.phase === 'board') stopAudio();
-    if (E.phase === 'board' && E.idx + 1 >= S.emojiSongs.length) { saveScores(E.scores.slice()); return; }
+    // no points screen between songs: the answer goes straight to the next song ('board' only exists in a game saved by an older build)
+    if (E.phase === 'reveal' || E.phase === 'board') { stopAudio(); if (E.idx + 1 >= S.emojiSongs.length) { saveScores(E.scores.slice()); return; } }
     if (E.phase === 'play' || E.phase === 'buzzed') return;
     E.idx++; E.phase = 'play'; E.startAt = now(); E.dur = CONFIG.emojiDuration || 60; E.buzz = null; E.out = []; E.gained = S.teams.map(() => 0); E.winner = null; E.pausedLeft = 0;
     commit(); show('emoji', true); sounds.softBell();

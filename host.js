@@ -886,13 +886,9 @@
       extra: [ans, outs].filter(Boolean), primary: `Correct +${20 * ((S.emojiSongs[S.emoji.idx] || {}).mult || 1)}`, onPrimary: () => cmd('emojiJudge', { ok: true }),
       secondary: `Wrong −${10 * ((S.emojiSongs[S.emoji.idx] || {}).mult || 1)}`, onSecondary: () => cmd('emojiJudge', { ok: false }), upnext: 'A wrong answer puts the team out and the timer carries on',
     });
-    if (E.phase === 'reveal') return screen({
-      eyebrow: `Song ${E.idx + 1} of ${n}`, title: song ? song.title : '', body: E.winner != null ? `${S.teams[E.winner].name} got it.` : 'Nobody got it.',
-      primary: 'Show points', onPrimary: () => cmd('emojiNext'), upnext: 'Up next: the points on the TV',
-    });
     const last = E.idx + 1 >= n;
     return screen({
-      eyebrow: `After song ${E.idx + 1} of ${n}`, title: 'Points are on the TV', body: 'Let everyone look, then continue.',
+      eyebrow: `Song ${E.idx + 1} of ${n}`, title: song ? song.title : '', body: E.winner != null ? `${S.teams[E.winner].name} got it.` : 'Nobody got it.',
       primary: last ? 'Finish the round' : `Start song ${E.idx + 2}`, onPrimary: () => cmd('emojiNext'), upnext: last ? 'Up next: round results' : `Up next: song ${E.idx + 2}`,
     });
   }
