@@ -388,3 +388,12 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .thtile .tsym { position: absolute; left: 0; right: 0; top: 16px; margin: 0 auto; width: 320px; height: 192px; object-fit: contain; }
 .thtile.used .tsym { opacity: .25; }
 .thtile .tplayed { right: 20px; top: 20px; }
+/* picked themes show their game, on this pick and every later one */
+.thgrid .thtile.used { opacity: 1; background: rgba(3, 23, 11, .55); box-shadow: inset 0 0 0 2px rgba(201, 164, 92, .55); justify-content: flex-end; padding-bottom: 56px; }
+.thtile.used .tsym { height: 168px; opacity: .55; }
+.thtile.used .tname { color: #C9A45C; font-size: 36px; line-height: 44px; -webkit-line-clamp: 1; }
+.thtile.used .tplayed { top: auto; bottom: 16px; left: 0; right: 0; padding: 0; box-shadow: none; }
+.thtile.used.dim { opacity: .45; }
+.thtile.pick.flip { animation: thflip .7s ease-in-out both; }
+.thtile.pick.open .tname { color: #C9A45C; font-size: 36px; line-height: 44px; }
+@keyframes thflip { 0% { transform: scale(1.04) rotateY(0); } 50% { transform: scale(1.04) rotateY(90deg); } 100% { transform: scale(1.04) rotateY(0); } }

@@ -216,3 +216,6 @@ select.qin option { color: #0B2A17; }
 .th-card em { position: absolute; top: 8px; right: 10px; font: 300 11px/16px var(--sans); font-style: normal; text-transform: uppercase; letter-spacing: .08em; color: rgba(242, 239, 230, .85); }
 .th-chosen img { height: 220px; max-width: 100%; object-fit: contain; }
 .th-title { font-size: 26px; line-height: 32px; }
+.th-card.off { background: rgba(3, 23, 11, .55); box-shadow: inset 0 0 0 1.5px rgba(201, 164, 92, .55); }
+.th-card.off img { opacity: .45; }
+.th-card.off span { opacity: 1; color: #C9A45C; }

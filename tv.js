@@ -1110,19 +1110,31 @@
   };
 
   /* Theme pick */
+  let revealed = -1;
   renderers.theme = (sec, animate) => {
     const th = S.th || { pick: -1 };
     const chosen = th.pick >= 0;
+    if (!chosen) revealed = -1;
     const lead = leaders().map((i) => S.teams[i]).filter(Boolean);
     sec.append(heading(chosen ? STR.themePicked : STR.themeEyebrow, chosen ? S.themes[th.pick] : STR.themeTitle));
     sec.querySelector('.heading').style.top = '64px';
     const who = el('div', { class: 'thlead' }, ...lead.map((t) => el('div', { class: 'thwho', style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('span', {}, t.name))), chosen ? null : el('em', {}, STR.themeChoosing));
     const grid = el('div', { class: 'thgrid' });
     S.themes.forEach((name, i) => {
+      // a picked theme turns into its game and stays that way
       const used = S.themesUsed.includes(i) && i !== th.pick;
+      const game = S.themeGames[i] || name;
+      const src = symbolFor(game);
+      const label = el('div', { class: 'tname' }, used ? game : name);
       const tile = el('div', { class: 'thtile' + (used ? ' used' : '') + (i === th.pick ? ' pick' : '') + (chosen && i !== th.pick ? ' dim' : '') },
-        symbolFor(S.themeGames[i] || name) ? el('img', { class: 'tsym', src: symbolFor(S.themeGames[i] || name), alt: '' }) : el('div', { class: 'tnum' }, String(i + 1)),
-        el('div', { class: 'tname' }, name), used ? el('div', { class: 'tplayed' }, STR.themePlayed) : null);
+        src ? el('img', { class: 'tsym', src, alt: '' }) : el('div', { class: 'tnum' }, String(i + 1)),
+        label, used ? el('div', { class: 'tplayed' }, STR.themePlayed) : null);
+      if (i === th.pick) {
+        if (revealed === i) { label.textContent = game; tile.classList.add('open'); } else {
+          setTimeout(() => tile.classList.add('flip'), 1100);
+          setTimeout(() => { revealed = i; label.textContent = game; tile.classList.add('open'); }, 1450);
+        }
+      }
       if (animate) tile.style.animationDelay = (i * 90) + 'ms';
       grid.append(tile);
     });

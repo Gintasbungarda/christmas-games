@@ -100,9 +100,10 @@
       const list = el('div', { class: 'th-grid' });
       S.themes.forEach((name, i) => {
         const used = S.themesUsed.includes(i);
+        const shown = used ? (S.themeGames || [])[i] || name : name;
         list.append(el('button', { class: 'th-card' + (used ? ' off' : ''), disabled: used ? 'disabled' : null,
           onclick: () => { if (navigator.vibrate) navigator.vibrate(20); if (!client.send({ t: 'cmd', c: 'pickTheme', i })) alert('Reconnecting to the TV. Wait a moment and tap again.'); } },
-          themeArt(i), el('span', {}, name), used ? el('em', {}, 'Played') : null));
+          themeArt(i), el('span', {}, shown), used ? el('em', {}, 'Played') : null));
       });
       v = el('div', { class: 'view' }, top, el('div', { class: 'eyebrow', style: 'text-align:center' }, 'Your team is leading'), el('div', { class: 'title th-title', style: 'text-align:center' }, 'Pick the next game'), list, el('div', { class: 'spacer' }));
     } else {
