@@ -223,3 +223,14 @@ select.qin option { color: #0B2A17; }
 .kbuild > .krow5 { margin-top: 20px; }
 .kbuild > .hint { align-self: center; max-width: 280px; margin: 20px 0 24px; font-size: 14px; line-height: 20px; color: rgba(242, 239, 230, .78); text-wrap: balance; }
 .kbuild > .actions { align-self: stretch; }
+/* Rėk Muč Pūstukas host: one row per team */
+.rrow { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px 12px; border-radius: 24px; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 2px var(--tc); }
+.rtop { display: flex; align-items: center; gap: 12px; }
+.rtop img { width: 40px; height: 40px; object-fit: contain; flex: none; }
+.rtop span { flex: 1; min-width: 0; text-align: left; font: 500 15px/20px var(--sans); }
+.rval { width: 96px; flex: none; background: none; border: 0; padding: 0; text-align: right; color: var(--snow); font: 400 36px/40px var(--serif); -moz-appearance: textfield; appearance: textfield; }
+.rval::-webkit-inner-spin-button, .rval::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.rsteps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.rstep { min-height: 48px; border: 0; border-radius: 26px; background: rgba(242, 239, 230, .1); color: var(--snow); font: 500 18px/24px var(--sans); touch-action: manipulation; }
+.rstep.up { background: rgba(242, 239, 230, .2); }
+.rstep:active { transform: scale(.96); }

@@ -392,3 +392,11 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .thgrid .thtile.used { opacity: 1; background: rgba(3, 23, 11, .5); box-shadow: inset 0 0 0 2px #03170B; transform: none; }
 .thtile.used .tsym, .thtile.used .tname { opacity: .5; }
 .thtile.used .tname { color: var(--snow); }
+/* Rėk Muč Pūstukas: every team at once */
+.rcards { position: absolute; left: 96px; right: 96px; top: 304px; height: 648px; display: flex; gap: 32px; justify-content: center; }
+.rcard { flex: 1 1 0; max-width: 560px; display: flex; flex-direction: column; align-items: center; padding: 48px 8px 16px; border-radius: 48px; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 4px var(--tc); }
+.rcard img { height: 240px; max-width: 85%; object-fit: contain; filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .3)); }
+.rname { margin-top: 32px; height: 88px; font: 300 32px/44px var(--sans); text-transform: uppercase; letter-spacing: .07em; text-align: center; overflow-wrap: anywhere; overflow: hidden; }
+.rpts { margin-top: auto; font: 400 200px/220px var(--serif); color: var(--snow); font-variant-numeric: tabular-nums; }
+.rcard.lead { background: rgba(201, 164, 92, .14); box-shadow: inset 0 0 0 5px #C9A45C; }
+.rcard.lead .rpts { color: #C9A45C; }

@@ -62,7 +62,7 @@ window.CONFIG = {
   ],
   tilesName: 'Kalėdų eilutė', tilesLens: [3, 4, 5, 5, 6, 8], tilesWatchMs: 1500, tilesDur: 30, tilesPoints: 5, tilesBonus: 0, tilesBonusByLen: { 3: 10, 4: 15, 5: 20, 6: 25, 8: 40 },
   mathName: 'SkaičOK', mathDuration: 60, mathPts: 5,
-  turnsName: 'Rėk Muč Pūstukas', turnsPerTeam: 3,
+  turnsName: 'Rėk Muč Pūstukas',
   // Timed games: one turn per team.
   charadesName: 'Šarados MAX', charadesMinutes: 5, charadesPoints: 30, charadesPerMinute: 10,
   // What each team acts out in Šarados MAX, in team order (edit on the host phone: Menu > Set up).
@@ -119,7 +119,7 @@ window.STR = {
   tilesRound: (i, n) => `KALĖDŲ EILUTĖ · ROUND ${i} OF ${n}`,
   mathReady: 'Get ready!',
   mathDone: 'Time is up!',
-  turnsIntro: (n, per) => `${n} turns · ${per} for each team`,
+  turnsAll: 'All teams play at once',
   charadesIntro: (m, base, per) => `${m} minutes per team · ${base} + ${per} for every minute left`,
   eatIntro: (list) => `One turn for each team · fastest gets ${list}`,
   clockNow: (p) => `+${p} if you guess now`,
@@ -134,7 +134,6 @@ window.STR = {
   clockAnswer: 'The answer',
   clockPts: (n) => `${n} points`,
   turnOf: (i, n) => `Turn ${i} of ${n}`,
-  turnTeamOf: (i, per) => `Team's turn ${i} of ${per}`,
   emojiAfter: (a, b) => `After song ${a} of ${b}`,
   // Countdown (Lithuanian, as in Figma)
   hours: 'Valandos', minutes: 'Minutės', seconds: 'Sekundės',

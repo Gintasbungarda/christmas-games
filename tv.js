@@ -338,6 +338,7 @@
     S.emojiSongs.forEach((x) => { if (!x.aud && m[x.title]) Object.assign(x, m[x.title]); });
   })();
   if (S.turns === undefined) S.turns = null;
+  if (S.turns && S.turns.order) { const T = S.turns, tot = (S.teams || []).map(() => 0); T.order.forEach((ti, k) => { tot[ti] += T.pts[k] || 0; }); S.turns = { phase: T.phase, pts: tot }; } // saved by an older build
   if (S.clock === undefined) S.clock = null;
   if (!Array.isArray(S.charades)) S.charades = (CONFIG.charades || []).slice();
   if (S.math === undefined) S.math = null;
@@ -489,7 +490,7 @@
       case 'tilesEnd': tilesReveal(); break;
       case 'mathNext': mathNext(); break;
       case 'turnNext': turnNext(); break;
-      case 'turnPts': turnPts(m.d); break;
+      case 'turnPts': turnPts(m.i, m.d, m.v); break;
       case 'setCharades': { if (!Array.isArray(m.list)) return; S.charades = m.list.map((x) => String(x || '').trim().slice(0, 160)).filter(Boolean).slice(0, 20); commit(); if (S.stage === 'clock') show('clock', false); break; }
       case 'clockNext': clockNext(); break;
       case 'clockStart': clockStart(); break;
@@ -1317,52 +1318,46 @@
     }
   }, 150);
 
-  /* ---------------- Live turn game (Rėk Muč Pūstukas): each team plays 3 turns, host enters points ---------------- */
-  const turnTotals = () => { const T = S.turns; const tot = S.teams.map(() => 0); if (T) T.order.forEach((ti, k) => { tot[ti] += T.pts[k] || 0; }); return tot; };
+  /* ---------------- Live shout game (Rėk Muč Pūstukas): everyone plays at once, host adds points to any team ---------------- */
+  const turnTotals = () => { const T = S.turns; return S.teams.map((t, i) => (T && T.pts[i]) || 0); };
   function startTurns() {
     S.round = S.rounds.length;
-    const per = CONFIG.turnsPerTeam || 3, order = [];
-    for (let r = 0; r < per; r++) S.teams.forEach((t, i) => order.push(i));
-    S.turns = { idx: -1, phase: 'intro', order, pts: order.map(() => 0) };
+    S.turns = { phase: 'intro', pts: S.teams.map(() => 0) };
     go('turns', { cascade: true });
   }
   function turnNext() {
     const T = S.turns;
     if (S.stage !== 'turns' || !T || S.codes) return;
-    if (T.idx + 1 >= T.order.length) { if (T.phase === 'intro') return; saveScores(turnTotals()); return; }
-    T.idx++; T.phase = 'play';
+    if (T.phase !== 'intro') { saveScores(turnTotals()); return; }
+    T.phase = 'play';
     commit(); show('turns', true); sounds.softBell();
   }
-  function turnPts(d) {
+  // add: a quick +/- tap; set: a typed total
+  function turnPts(i, add, set) {
     const T = S.turns;
-    if (S.stage !== 'turns' || !T || T.phase !== 'play') return;
-    T.pts[T.idx] = Math.max(-999, Math.min(999, Math.round(Number(d) || 0) ));
+    if (S.stage !== 'turns' || !T || T.phase !== 'play' || !(i >= 0 && i < S.teams.length)) return;
+    const v = set != null ? Number(set) || 0 : (T.pts[i] || 0) + (Number(add) || 0);
+    T.pts[i] = Math.max(-999, Math.min(999, Math.round(v)));
     commit(); show('turns', false);
-    if (T.pts[T.idx] > 0) sounds.tick();
+    if (add > 0) sounds.tick();
   }
   renderers.turns = (sec, animate) => {
     const T = S.turns; if (!T) return;
     const sy = symbolFor(S.games[S.round]);
     if (T.phase === 'intro') {
       const h = el('div', { class: 'headline' }, S.games[S.round] || '');
-      const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.roundOf(S.round + 1, S.games.length)), h, el('div', { class: 'caption' }, STR.turnsIntro(T.order.length, CONFIG.turnsPerTeam || 3)));
+      const msg = el('div', { class: 'message' }, el('div', { class: 'eyebrow' }, STR.roundOf(S.round + 1, S.games.length)), h, el('div', { class: 'caption' }, STR.turnsAll));
       if (sy) sec.append(el('img', { class: 'gsym', src: sy, alt: '' }));
       sec.append(msg, strip(12)); fitHeadline(h);
       if (animate) msg.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
       return;
     }
-    const ti = T.order[T.idx], t = S.teams[ti], tot = turnTotals();
-    const mine = T.order.filter((x, k) => x === ti && k <= T.idx).length;
-    const p = T.pts[T.idx] || 0;
-    if (sy) sec.append(el('img', { class: 'gsym wm', src: sy, alt: '' }));
-    sec.append(
-      el('div', { class: 'qhead eyebrow' }, STR.turnOf(T.idx + 1, T.order.length)),
-      el('div', { class: 'tnmascot' }, mascotImg(t)),
-      el('div', { class: 'tnname', style: `color:${teamColor(t)}` }, t.name),
-      el('div', { class: 'tncap caption' }, STR.turnTeamOf(mine, CONFIG.turnsPerTeam || 3)),
-      el('div', { class: 'tnpts' }, (p > 0 ? '+' : '') + p),
-      el('div', { class: 'emchips tight' }, ...S.teams.map((x, i) => el('div', { class: 'emchip' + (i === ti ? ' on' : ''), style: `--tc:${teamColor(x)}` }, mascotImg(x), el('span', {}, x.name), el('em', { style: 'color:var(--snow)' }, String(tot[i]))))));
-    if (animate) sec.querySelector('.tnname').animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+    const tot = turnTotals(), top = Math.max(...tot);
+    const cards = el('div', { class: 'rcards' }, ...S.teams.map((t, k) => el('div', { class: 'rcard' + (top > 0 && tot[k] === top ? ' lead' : ''), style: `--tc:${teamColor(t)}` },
+      mascotImg(t), el('div', { class: 'rname' }, t.name), el('div', { class: 'rpts' }, String(tot[k])))));
+    sec.append(heading(STR.turnsAll, S.games[S.round] || ''), cards);
+    sec.querySelector('.heading').style.top = '64px';
+    if (animate) [...cards.children].forEach((c, k) => c.animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], { duration: 500, delay: k * 90, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }));
   };
 
   /* ---------------- Timed games: Šarados MAX counts down, the eating challenge counts up ---------------- */
