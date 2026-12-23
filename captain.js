@@ -84,6 +84,8 @@
   }
   const go = (n) => { step = n; render(); window.scrollTo(0, 0); };
 
+  const symbolFor = (g) => (CONFIG.gameSymbols || {})[String(g || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')] || '';
+  const themeArt = (i) => { const src = symbolFor((S.themeGames || [])[i] || S.themes[i]); return src ? el('img', { src, alt: '' }) : el('b', {}, String(i + 1)); };
   function renderTheme() {
     const th = S.th || { pick: -1 };
     const t = team(); const hex = COLORS[t.color].hex;
@@ -92,17 +94,17 @@
     const mine = lead.includes(TEAM);
     let v;
     if (th.pick >= 0) {
-      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Theme chosen'), el('div', { class: 'title' }, S.themes[th.pick]),
+      v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'th-chosen' }, themeArt(th.pick)), el('div', { class: 'eyebrow' }, 'Theme chosen'), el('div', { class: 'title' }, S.themes[th.pick]),
         el('div', { class: 'body' }, 'Watch the TV!'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
     } else if (mine) {
-      const list = el('div', { class: 'th-list' });
+      const list = el('div', { class: 'th-grid' });
       S.themes.forEach((name, i) => {
         const used = S.themesUsed.includes(i);
-        list.append(el('button', { class: 'qz-opt' + (used ? ' off' : ''), disabled: used ? 'disabled' : null,
+        list.append(el('button', { class: 'th-card' + (used ? ' off' : ''), disabled: used ? 'disabled' : null,
           onclick: () => { if (navigator.vibrate) navigator.vibrate(20); if (!client.send({ t: 'cmd', c: 'pickTheme', i })) alert('Reconnecting to the TV. Wait a moment and tap again.'); } },
-          el('b', {}, String(i + 1)), el('span', {}, name + (used ? ' · played' : ''))));
+          themeArt(i), el('span', {}, name), used ? el('em', {}, 'Played') : null));
       });
-      v = el('div', { class: 'view' }, top, el('div', { class: 'eyebrow', style: 'text-align:center' }, 'Your team is leading'), el('div', { class: 'title', style: 'text-align:center' }, 'Pick the next game'), list, el('div', { class: 'spacer' }));
+      v = el('div', { class: 'view' }, top, el('div', { class: 'eyebrow', style: 'text-align:center' }, 'Your team is leading'), el('div', { class: 'title th-title', style: 'text-align:center' }, 'Pick the next game'), list, el('div', { class: 'spacer' }));
     } else {
       v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Next game'),
         el('div', { class: 'title' }, 'Leaders are choosing'), el('div', { class: 'body' }, lead.map((i) => S.teams[i].name).join(' & ') + ' picks the next game. Watch the TV.'),

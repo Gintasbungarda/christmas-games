@@ -70,7 +70,7 @@ window.CONFIG = {
   eatName: 'Šašlik Mašlik', eatPoints: [60, 30, 10],
   emojiDuration: 60, emojiRight: 20, emojiWrong: 10,
   // Symbol shown behind each game's name (key = the game name in lower case, no accents or punctuation)
-  gameSymbols: { sprotmusis: 'assets/games/sprotmusis.webp', twerkitout: 'assets/games/twerk.webp', pitabeerpongas: 'assets/games/pita-beer-pong.webp', emojimedia: 'assets/games/emojimedia.webp', rekmucpustukas: 'assets/games/rek-muc-pustukas.webp', skaicok: 'assets/games/skaicok.webp', kaledueilute: 'assets/games/kaledu-eilute.webp' },
+  gameSymbols: { sprotmusis: 'assets/games/sprotmusis.webp', twerkitout: 'assets/games/twerk.webp', pitabeerpongas: 'assets/games/pita-beer-pong.webp', emojimedia: 'assets/games/emojimedia.webp', rekmucpustukas: 'assets/games/rek-muc-pustukas.webp', skaicok: 'assets/games/skaicok.webp', kaledueilute: 'assets/games/kaledu-eilute.webp', saradosmax: 'assets/games/sarados.webp', saslikmaslik: 'assets/games/saslik.webp' },
   // Sample songs: replace them in the host menu (EmojiMedia songs). emoji = the lyrics in emoji, title = the answer.
   emojiSongs: [
     { emoji: '🔵🔵🔵🌊', title: 'Sisters on Wire – Mėlyna mėlyna', lyrics: 'Mėlyna mėlyna mėlyna jūra', pairs: [[['🔵', 'Mėlyna'], ['🔵', 'mėlyna'], ['🔵', 'mėlyna'], ['🌊', 'jūra']]], mult: 1 },

@@ -382,3 +382,9 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .screen[data-s='turns'] .emchips.tight { left: 96px; right: 96px; width: auto; transform: none; gap: 16px; }
 .screen[data-s='turns'] .emchips.tight .emchip { flex: 1 1 0; min-width: 0; min-height: 80px; gap: 12px; padding: 0 20px 0 8px; font-size: 28px; line-height: 32px; letter-spacing: 0; }
 .mcnt { font-size: 28px; line-height: 36px; text-align: center; min-height: 72px; }
+/* theme tiles carry the game's velvet symbol */
+.thgrid, .thgrid.many { top: 392px; }
+.thgrid .thtile, .thgrid.many .thtile { height: 296px; align-items: center; justify-content: flex-end; padding: 0 24px 24px; text-align: center; }
+.thtile .tsym { position: absolute; left: 0; right: 0; top: 16px; margin: 0 auto; width: 320px; height: 192px; object-fit: contain; }
+.thtile.used .tsym { opacity: .25; }
+.thtile .tplayed { right: 20px; top: 20px; }

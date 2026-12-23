@@ -1121,8 +1121,8 @@
     S.themes.forEach((name, i) => {
       const used = S.themesUsed.includes(i) && i !== th.pick;
       const tile = el('div', { class: 'thtile' + (used ? ' used' : '') + (i === th.pick ? ' pick' : '') + (chosen && i !== th.pick ? ' dim' : '') },
-        el('div', { class: 'tart', style: `background-image:${tileUrl[TILE_ORDER[i % TILE_ORDER.length]]}` }),
-        el('div', { class: 'tnum' }, String(i + 1)), el('div', { class: 'tname' }, name), used ? el('div', { class: 'tplayed' }, STR.themePlayed) : null);
+        symbolFor(S.themeGames[i] || name) ? el('img', { class: 'tsym', src: symbolFor(S.themeGames[i] || name), alt: '' }) : el('div', { class: 'tnum' }, String(i + 1)),
+        el('div', { class: 'tname' }, name), used ? el('div', { class: 'tplayed' }, STR.themePlayed) : null);
       if (animate) tile.style.animationDelay = (i * 90) + 'ms';
       grid.append(tile);
     });

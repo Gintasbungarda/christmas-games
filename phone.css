@@ -205,3 +205,14 @@ select.qin option { color: #0B2A17; }
 .kpal .ktile { width: 72px; height: 72px; border-radius: 12px; }
 .kpal .ktile.used { opacity: .3; }
 .krow5 { flex-wrap: wrap; }
+/* theme pick: velvet symbols */
+.th-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; width: 100%; }
+.th-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-height: 148px; padding: 10px 8px 12px; border-radius: 24px; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 1.5px rgba(242, 239, 230, .18); text-align: center; transition: transform .1s ease; }
+.th-card:active { transform: scale(.97); }
+.th-card img { width: 100%; height: 96px; object-fit: contain; }
+.th-card > b { font: 400 56px/96px var(--serif); }
+.th-card span { font: 400 17px/21px var(--serif); }
+.th-card.off img, .th-card.off > b, .th-card.off span { opacity: .3; }
+.th-card em { position: absolute; top: 8px; right: 10px; font: 300 11px/16px var(--sans); font-style: normal; text-transform: uppercase; letter-spacing: .08em; color: rgba(242, 239, 230, .85); }
+.th-chosen img { height: 220px; max-width: 100%; object-fit: contain; }
+.th-title { font-size: 26px; line-height: 32px; }
