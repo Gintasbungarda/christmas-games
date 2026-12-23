@@ -186,7 +186,7 @@
     let v;
     if (z.phase === 'intro') {
       v = el('div', { class: 'view center' }, top, el('div', { class: 'spacer' }), el('div', { class: 'eyebrow' }, 'Get ready'), el('div', { class: 'title', style: 'font-size:48px;line-height:56px' }, 'EmojiMedia'),
-        el('div', { class: 'body' }, 'The TV shows a song in emoji. Press the button when your team knows it. Right +20, wrong −10 and you are out for that song.'), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
+        el('div', { class: 'body' }, `The TV shows a song in emoji. Press the button when your team knows it. Right +${((S.pts || {}).emojiRight) ?? CONFIG.emojiRight}, wrong −${((S.pts || {}).emojiWrong) ?? CONFIG.emojiWrong} and you are out for that song.`), el('div', { class: 'spacer' }), el('div', { class: 'spacer' }));
     } else if (z.phase === 'play' || z.phase === 'buzzed') {
       const left = el('div', { class: 'big', style: 'font-size:64px;text-align:center' }, '');
       const mb = z.mult > 1 ? el('div', { class: 'xbadge' }, z.mult === 2 ? 'DOUBLE POINTS!' : z.mult === 3 ? 'TRIPLE POINTS!' : '×' + z.mult + ' POINTS') : null;

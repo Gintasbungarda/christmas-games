@@ -453,7 +453,7 @@
     const n = S.quizQs.length;
     if (q.phase === 'intro' || q.phase === 'done') return screen({
       eyebrow: 'Quiz', title: `${n} questions`,
-      body: `Captains answer on their phones. ${q.dur} seconds each. A correct answer earns 20 points plus 1 for every second left.`,
+      body: `Captains answer on their phones. ${q.dur} seconds each. A correct answer earns ${CONFIG.quizBase} points plus ${CONFIG.quizPerSecond} for every second left.`,
       primary: 'Start question 1', onPrimary: () => cmd('quizNext'), upnext: 'Up next: question 1 on the TV',
     });
     const Q = S.quizQs[q.idx];
@@ -705,7 +705,7 @@
     const box = el('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:24px;width:100%' });
     S.teams.forEach((t) => box.append(el('div', { class: 'card', style: 'display:flex;align-items:center;gap:12px;text-align:left;padding:12px 16px' },
       el('i', { style: `width:10px;height:10px;border-radius:50%;background:${COLORS[t.color].hex};flex:none` }),
-      el('div', { style: 'flex:1;min-width:0' }, el('div', { style: 'font:400 18px/24px var(--serif)' }, t.name), el('div', { style: 'font:300 12px/16px var(--sans);color:rgba(242,239,230,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, t.members.join(', '))),
+      el('div', { style: 'flex:1;min-width:0' }, el('div', { style: 'font:400 18px/24px var(--serif)' }, t.name), el('div', { style: 'font:300 12px/16px var(--sans);color:rgba(242,239,230,.7)' }, t.members.join(', '))),
       showReady ? el('div', { style: `font:500 11px/16px var(--sans);letter-spacing:.1em;color:${t.ready ? '#1CA851' : 'rgba(242,239,230,.5)'}` }, t.ready ? 'READY' : 'WAITING') : null)));
     return box;
   }
@@ -911,7 +911,7 @@
     const outs = E.out.length ? el('div', { class: 'body', style: 'margin-top:12px' }, 'Out this song: ' + E.out.map((i) => S.teams[i].name).join(', ')) : null;
     if (E.phase === 'intro') return screen({
       eyebrow: 'EmojiMedia', title: `${n} songs`,
-      body: 'Captains press their button when they know the song. 1 minute per song. Right +20, wrong −10 and that team is out for the song.',
+      body: `Captains press their button when they know the song. 1 minute per song. Right +${CONFIG.emojiRight}, wrong −${CONFIG.emojiWrong} and that team is out for the song.`,
       primary: 'Start song 1', onPrimary: () => cmd('emojiNext'), upnext: 'Up next: song 1 on the TV',
     });
     if (E.phase === 'play') return screen({

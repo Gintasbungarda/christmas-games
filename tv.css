@@ -196,7 +196,7 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .qopts.side .qopt b { width: 64px; height: 64px; font-size: 30px; line-height: 64px; }
 .qopts.side .qopt span { font-size: 34px; line-height: 40px; }
 .qside { position: absolute; left: 96px; top: 380px; width: 560px; height: 496px; border-radius: 40px; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 2px rgba(242, 239, 230, .16); overflow: hidden; display: flex; align-items: center; justify-content: center; }
-.qside img { width: 100%; height: 100%; object-fit: cover; }
+.qside img { width: 100%; height: 100%; object-fit: contain; }
 .qside.music { flex-direction: column; gap: 24px; }
 .qside .bars { display: flex; align-items: center; gap: 14px; height: 200px; }
 .qside .bars i { width: 22px; height: 200px; border-radius: 11px; background: #F2EFE6; opacity: .85; transform-origin: 50% 50%; animation: eq 1.1s ease-in-out infinite; }
@@ -396,7 +396,7 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .rcards { position: absolute; left: 96px; right: 96px; top: 304px; height: 648px; display: flex; gap: 32px; justify-content: center; }
 .rcard { flex: 1 1 0; max-width: 560px; display: flex; flex-direction: column; align-items: center; padding: 48px 8px 16px; border-radius: 48px; background: rgba(242, 239, 230, .08); box-shadow: inset 0 0 0 4px var(--tc); }
 .rcard img { height: 240px; max-width: 85%; object-fit: contain; filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .3)); }
-.rname { margin-top: 32px; height: 88px; font: 300 32px/44px var(--sans); text-transform: uppercase; letter-spacing: .07em; text-align: center; overflow-wrap: anywhere; overflow: hidden; }
+.rcard .rname { margin-top: 32px; height: 88px; padding: 0 12px; font: 400 28px/40px var(--sans); text-transform: uppercase; letter-spacing: .04em; text-align: center; overflow-wrap: anywhere; overflow: hidden; }
 .rpts { margin-top: auto; font: 400 200px/220px var(--serif); color: var(--snow); font-variant-numeric: tabular-nums; }
 .rcard.lead { background: rgba(201, 164, 92, .14); box-shadow: inset 0 0 0 5px #C9A45C; }
 .rcard.lead .rpts { color: #C9A45C; }
@@ -422,8 +422,17 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .ecards { position: absolute; left: 96px; right: 96px; top: 576px; height: 432px; display: flex; gap: 32px; justify-content: center; }
 .ecards .rcard { padding: 24px 8px 16px; }
 .ecards .rcard img { height: 128px; }
-.ecards .rname { margin-top: 16px; }
+.ecards .rcard .rname { margin-top: 16px; }
 .etime { margin-top: 4px; font: 400 96px/108px var(--serif); font-variant-numeric: tabular-nums; }
 .rcard.lead .etime { color: #C9A45C; }
 .eplace, .ewait { font: 300 32px/40px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #C9C3B4; }
 .ewait { margin-top: 32px; }
+
+/* v95 fixes from the full-night test */
+.qchips .qchip { min-width: min-content; }
+.qchips .qchip span { overflow: visible; text-overflow: clip; min-width: min-content; overflow-wrap: break-word; } /* short names never shrink to "Gug…" */
+.mcard .mname { min-height: 80px; } /* one-line and two-line names keep the numbers level */
+.message .caption { max-width: 1560px; margin-left: auto; margin-right: auto; font-weight: 400; color: var(--snow); text-shadow: 0 2px 16px rgba(2, 15, 7, .9); text-wrap: balance; }
+.message .eyebrow { color: var(--snow); text-shadow: 0 2px 16px rgba(2, 15, 7, .9); }
+.row .rname { white-space: normal; line-height: 1.12; text-wrap: balance; overflow: visible; padding-right: 24px; }
+.row.win .rname { font-size: 48px; line-height: 1.12; }

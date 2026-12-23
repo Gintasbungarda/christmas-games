@@ -1077,7 +1077,7 @@
   renderers.results = (sec) => {
     const r = S.rounds[S.round] || S.rounds[S.rounds.length - 1];
     if (!r) return;
-    pointCards(sec, r.scores, STR.roundResults(S.rounds.indexOf(r) + 1), r.game, STR.nextRoundSoon);
+    pointCards(sec, r.scores, STR.roundResults(S.rounds.indexOf(r) + 1), r.game, lastDone() ? STR.championsSoon : STR.nextRoundSoon);
     setTimeout(() => sounds.big(), 300);
   };
   function countUp(node, to, dur, delay) {
@@ -1531,12 +1531,12 @@
     if (task) { // the reveal: what they were acting out is the main thing now
       const ans = el('div', { class: 'ctask' + (task.length > 80 ? ' long' : '') }, task);
       const pts = el('div', { class: 'cpts' }, STR.clockPts(clockScores()[C.idx]));
-      sec.append(el('div', { class: 'qhead eyebrow' }, head), el('div', { class: 'cname', style: `color:${teamColor(t)}` }, t.name),
+      sec.append(el('div', { class: 'qhead eyebrow' }, head), el('div', { class: 'cname', style: `color:color-mix(in srgb, ${teamColor(t)} 50%, #F2EFE6)` }, t.name),
         el('div', { class: 'canswer' }, el('div', { class: 'eyebrow' }, STR.clockAnswer), ans), pts, el('div', { class: 'cnote low' }, r.ok ? note : ''), ...foot);
       if (animate) ans.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
       return;
     }
-    sec.append(el('div', { class: 'qhead eyebrow' }, head), el('div', { class: 'cname', style: `color:${teamColor(t)}` }, t.name), big, el('div', { class: 'cnote' }, note), ...foot);
+    sec.append(el('div', { class: 'qhead eyebrow' }, head), el('div', { class: 'cname', style: `color:color-mix(in srgb, ${teamColor(t)} 50%, #F2EFE6)` }, t.name), big, el('div', { class: 'cnote' }, note), ...foot);
     clockPaint(sec);
     if (animate && done) big.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
   };
@@ -1808,7 +1808,8 @@
     commit();
     sounds.tickSoft();
     updateQuizChips();
-    if (S.teams.every((t, i) => q.answers[i])) setTimeout(() => { if (S.quiz === q && q.phase === 'q') quizReveal(); }, 1000);
+    const at = q.idx, from = q.startAt; // only this question: the host may already have moved on
+    if (S.teams.every((t, i) => q.answers[i])) setTimeout(() => { if (S.quiz === q && q.phase === 'q' && q.idx === at && q.startAt === from) quizReveal(); }, 1000);
   }
   function quizReveal() {
     const q = S.quiz;

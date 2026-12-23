@@ -192,6 +192,7 @@ window.STR = {
   leading: 'Leading',
   place: (n) => ['Leading', '2nd place', '3rd place', '4th place'][n - 1] || `${n}th place`,
   nextRoundSoon: '{ Next round in a moment }',
+  championsSoon: '{ The champions are next }',
   afterRound: (n, total) => `After round ${n} of ${total}`,
   overallStandings: 'Overall standings',
   // Podium
