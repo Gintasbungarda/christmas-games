@@ -555,7 +555,7 @@
       case 'quizDel': { const i = Number(m.i); if (i >= 0 && i < S.quizQs.length) { S.quizQs.splice(i, 1); commit(); } break; }
       case 'quizMove': { const i = Number(m.i), j = i + (m.dir < 0 ? -1 : 1); if (i >= 0 && j >= 0 && i < S.quizQs.length && j < S.quizQs.length) { [S.quizQs[i], S.quizQs[j]] = [S.quizQs[j], S.quizQs[i]]; commit(); } break; }
       case 'resetQuizQs': S.quizQs = cleanQuiz(CONFIG.quiz); commit(); break;
-      case 'startPodium': S.podium = 0; go('podium'); podiumStep(); break;
+      case 'startPodium': startPodium(); break;
       case 'revealNext': if (S.stage === 'podium') podiumStep(); break;
       case 'goto': gotoStage(m.stage); break;
       case 'undoRound':
@@ -620,6 +620,7 @@
     if ((st === 'intro') && S.round < 0) return;
     if ((st === 'results') && !S.rounds.length) return;
     if (st === 'final') { S.podium = S.teams.length; go('podium'); return; }
+    if (st === 'standings' && lastDone()) { startPodium(); return; }
     if (st === 'countdown') zeroed = false;
     go(st);
   }
@@ -759,8 +760,11 @@
     const entry = { game: S.games[S.round] || '', scores: clean, at: now() };
     if (S.rounds.length > S.round) S.rounds[S.round] = entry; else S.rounds.push(entry);
     go('results');
-    autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'results') go('standings'); }, 10000);
+    // After the last game there are no standings: the round results lead straight into the podium.
+    autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'results') { if (lastDone()) startPodium(); else go('standings'); } }, 10000);
   }
+  const lastDone = () => S.rounds.length >= S.games.length;
+  function startPodium() { clearTimeout(autoTimer); S.podium = 0; go('podium'); podiumStep(); }
   function podiumStep() {
     S.podium = Math.min(S.podium + 1, S.teams.length + 1);
     commit();

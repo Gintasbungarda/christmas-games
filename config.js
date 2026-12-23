@@ -64,11 +64,11 @@ window.CONFIG = {
   mathName: 'SkaičOK', mathDuration: 60, mathPts: 5,
   turnsName: 'Rėk Muč Pūstukas',
   // Timed games: one turn per team.
-  charadesName: 'Šarados MAX', charadesMinutes: 5, charadesPoints: 30, charadesPerMinute: 10,
+  charadesName: 'Šarados MAX', charadesMinutes: 5, charadesPoints: 100, charadesPerMinute: 20,
   // What each team acts out in Šarados MAX, in team order (edit on the host phone: Menu > Set up).
   charades: ['Žiauriai pritrynė kirkšnis... Net triusikai kruvini.', 'Skrenda šešios žąsys, viena ypač.', 'Niekuo negali pasitikėt. Net savo užpakaliu.'],
   charadesRev: 2, // raise when the built-in tasks change: every TV then takes them once, later edits on the host phone stick
-  eatName: 'Šašlik Mašlik', eatPoints: [60, 30, 10],
+  eatName: 'Šašlik Mašlik', eatPoints: [200, 140, 80, 40],
   emojiDuration: 60, emojiRight: 20, emojiWrong: 10,
   // Symbol shown behind each game's name (key = the game name in lower case, no accents or punctuation)
   gameSymbols: { sprotmusis: 'assets/games/sprotmusis.webp', twerkitout: 'assets/games/twerk.webp', pitabeerpongas: 'assets/games/pita-beer-pong.webp', emojimedia: 'assets/games/emojimedia.webp', rekmucpustukas: 'assets/games/rek-muc-pustukas.webp', skaicok: 'assets/games/skaicok.webp', kaledueilute: 'assets/games/kaledu-eilute.webp', saradosmax: 'assets/games/sarados.webp', saslikmaslik: 'assets/games/saslik.webp' },

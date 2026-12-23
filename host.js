@@ -363,11 +363,11 @@
       const more = next < S.games.length;
       const v = screen({
         eyebrow: 'Round saved', title: `Round ${S.rounds.length} saved!`,
-        body: st === 'results' ? 'The TV shows this round, then the overall standings.' : 'The TV shows the overall standings.',
+        body: st !== 'results' ? 'The TV shows the overall standings.' : more ? 'The TV shows this round, then the overall standings.' : 'The TV shows this round, then goes straight to the podium.',
         extra: [checkMark(), more ? el('div', { class: 'card', style: 'margin-top:28px' }, el('div', { class: 'eyebrow' }, 'Next up'), el('div', { class: 'title', style: 'font-size:28px;line-height:34px' }, S.games[next]), el('div', { class: 'body', style: 'margin-top:6px' }, `Round ${next + 1} of ${S.games.length}`)) : null],
         primary: more ? 'Start next game' : 'Final podium', onPrimary: () => cmd(more ? 'startRound' : 'startPodium'),
-        secondary: st === 'results' ? 'Show standings now' : 'Fix these scores', onSecondary: () => {
-          if (st === 'results') cmd('goto', { stage: 'standings' });
+        secondary: st === 'results' && more ? 'Show standings now' : 'Fix these scores', onSecondary: () => {
+          if (st === 'results' && more) cmd('goto', { stage: 'standings' });
           else { draft = S.rounds[S.rounds.length - 1].scores.slice(); local = 'scores'; render(true); }
         },
         upnext: more ? `Up next: round ${next + 1} begins on the TV` : 'Up next: reveal the winners, last place first',
@@ -869,7 +869,7 @@
         upnext: !last ? `Up next: ${S.teams[C.idx + 1].name}` : 'Up next: round results and standings',
       });
     }
-    return screen({ eyebrow: game, title: 'Results are on the TV', body: 'Let everyone look, then continue.', primary: 'Show standings', onPrimary: () => cmd('clockNext'), upnext: 'Up next: round results and standings' });
+    return screen({ eyebrow: game, title: 'Results are on the TV', body: 'Let everyone look, then continue.', primary: 'Show standings', onPrimary: () => cmd('clockNext'), upnext: S.rounds.length + 1 >= S.games.length ? 'Up next: round results, then the podium' : 'Up next: round results and standings' });
   }
 
   function allAtOnce(C, game, fmt) {
