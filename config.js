@@ -10,7 +10,7 @@ window.CONFIG = {
   defaultKickoff: '17:00',         // used until you set a time on the host phone
   teamCount: 4,                    // 2, 3 or 4, can be changed on the host phone
   players: ['Gintas', 'Paulina ir Unė', 'Justė', 'Saulius', 'Adomas', 'Kristupas', 'Indrė', 'Gustavas', 'Vida', 'Laimutė', 'Meilė', 'Danguolė', 'Andrius'],
-  games: ['(Š)protmūšis', 'Twerk IT OUT', "Pita Beer Pong'as", 'EmojiMedia', 'Rėk Muč Pūstukas', 'SkaičOK', 'Kalėdų eilutė', 'Šarados MAX', 'Valgymo iššūkis'],
+  games: ['(Š)protmūšis', 'Twerk IT OUT', "Pita Beer Pong'as", 'EmojiMedia', 'Rėk Muč Pūstukas', 'SkaičOK', 'Kalėdų eilutė', 'Šarados MAX', 'Šašlik Mašlik'],
   quizName: '(Š)protmūšis',                // a game with exactly this name is played as the quiz
   quizDuration: 20,                // seconds per question
   quizMusicDuration: 40,
@@ -65,7 +65,7 @@ window.CONFIG = {
   turnsName: 'Rėk Muč Pūstukas', turnsPerTeam: 3,
   // Timed games: one turn per team.
   charadesName: 'Šarados MAX', charadesMinutes: 5, charadesPoints: 30, charadesPerMinute: 10,
-  eatName: 'Valgymo iššūkis', eatPoints: [60, 30, 10],
+  eatName: 'Šašlik Mašlik', eatPoints: [60, 30, 10],
   emojiDuration: 60, emojiRight: 20, emojiWrong: 10,
   // Symbol shown behind each game's name (key = the game name in lower case, no accents or punctuation)
   gameSymbols: { sprotmusis: 'assets/games/sprotmusis.webp', twerkitout: 'assets/games/twerk.webp', pitabeerpongas: 'assets/games/pita-beer-pong.webp', emojimedia: 'assets/games/emojimedia.webp', rekmucpustukas: 'assets/games/rek-muc-pustukas.webp', skaicok: 'assets/games/skaicok.webp', kaledueilute: 'assets/games/kaledu-eilute.webp' },
@@ -78,7 +78,7 @@ window.CONFIG = {
     { emoji: '🤔😔, ❓🤷‍♀️, bet 🙋‍♂️(🥺💔)🫵 . ❤️🚫 vėl 🏃‍♀️,📍🌊＆💥⬇️', title: 'Jessica Shy – Žvaigždės', lyrics: 'Kažko liūdna\nKodėl nežinau, bet man trūksta tavęs\nŠirdis nepaklūsta\nVėl bėga, kur bangos ir dūžta dugne', pairs: [[['🤔', 'Kažko'], ['😔', 'liūdna']], [['❓', 'Kodėl'], ['🤷‍♀️', 'nežinau'], ['bet', 'bet'], ['🙋‍♂️', 'man'], ['(🥺💔)', 'trūksta'], ['🫵', 'tavęs']], [['❤️🚫', 'Širdis nepaklūsta']], [['vėl', 'Vėl'], ['🏃‍♀️', 'bėga'], ['📍', 'kur'], ['🌊', 'bangos'], ['＆', 'ir'], ['💥', 'dūžta'], ['⬇️', 'dugne']]], mult: 3 },
     { emoji: '😮😯😮😯😮🐌⬇️☀️', title: 'Karališka erdvė – Iš lėto leidžiasi saulė', lyrics: 'O-o-o-o-o, iš lėto leidžiasi saulė', pairs: [[['😮😯😮😯😮', 'O-o-o-o-o'], ['🐌', 'iš lėto'], ['⬇️', 'leidžiasi'], ['☀️', 'saulė']]], mult: 1 },
   ],
-  themes: ['Dideli užpakaliai | Twerk IT OUT', 'Pitagoras | Pita Beer Pong\'as', 'Emoji | EmojiMedia', 'Ho ho ho | Rėk Muč Pūstukas', '5 Klasės lygio | SkaičOK', 'Atmintis | Kalėdų eilutė', 'Vaidyba | Šarados MAX', 'Skanėstai | Valgymo iššūkis'], // "Theme | Game name": the leader picks a theme, then its game is played
+  themes: ['Dideli užpakaliai | Twerk IT OUT', 'Pitagoras | Pita Beer Pong\'as', 'Emoji | EmojiMedia', 'Ho ho ho | Rėk Muč Pūstukas', '5 Klasės lygio | SkaičOK', 'Atmintis | Kalėdų eilutė', 'Vaidyba | Šarados MAX', 'Maistas | Šašlik Mašlik'], // "Theme | Game name": the leader picks a theme, then its game is played
   quizBase: 20,                    // points for a correct answer; each full second left adds 1
   // Starting questions. You can change, add, reorder and delete them on the host phone
   // (Menu > Quiz questions). Types: choice, music, image, text. bonus = double points.

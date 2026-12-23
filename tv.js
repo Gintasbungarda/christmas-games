@@ -344,6 +344,13 @@
   if (!Array.isArray(S.themeGames) || S.themeGames.length !== S.themes.length) S.themeGames = S.themes.slice();
   if (!Array.isArray(S.themesUsed)) S.themesUsed = [];
   if (typeof S.pickedFor !== 'number') S.pickedFor = -1;
+  // The eating game got its real name after v74: rename it in nights already saved.
+  (() => {
+    const old = 'Valgymo iššūkis', fix = (g) => (g === old ? CONFIG.eatName : g);
+    if (Array.isArray(S.games)) S.games = S.games.map(fix);
+    if (Array.isArray(S.themeGames)) S.themeGames.forEach((g, i) => { if (g === old) { S.themeGames[i] = CONFIG.eatName; if (S.themes[i] === 'Skanėstai') S.themes[i] = 'Maistas'; } });
+    (S.rounds || []).forEach((r) => { r.game = fix(r.game); });
+  })();
   // Saved nights from before the two timed games get them once.
   if (!S.timedAdded) {
     S.timedAdded = true;
