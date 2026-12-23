@@ -1121,19 +1121,15 @@
     const who = el('div', { class: 'thlead' }, ...lead.map((t) => el('div', { class: 'thwho', style: `--tc:${teamColor(t)}` }, mascotImg(t.symbol), el('span', {}, t.name))), chosen ? null : el('em', {}, STR.themeChoosing));
     const grid = el('div', { class: 'thgrid' });
     S.themes.forEach((name, i) => {
-      // a picked theme turns into its game and stays that way
+      // a picked theme turns dark and stays that way on every later pick
       const used = S.themesUsed.includes(i) && i !== th.pick;
-      const game = S.themeGames[i] || name;
-      const src = symbolFor(game);
-      const label = el('div', { class: 'tname' }, used ? game : name);
-      const tile = el('div', { class: 'thtile' + (used ? ' used' : '') + (i === th.pick ? ' pick' : '') + (chosen && i !== th.pick ? ' dim' : '') },
+      const src = symbolFor(S.themeGames[i] || name);
+      const tile = el('div', { class: 'thtile' + (used ? ' used' : '') + (i === th.pick ? ' pick' : '') },
         src ? el('img', { class: 'tsym', src, alt: '' }) : el('div', { class: 'tnum' }, String(i + 1)),
-        label, used ? el('div', { class: 'tplayed' }, STR.themePlayed) : null);
+        el('div', { class: 'tname' }, name));
       if (i === th.pick) {
-        if (revealed === i) { label.textContent = game; tile.classList.add('open'); } else {
-          setTimeout(() => tile.classList.add('flip'), 1100);
-          setTimeout(() => { revealed = i; label.textContent = game; tile.classList.add('open'); }, 1450);
-        }
+        const settle = () => { revealed = i; tile.classList.remove('pick'); tile.classList.add('used'); };
+        if (revealed === i) settle(); else setTimeout(settle, 2200);
       }
       if (animate) tile.style.animationDelay = (i * 90) + 'ms';
       grid.append(tile);

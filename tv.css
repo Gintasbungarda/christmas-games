@@ -383,17 +383,12 @@ body { font-family: var(--sans); color: var(--snow); -webkit-font-smoothing: ant
 .screen[data-s='turns'] .emchips.tight .emchip { flex: 1 1 0; min-width: 0; min-height: 80px; gap: 12px; padding: 0 20px 0 8px; font-size: 28px; line-height: 32px; letter-spacing: 0; }
 .mcnt { font-size: 28px; line-height: 36px; text-align: center; min-height: 72px; }
 /* theme tiles carry the game's velvet symbol */
-.thgrid, .thgrid.many { top: 392px; }
-.thgrid .thtile, .thgrid.many .thtile { height: 296px; align-items: center; justify-content: flex-end; padding: 0 24px 24px; text-align: center; }
-.thtile .tsym { position: absolute; left: 0; right: 0; top: 16px; margin: 0 auto; width: 320px; height: 192px; object-fit: contain; }
-.thtile.used .tsym { opacity: .25; }
-.thtile .tplayed { right: 20px; top: 20px; }
-/* picked themes show their game, on this pick and every later one */
-.thgrid .thtile.used { opacity: 1; background: rgba(3, 23, 11, .55); box-shadow: inset 0 0 0 2px rgba(201, 164, 92, .55); justify-content: flex-end; padding-bottom: 56px; }
-.thtile.used .tsym { height: 168px; opacity: .55; }
-.thtile.used .tname { color: #C9A45C; font-size: 36px; line-height: 44px; -webkit-line-clamp: 1; }
-.thtile.used .tplayed { top: auto; bottom: 16px; left: 0; right: 0; padding: 0; box-shadow: none; }
-.thtile.used.dim { opacity: .45; }
-.thtile.pick.flip { animation: thflip .7s ease-in-out both; }
-.thtile.pick.open .tname { color: #C9A45C; font-size: 36px; line-height: 44px; }
-@keyframes thflip { 0% { transform: scale(1.04) rotateY(0); } 50% { transform: scale(1.04) rotateY(90deg); } 100% { transform: scale(1.04) rotateY(0); } }
+.thgrid, .thgrid.many { top: 384px; }
+.thgrid .thtile, .thgrid.many .thtile { height: 304px; align-items: center; justify-content: flex-end; padding: 0 8px 20px; text-align: center; }
+.thtile .tsym { position: absolute; left: 0; right: 0; top: 16px; margin: 0 auto; width: 208px; height: 208px; object-fit: contain; }
+/* picked theme: gintas's design (Figma, section 9): darker tile, symbol and name at half strength */
+.thtile .tsym, .thtile .tname { transition: opacity .6s ease; }
+.thtile { transition: background-color .6s ease, box-shadow .6s ease, transform .6s ease; }
+.thgrid .thtile.used { opacity: 1; background: rgba(3, 23, 11, .5); box-shadow: inset 0 0 0 2px #03170B; transform: none; }
+.thtile.used .tsym, .thtile.used .tname { opacity: .5; }
+.thtile.used .tname { color: var(--snow); }
