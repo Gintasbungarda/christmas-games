@@ -1900,7 +1900,7 @@
       const g = q.gained[i] || 0;
       chips.append(el('div', { class: 'qchip' + (q.answers[i] && !reveal ? ' done' : '') + (reveal && g > 0 ? ' won' : ''), 'data-t': i, style: `--tc:${teamColor(t)}` },
         mascotImg(t), el('span', {}, t.name),
-        reveal ? el('b', {}, g > 0 ? '+' + g : '0') : el('u', {}, '✓'),
+        reveal ? el('b', {}, '+' + g) : el('u', {}, '✓'),
         reveal ? el('small', {}, String(q.scores[i] || 0)) : null));
     });
     sec.append(chips);
