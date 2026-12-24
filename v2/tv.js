@@ -1088,43 +1088,57 @@
     sec.append(title(STR.whoIsPlaying, 84, 112), el('div', { class: 'roster' }), foot(STR.waitingForDraw, 'dim'));
     const was = current; current = sec; renderRoster(); current = was || sec;
   };
-  const SIDE = { 2: [430, 1490], 3: [430, 1490, 1750], 4: [170, 430, 1490, 1750] };
+  // The stage is on the left; every team waits on the right with the names drawn so far.
+  const DRAW_X = 480;
   renderers.drawing = (sec) => {
     sec.dataset.bg = 'stage';
-    sec.append(beam(470, 980), pool(960, 900, 720, 110), el('div', { class: 'glow drglow', style: px(560, 260, 800, 800) }));
-    const xs = SIDE[S.teams.length] || SIDE[4];
-    S.teams.forEach((t, i) => { const inner = xs[i] === 430 || xs[i] === 1490, s = hang(t, xs[i], inner ? 500 : 400, 230, 'side'); s.dataset.i = i; sec.append(s); });
+    sec.append(beam(DRAW_X - 470, 940), pool(DRAW_X, 900, 680, 110), el('div', { class: 'glow drglow', style: px(DRAW_X - 400, 260, 800, 800) }));
     const c = el('div', { class: 'dr-stage' });
     S.teams.forEach((t, i) => c.append(el('img', { class: 'dr-img', 'data-i': i, src: symbolImg(t.symbol, t.color), alt: '' })));
-    sec.append(c, el('div', { class: 'x iv c dr-name' }), tx('', 'sn c dr-q', 460, 340, 1000, 50, 36), el('div', { class: 'tag dr-team' }), foot(''), tx('', 'sn r dim dr-n', 1424, 985, 400, 42, 30));
+    sec.append(c, tx('', 'sn c dim dr-n', 96, 62, 768, 46, 32), el('div', { class: 'x iv c dr-name' }), tx('', 'sn c dr-q', 96, 344, 768, 50, 36), el('div', { class: 'x iv c dr-team' }), tx('', 'sn c dr-foot', 96, 934, 768, 92, 32));
+    const n = S.teams.length, gap = 24, h = (840 - gap * (n - 1)) / n;
+    S.teams.forEach((t, i) => sec.append(el('div', { class: `pq dteam n${n}`, 'data-i': i, style: px(908, 96 + i * (h + gap), 916, h) + `--g:${teamColor(t)}` }, el('div', { class: 'dsym' }, symImg(t)), el('div', { class: 'dlist' }, fitW(el('div', { class: 'dnm', style: 'font-size:' + (t.members.length ? 28 : 36) + 'px' }, t.name)), el('div', { class: 'dmem' })))));
     renderDrawPlayer(false, sec);
   };
   let idleTimer = null, spinTimers = [];
   function clearDrawTimers() { clearInterval(idleTimer); spinTimers.forEach(clearTimeout); spinTimers = []; }
   function drawFace(sec, i) {
     sec.querySelectorAll('.dr-img').forEach((im) => im.classList.toggle('on', Number(im.dataset.i) === i));
-    sec.querySelectorAll('.side').forEach((im) => im.classList.toggle('gone', Number(im.dataset.i) === i));
+    const spinning = !!(S.draw && S.draw.spin); // the gold frame only jumps while the draw is on
+    sec.querySelectorAll('.dteam').forEach((r) => r.classList.toggle('lit', spinning && Number(r.dataset.i) === i));
     const g = sec.querySelector('.drglow'); if (S.teams[i]) g.style.setProperty('--g', teamColor(S.teams[i]));
+  }
+  // Everyone drawn so far. A player who is still spinning is not shown yet: that would give the team away.
+  function drawLists(sec, landed) {
+    const d = S.draw, n = S.teams.length, room = (840 - 24 * (n - 1)) / n - (n === 2 ? 56 : 46) - 36;
+    sec.querySelectorAll('.dteam').forEach((r, i) => {
+      const mine = d.spin && d.spin.team === i, names = mine && !landed ? S.teams[i].members.slice(0, -1) : S.teams[i].members, box = r.querySelector('.dmem');
+      r.classList.toggle('won', !!(mine && landed));
+      r.querySelector('.dnm').style.fontSize = (names.length ? 28 : 36) + 'px'; fitW(r.querySelector('.dnm'));
+      box.style.fontSize = { 4: 36, 3: 40, 2: 44 }[n] + 'px';
+      box.replaceChildren(...names.map((m, k) => el('span', { class: mine && landed && k === names.length - 1 ? 'new' : '' }, m)));
+      if (names.length) fitH(box, room, 22);
+    });
   }
   const setText = (sec, q, t) => { const n = sec.querySelector(q); if (n) n.textContent = t; };
   function renderDrawPlayer(animate, sec = current) {
     if (!sec || sec.dataset.s !== 'drawing' || !S.draw) return;
     clearDrawTimers();
     const d = S.draw, nm = sec.querySelector('.dr-name');
-    nm.textContent = d.queue[d.idx] || ''; nm.style.cssText = px(440, 96, 1040, 240) + 'line-height:240px;font-size:220px'; fitW(nm);
+    nm.textContent = d.queue[d.idx] || ''; nm.style.cssText = px(116, 106, 728, 240) + 'line-height:240px;font-size:200px'; fitW(nm);
     setText(sec, '.dr-n', STR.playerOf(d.idx + 1, d.queue.length));
     if (animate) { nm.animate([{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1.04)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' }); sounds.pop(); }
-    sec.classList.remove('landed'); setText(sec, '.dr-q', STR.whichTeam);
+    sec.classList.remove('landed'); setText(sec, '.dr-q', STR.whichTeam); drawLists(sec, false);
     if (d.spin) { if (now() >= d.spin.at + d.spin.total) land(sec, false); else playSpin(sec); return; }
     let k = 0; drawFace(sec, k); // idle: the symbols change slowly until the player taps the phone
     idleTimer = setInterval(() => { k = (k + 1) % S.teams.length; drawFace(sec, k); }, 800);
-    setText(sec, '.foot', STR.tapToSpin);
+    setText(sec, '.dr-foot', STR.tapToSpin);
   }
   function playSpin(sec = current) {
     if (!sec || sec.dataset.s !== 'drawing') return;
     clearDrawTimers();
     const d = S.draw, plan = XG.spinPlan(S.teams.length, d.spin.team), base = d.spin.at - now();
-    setText(sec, '.foot', '');
+    setText(sec, '.dr-foot', '');
     plan.times.forEach((t, k) => {
       spinTimers.push(setTimeout(() => {
         drawFace(sec, plan.idx[k]);
@@ -1135,15 +1149,26 @@
     });
     spinTimers.push(setTimeout(() => land(sec, true), Math.max(0, base + plan.total + 60)));
   }
+  // The player's name flies from the stage into the team's list.
+  function flyName(sec) {
+    requestAnimationFrame(() => {
+      const from = sec.querySelector('.dr-name'), to = sec.querySelector('.dmem .new'); if (!to) return;
+      const k = sec.getBoundingClientRect().width / 1920 || 1, a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+      const x = (a.left + a.width / 2 - b.left - b.width / 2) / k, y = (a.top + a.height / 2 - b.top - b.height / 2) / k;
+      to.animate([{ opacity: 0, transform: `translate(${x}px, ${y}px) scale(2.4)` }, { opacity: 1, offset: .25 }, { opacity: 1, transform: 'none' }], { duration: 800, delay: 250, fill: 'backwards', easing: 'cubic-bezier(.5, 0, .2, 1)' });
+    });
+  }
   function land(sec, animate) {
     const d = S.draw; if (!d || !d.spin) return;
     const t = S.teams[d.spin.team];
     drawFace(sec, d.spin.team); sec.classList.add('landed');
-    setText(sec, '.dr-q', STR.playsIn); setText(sec, '.dr-team', t.name); setText(sec, '.foot', '');
+    setText(sec, '.dr-q', STR.playsIn); setText(sec, '.dr-foot', ''); drawLists(sec, true);
+    const tag = sec.querySelector('.dr-team'); tag.textContent = t.name; tag.style.cssText = px(96, 910, 768, 92) + 'line-height:92px;font-size:64px'; fitW(tag);
     if (!animate) return;
-    const img = sec.querySelector('.dr-img.on'), tag = sec.querySelector('.dr-team');
+    const img = sec.querySelector('.dr-img.on');
     if (img) img.animate([{ transform: 'translateX(-50%) scale(1)' }, { transform: 'translateX(-50%) scale(1.14)' }, { transform: 'translateX(-50%) scale(1)' }], { duration: 600, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-    tag.animate([{ opacity: 0, transform: 'translateX(-50%) scale(.6)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)' }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    tag.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    flyName(sec);
     sounds.softBell(); setTimeout(() => sounds.medium(), 120);
   }
 
