@@ -381,10 +381,11 @@
   const SONGS = (window.BAKED || {}).champions || [];
   const champSong = () => SONGS[S.champPick] || SONGS[0];
   const champsOn = () => S.stage === 'podium' && S.podium >= S.teams.length;
+  const songButtons = (state) => el('div', { class: 'items' }, ...SONGS.map((x, i) => item(x.title, () => cmd('champPick', { i }), x.by + state(x, i), 'song' + (x === champSong() ? ' gold' : ''))));
   function championSongs() {
     const now = SONGS.indexOf(champSong()), live = champsOn();
     return screen({ eyebrow: 'Podium', title: 'Champions’ song', body: live ? 'Tap a song to play it now.' : 'Tap a song. It starts when the champions are revealed.',
-      extra: [el('div', { class: 'items' }, ...SONGS.map((x, i) => item(x.title, () => cmd('champPick', { i }), x.by + (i !== now ? '' : live ? (S.song ? ' · playing' : ' · stopped') : ' · chosen'), 'song' + (i === now ? ' gold' : ''))))],
+      extra: [songButtons((x, i) => (i !== now ? '' : live ? (S.song ? ' · playing' : ' · stopped') : ' · chosen'))],
       secondary: live && S.song ? 'Stop the music' : null, onSecondary: () => cmd('champSong', { on: 0 }), primary: 'Done', onPrimary: leave });
   }
   function podiumScreen() {
@@ -393,9 +394,12 @@
     const song = S.song ? ['Stop the music', () => cmd('champSong', { on: 0 })] : ['Play the song', () => cmd('champSong', { on: 1 })], pick = ['Change song', open('champsongs')];
     if (step > n) return live({ head: ['The night is over', `${S.rounds.length} of ${S.games.length} games played`], title: 'That’s a wrap!', sub: 'Merry Christmas!', body: [ranked(S.teams, tot)], quiet: [[song, pick], [on]].filter((r) => r[0]), primary: ['Show the champions again', () => cmd('champsAgain')] });
     if (step === n) { const t = S.teams[rank[0]]; return live({ head: ['Champions', S.song ? 'Music is playing' : 'Music is off'], title: `${t.name} won!`, sub: 'Let them enjoy it. The confetti keeps falling.', body: [hero(XG.symbolImg(t.symbol, t.color), PH.hex(t))], quiet: [[song, pick]], primary: ['Show the final table', () => cmd('revealNext')] }); }
+    // The last screen before the champions: the host picks their song right here.
+    if (step === n - 1) return live({ head: ['Final podium', step ? `${ORD[pl[rank[1]] - 1]} place is on the TV` : ''], title: 'Pick the champions’ song', sub: 'It starts when you reveal the champions.',
+      body: [songButtons(() => '')], quiet: [[on]].filter((r) => r[0]), primary: ['Reveal the champions', () => cmd('revealNext')] });
     return live({ head: ['Final podium', `${ORD[pl[rank[n - step]] - 1]} place is on the TV`], title: 'Build the suspense', sub: 'Each tap reveals the next team.',
       body: [el('div', { class: 'rows' }, ...rank.map((i, k) => (k >= n - step ? row(S.teams[i], fmtN(tot[i])) : el('div', { class: 'row hid' }, el('em', {}, String(k + 1)), el('div', { class: 'rt' }, el('b', { class: k === n - step - 1 ? 'gold' : '' }, k === n - step - 1 ? 'Next to reveal' : 'Hidden'))))))],
-      quiet: [[[`Song: ${champSong().title}`, open('champsongs')]], [on]].filter((r) => r[0]), primary: [step === n - 1 ? 'Reveal the champions' : `Reveal ${ORD[n - step - 1]} place`, () => cmd('revealNext')] });
+      quiet: [[on]].filter((r) => r[0]), primary: [`Reveal ${ORD[n - step - 1]} place`, () => cmd('revealNext')] });
   }
 
   function spinPhase() {

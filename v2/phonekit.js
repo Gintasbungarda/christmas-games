@@ -42,6 +42,39 @@
     return node;
   };
 
+  /* Words never break in the middle. Every text in a group gets the same size: small enough for one line if that takes
+     little shrinking, otherwise small enough for its longest word. Runs by itself on every new screen. */
+  const GROUPS = '.opts, .order, .doors, .niches, .rows, .items, .stat, .badge, .hd, .secret, .view';
+  const TEXTS = '.opt span, .tileopt span, .well.res, .say span, .doors span, .niches span, .rt b, .item b, .th b, .stat b, .qrow b, .badge b, .hd b, .secret b, .secret strong, .cap > h1, .nm';
+  function neededSize(node) {
+    const top = parseFloat(getComputedStyle(node).fontSize), least = Math.max(11, top * .6), one = top * .8, st = node.style;
+    const fits = () => node.scrollWidth <= node.clientWidth + 1;
+    let size = top;
+    st.overflowWrap = 'normal'; st.whiteSpace = 'nowrap';
+    for (let s = top; s >= one && size === top; s -= .5) { st.fontSize = s + 'px'; if (fits()) { size = s; break; } if (s - .5 < one) size = 0; }
+    if (!size) { st.whiteSpace = ''; for (size = top; size > least; size -= .5) { st.fontSize = size + 'px'; if (fits()) break; } }
+    st.whiteSpace = ''; st.fontSize = '';
+    return { size, top };
+  }
+  function fitWords(root) {
+    const groups = new Map();
+    root.querySelectorAll(TEXTS).forEach((n) => {
+      if (n.style.fontSize && !n.dataset.fw) return; // already fitted on its own
+      n.style.fontSize = '';
+      if (!n.clientWidth) return;
+      const g = n.closest(GROUPS) || root; if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push([n, neededSize(n)]);
+    });
+    groups.forEach((list) => {
+      const all = Math.max(.78, Math.min(...list.map(([, r]) => r.size / r.top))); // one extreme word shrinks itself, not everybody
+      list.forEach(([n, r]) => { const k = Math.min(all, r.size / r.top); if (k < 1) { n.style.fontSize = r.top * k + 'px'; n.dataset.fw = 1; } if (n.scrollWidth > n.clientWidth + 1) n.style.overflowWrap = ''; });
+    });
+  }
+  const refit = () => fitWords(document.body);
+  new MutationObserver(refit).observe(document.body, { childList: true, subtree: true });
+  addEventListener('resize', refit);
+  if (document.fonts) document.fonts.ready.then(refit);
+
   // Keep the screen awake while the page is open: a sleeping phone drops its connection.
   let lock = null;
   const awake = async () => { try { if (!lock && document.visibilityState === 'visible' && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { lock = null; } };
