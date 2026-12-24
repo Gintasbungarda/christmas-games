@@ -89,7 +89,7 @@
   let lastKey = '';
   function render(force) {
     if (!S) return;
-    const [key, draw] = screen(), k = JSON.stringify([S.lang, team().name, team().color, team().symbol, key]);
+    const [key, draw] = screen(), k = JSON.stringify([S.lang, key[0] === 'setup' && step === 1 ? '' : team().name, team().color, team().symbol, key]);
     if (!force && k === lastKey) return; // same screen: keep what is being typed or dragged
     const at = JSON.stringify([key[0], key[1]]), same = app.dataset.at === at;
     lastKey = k; app.dataset.at = at; clearInterval(timer);
@@ -99,7 +99,7 @@
   }
   function screen() {
     const st = S.stage, n = S.rounds.length, game = S.games[S.round];
-    if (['countdown', 'gameon', 'roster', 'drawing', 'teams', 'captains'].includes(st)) return [['setup', step, pick, step > 1 ? S.teams.map((t) => [t.color, t.symbol]) : 0], setup];
+    if (['countdown', 'gameon', 'roster', 'drawing', 'teams', 'captains'].includes(st)) return [['setup', step, pick.color, pick.symbol, step > 1 ? S.teams.map((t) => [t.color, t.symbol]) : 0], setup];
     if (S.codes) return [['paused'], paused];
     if (S.qz) { const z = S.qz; return [['quiz', z.phase + z.idx, z.answered, z.mine, z.gained, z.total, z.startAt], () => quiz(z)]; }
     if (S.ez) { const z = S.ez; return [['emoji', z.phase + z.idx, z.buzzed, z.out, z.gained, z.score, z.startAt], () => emoji(z)]; }
@@ -133,18 +133,18 @@
       show();
       return view(...steps(), el('h1', {}, 'Name your team'), hang(pick, 'small'), input, count, el('div', { class: 'after' }, main('Next: colour', next)));
     }
-    const back = main('Back', () => go(step - 1), 'quiet slim');
+    const back = main('Back', () => go(step - 1), 'quiet');
     if (step === 2) {
       const taken = new Set(others.map((o) => o.color));
       if (taken.has(pick.color)) pick.color = t.color;
       return view(...steps(), el('h1', {}, 'Pick your colour'), hang(pick, 'small'), el('div', { class: 'baubles' }, ...Object.entries(COLORS).map(([k, c]) => el('button', { class: taken.has(k) ? 'taken' : pick.color === k ? 'on' : '', disabled: taken.has(k) ? 'disabled' : null, onclick: () => { pick.color = k; buzz(10); save({ color: k }); render(true); } }, el('i', { style: `--c:${c.hex}` }), taken.has(k) ? 'Taken' : c.label))),
-        actions(back, main('Next: symbol', () => go(3))));
+        actions(main('Next: symbol', () => go(3)), back));
     }
     if (step === 3) {
       const taken = new Set(others.map((o) => o.symbol));
       if (taken.has(pick.symbol)) pick.symbol = t.symbol;
       return view(...steps(), el('h1', {}, 'Pick your symbol'), el('div', { class: 'niches' }, ...Object.entries(SYMBOLS).map(([k, s]) => { const off = taken.has(k), on = pick.symbol === k; return el('button', { class: off ? 'taken' : on ? 'on' : '', disabled: off ? 'disabled' : null, onclick: () => { pick.symbol = k; buzz(10); save({ symbol: k }); render(true); } }, sym({ symbol: k, color: pick.color }), el('b', {}, s.label), el('span', {}, off ? 'Taken' : on ? 'Picked' : '')); })),
-        actions(back, main('Save my team', () => { save({ name: pick.name, color: pick.color, symbol: pick.symbol, ready: true }); buzz([30, 40, 60]); go(4); })));
+        actions(main('Save my team', () => { save({ name: pick.name, color: pick.color, symbol: pick.symbol, ready: true }); buzz([30, 40, 60]); go(4); }), back));
     }
     return view(hang(t), el('p', { class: 'eyebrow', style: 'margin-top:32px' }, 'Team saved!'), fit(el('div', { class: 'place fo' }, t.name), 30), el('p', { class: 'say' }, 'Your team is on the TV now'),
       foot(main('Edit my team', () => { pick = { name: t.name, color: t.color, symbol: t.symbol }; save({ ready: false }); go(1); }, 'quiet slim')));
@@ -278,7 +278,7 @@
           el('div', { class: 'pal' }, ...Array.from({ length: z.pal }, (_, p) => { const used = rowIn.includes(p); return el('button', { class: used ? 'used' : '', style: tileBg(p), 'aria-label': TILE[p], onclick: () => { if (used) rowIn.splice(rowIn.indexOf(p), 1); else if (rowIn.length < z.len) rowIn.push(p); else return; buzz(10); draw(); } }); })));
       };
       draw(); every(() => digits(t, clock(leftMs(z))));
-      return view(badge(), el('h1', {}, 'Your row'), box, t, actions(main('Clear', () => { rowIn = []; draw(); }, 'quiet slim'), send));
+      return view(badge(), el('h1', {}, 'Your row'), box, t, actions(send, main('Clear', () => { rowIn = []; draw(); }, 'quiet')));
     }
     const row = z.row || [], seq = z.seq || [], full = row.length === seq.length && seq.every((v, i) => row[i] === v), okN = seq.filter((v, i) => row[i] === v).length;
     return view(badge(), el('h1', {}, full ? 'The whole row is right!' : row.length ? `${okN} of ${seq.length} right` : 'No answer'), row.length ? line(row, (i) => (row[i] === seq[i] ? 'ok' : 'no')) : null, full ? null : el('p', { class: 'sub fine' }, 'The right order'), full ? null : line(seq),

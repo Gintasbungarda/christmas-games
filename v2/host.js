@@ -216,7 +216,7 @@
   const btn = (label, fn, cls) => el('button', { class: 'btn ' + (cls || ''), onclick: fn }, label);
   const sure = (q, fn) => () => { if (confirm(q)) fn(); };
   const pause = ['Pause', () => cmd('showCodes')];
-  /* A screen of the running night: one gold button at the bottom, quiet ones above it.
+  /* A screen of the running night: one gold button on top, the quiet ones below it.
      quiet = rows of [label, action]; tick() is called five times a second. */
   function live({ head, title, sub, body = [], quiet = [], red, primary, note, light, tick, wide }) {
     headText = head; paintHead(); document.body.classList.remove('editing');
@@ -227,9 +227,9 @@
     body.forEach((x) => x && v.append(x));
     const a = el('div', { class: 'actions' });
     if (note) a.append(el('p', { class: 'note' }, note));
-    quiet.filter((r) => r && r.length).forEach((r) => a.append(el('div', { class: 'pair' }, ...r.filter(Boolean).map(([l, f]) => btn(l, f, 'quiet')))));
-    if (red) a.append(btn(red[0], red[1], 'red'));
     if (primary) a.append(el('button', { class: 'btn foil', disabled: primary[2] ? 'disabled' : null, onclick: primary[1] }, primary[0]));
+    if (red) a.append(btn(red[0], red[1], 'red'));
+    quiet.filter((r) => r && r.length).forEach((r) => a.append(el('div', { class: 'pair' }, ...r.filter(Boolean).map(([l, f]) => btn(l, f, 'quiet')))));
     v.append(a);
     ticker = tick ? () => tick(v) : null; if (ticker) ticker();
     return v;
@@ -242,9 +242,9 @@
     if (body) v.append(el('p', { class: 'sub' }, body));
     (extra || []).forEach((x) => x && v.append(x));
     const a = el('div', { class: 'actions' });
+    if (primary) a.append(el('button', { class: 'btn foil', disabled: disabled ? 'disabled' : null, onclick: onPrimary }, primary));
     if (secondary && !close) a.append(btn(secondary, onSecondary, 'quiet'));
     if (extraLink) a.append(btn(extraLink[0], extraLink[1], 'quiet'));
-    if (primary) a.append(el('button', { class: 'btn foil', disabled: disabled ? 'disabled' : null, onclick: onPrimary }, primary));
     if (a.children.length) v.append(a);
     return v;
   }

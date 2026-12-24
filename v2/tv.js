@@ -856,9 +856,24 @@
   const px = (x, y, w, h) => `left:${x}px;top:${y}px;` + (w != null ? `width:${w}px;` : '') + (h != null ? `height:${h}px;` : '');
   // One line of text in a fixed box. cls: iv (ivory serif), fo (gold serif), sn (sans), dim, gold, c (centred), r (right)
   const tx = (text, cls, x, y, w, h, size) => el('div', { class: 'x ' + cls, style: px(x, y, w, h) + `line-height:${h}px;font-size:${size}px` }, text);
-  const fitW = (node) => { requestAnimationFrame(() => { const w = node.clientWidth; if (node.scrollWidth > w + 1) node.style.fontSize = Math.floor(parseFloat(node.style.fontSize) * w / node.scrollWidth) + 'px'; }); return node; };
-  // Several lines: shrink until everything fits the height.
-  const fitH = (node, max, min) => { requestAnimationFrame(() => { let s = parseFloat(getComputedStyle(node).fontSize); while (s > (min || 24) && (node.scrollHeight > Math.max(max, node.clientHeight) + 2 || node.scrollWidth > node.clientWidth + 1)) { s -= 2; node.style.fontSize = s + 'px'; } }); return node; };
+  // Text is measured once it is laid out, and again when the fonts arrive (they are wider than the stand-ins).
+  let fontsIn = false;
+  const fontsReady = Promise.all([...document.fonts].map((f) => f.load().catch(() => {}))).then(() => { fontsIn = true; });
+  const measure = (f) => requestAnimationFrame(() => { f(); if (!fontsIn) fontsReady.then(f); });
+  const fitW = (node) => { measure(() => { const w = node.clientWidth; if (node.scrollWidth > w + 1) node.style.fontSize = Math.floor(parseFloat(node.style.fontSize) * w / node.scrollWidth) + 'px'; }); return node; };
+  // Several lines: shrink until the text itself (not its box, which grows with it) fits the height.
+  const textH = (node) => { const h = node.style.height; node.style.height = 'auto'; const v = node.scrollHeight; node.style.height = h; return v; };
+  const tooBig = (node, max) => textH(node) > max + 2 || node.scrollWidth > node.clientWidth + 1;
+  const sizeOf = (node) => parseFloat(getComputedStyle(node).fontSize);
+  const fitH = (node, max, min) => { measure(() => { let s = sizeOf(node); while (s > (min || 24) && tooBig(node, max)) { s -= 2; node.style.fontSize = s + 'px'; } }); return node; };
+  // Answers share one size: on one line each if a slightly smaller size allows it, otherwise wrapped between words.
+  const fitAll = (nodes, max, min) => measure(() => {
+    if (!nodes.length) return;
+    const base = sizeOf(nodes[0]), set = (s, ws) => nodes.forEach((n) => { n.style.fontSize = s + 'px'; n.style.whiteSpace = ws; n.style.overflowWrap = 'normal'; }), fits = () => !nodes.some((n) => tooBig(n, max(n)));
+    for (let s = base; s >= base * .8; s -= 2) { set(s, 'nowrap'); if (fits()) return; }
+    for (let s = base; s >= min; s -= 2) { set(s, ''); if (fits()) return; }
+    nodes.forEach((n) => { n.style.overflowWrap = ''; }); // one endless word: break it rather than cut it
+  });
   const fmtN = (n) => (Math.abs(n) >= 1000 ? String(n).replace(/(\d)(?=(\d{3})+$)/g, '$1\u00a0') : String(n)).replace('-', '−');
   const plus = (n) => (n > 0 ? '+' : '') + fmtN(n);
   // The display font has no fixed-width figures, so every digit of a running clock gets its own box.
@@ -913,10 +928,11 @@
   /* Every game opens the same way: three beams, its velvet symbol, its name */
   function nameScreen(sec, name, caption, animate) {
     an(sec, animate); sec.dataset.bg = 'stage';
+    // The name sits in the exact middle of the screen, with the symbol centred behind it.
     const src = symbolFor(name), wide = /skaicok/.test(src);
-    sec.append(beam(70, 900), beam(950, 900), beam(410, 1100), pool(960, 940, 1240, 150), glow('#D9A441', 960, 500, 1100, .38),
-      src ? el('div', { class: 'gsym', style: wide ? 'top:230px;height:470px' : 'top:130px;height:760px' }, el('img', { src, alt: '' })) : '',
-      tx(STR.roundOf(S.round + 1, S.games.length), 'sn c', 200, 62, 1520, 48, 34), fitW(tx(name, 'iv c big rise', 96, 550, 1728, 320, 290)), caption ? tx(caption, 'sn c', 96, 912, 1728, 48, 34) : '');
+    sec.append(beam(70, 900), beam(950, 900), beam(410, 1100), pool(960, 940, 1240, 150), glow('#D9A441', 960, 540, 1100, .38),
+      src ? el('div', { class: 'gsym', style: wide ? 'top:290px;height:500px' : 'top:160px;height:760px' }, el('img', { src, alt: '' })) : '',
+      tx(STR.roundOf(S.round + 1, S.games.length), 'sn c', 200, 62, 1520, 48, 34), fitW(tx(name, 'iv c big rise', 96, 380, 1728, 320, 290)), caption ? tx(caption, 'sn c', 96, 960, 1728, 48, 34) : '');
   }
   /* Results: symbols hang at different heights, the winner highest and in the light */
   function results(sec, scores, o, animate) {
@@ -1188,7 +1204,7 @@
       return;
     }
     const eb = STR.quizQ(q.idx + 1, S.quizQs.length) + (Q.multi ? ' · ' + STR.quizMulti : '') + (Q.type === 'order' ? ' · ' + STR.quizOrder : '') + (Q.bonus ? ' · ' + STR.dblLow : '');
-    sec.append(tx(eb, 'sn dim', 96, 146, 1300, 42, 30), fitH(el('div', { class: 'x iv qtext', style: px(96, 200, rv ? 1728 : 1264) }, Q.q), 216, 40));
+    sec.append(tx(eb, 'sn dim', 96, 146, 1300, 42, 30), fitH(el('div', { class: 'x iv qtext', style: px(96, 200, rv ? 1728 : 1264) }, Q.q), Q.multi && !rv ? 156 : 224, 36));
     if (!rv) sec.append(num(String(left), 'iv r qnum', 1400, 140, 424, 220, 230), Q.multi ? tx(STR.multiWorth(CONFIG.multiRight ?? 10, CONFIG.multiWrong ?? 5), 'sn r gold', 1024, 366, 800, 42, 30) : tx(STR.worth(worthNow(Q, q)), 'sn r gold qworth', 1200, 366, 624, 42, 30));
     const side = Q.type === 'image' || Q.type === 'music', n = Q.options.length;
     if (side) {
@@ -1199,13 +1215,18 @@
     const X = side ? 696 : 96, W = side ? 1128 : 1728, cols = side ? (n > 4 ? 2 : 1) : n > 4 ? 3 : 2, nr = Math.ceil(n / cols), gx = 32, gy = side ? 12 : 32, H = side ? Math.floor((400 - gy * (nr - 1)) / nr) : nr > 2 ? 112 : 160, w = (W - gx * (cols - 1)) / cols;
     const order = Q.type === 'order', seq = order ? (rv ? Q.options.map((o, i) => i) : q.perm || Q.options.map((o, i) => i)) : Q.options.map((o, i) => i);
     const y0 = 448 + (side || nr > 1 ? 0 : 96);
+    const spans = seq.map((k) => el('span', {}, Q.options[k]));
     seq.forEach((k, pos) => {
       const right = rv && (order || (Q.multi ? Q.corrects.includes(k) : k === Q.correct)), picks = rv && !order ? S.teams.filter((t, i) => q.answers[i] && (Q.multi ? q.answers[i].a.includes(k) : q.answers[i].a === k)) : [];
-      const small = H < 120;
+      const small = H < 120, stack = w < 700, who = picks.length ? el('div', { class: 'picks' }, ...picks.map(symImg)) : '', tick = right && !order ? el('div', { class: 'tick', html: TICK }) : '';
+      if (stack && who && tick) who.append(tick);
       const o = el('div', { class: 'pq opt' + (small ? ' sm' : '') + (order && !rv ? ' plain' : '') + (rv ? (right ? (order ? ' ord' : ' right') : ' off') : ''), style: px(X + (pos % cols) * (w + gx), y0 + Math.floor(pos / cols) * (H + gy), w, H) + `animation-delay:${120 + pos * 70}ms` },
-        order ? (rv ? el('b', { class: 'fo' }, String(pos + 1)) : '') : letter(k), fitH(el('span', {}, Q.options[k]), H - 16, 24), picks.length ? el('div', { class: 'picks' }, ...picks.map(symImg)) : '', right && !order ? el('div', { class: 'tick', html: TICK }) : '');
+        order ? (rv ? el('b', { class: 'fo' }, String(pos + 1)) : '') : letter(k), ...(stack && who ? [el('div', { class: 'stack' }, spans[pos], who)] : [spans[pos], who]), stack && who ? '' : tick);
       sec.append(o);
     });
+    // In narrow cards the teams that picked an answer stand under it, so the answer keeps its width.
+    const under = spans.filter((x) => x.parentNode.matches('.stack'));
+    fitAll(under, () => H * .9 - 48, 22); fitAll(spans.filter((x) => !under.includes(x)), () => H * .86, 24);
     sec.append(quizStatus());
   };
   const wave = (n, still) => el('div', { class: 'wave' + (still ? ' still' : '') }, ...Array.from({ length: n }, (_, k) => el('i', { style: `height:${40 + Math.round(Math.abs(Math.sin(k * 1.7) * 150) + (k % 3) * 14)}px;animation-delay:-${(k * .23).toFixed(2)}s` })));
