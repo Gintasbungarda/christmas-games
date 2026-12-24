@@ -43,3 +43,6 @@ window.BAKED.music = {
     "from": 23
   }
 };
+
+/* Plays when the champions are revealed. from = the second it starts at. */
+window.BAKED.champions = { "file": "assets/champions.mp3", "from": 12 };

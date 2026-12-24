@@ -82,7 +82,7 @@
   const BAKED = Object.assign({ photos: {}, songs: {}, music: {} }, window.BAKED);
   const songFile = (x) => (x && !x.muted && BAKED.music[x.title]) || null;
   const bakedUrls = {}; // fetched ahead of time, so a song starts instantly on the night
-  setTimeout(() => Object.values(BAKED.music).forEach((b) => fetch(b.file).then((r) => (r.ok ? r.blob() : null)).then((bl) => { if (bl) bakedUrls[b.file] = URL.createObjectURL(bl); }).catch(() => {})), 2000);
+  setTimeout(() => [BAKED.champions, ...Object.values(BAKED.music)].forEach((b) => fetch(b.file).then((r) => (r.ok ? r.blob() : null)).then((bl) => { if (bl) bakedUrls[b.file] = URL.createObjectURL(bl); }).catch(() => {})), 2000);
   const bakedPhotoIds = new Set(Object.values(BAKED.photos));
   const qHash = (q) => hashStr0(String(q.q || '').replace(/\s+/g, ' ').trim().toLowerCase());
   const photoFile = (id) => 'assets/q-' + id + '.jpg';
@@ -207,6 +207,25 @@
     a.addEventListener('loadedmetadata', start, { once: true });
     a.addEventListener('ended', start);
     audioEl = a;
+  }
+  // The champions' song: starts with the reveal, goes on over the final table, until the host stops it or leaves the podium.
+  let champAudio = null, champTimer = 0;
+  function stopChampions() {
+    clearTimeout(champTimer);
+    if (champAudio) { champAudio.pause(); champAudio = null; }
+    S.song = false;
+  }
+  function playChampions(delay = 0) {
+    stopChampions();
+    const { file, from } = BAKED.champions, a = new Audio(bakedUrls[file] || file);
+    const start = () => { a.currentTime = from; if (!S.codes) a.play().catch(() => {}); };
+    a.preload = 'auto';
+    a.addEventListener('loadedmetadata', () => { a.currentTime = from; }, { once: true });
+    a.addEventListener('ended', start);
+    a.addEventListener('error', () => { if (champAudio === a) { stopChampions(); commit(); sounds.fanfareLong(); } }); // no song: the old fanfare
+    champAudio = a; S.song = true;
+    champTimer = setTimeout(() => { if (a.readyState) start(); else a.addEventListener('loadedmetadata', start, { once: true }); }, delay);
+    commit();
   }
   function playQ(Q) {
     stopAudio();
@@ -401,6 +420,7 @@
     });
   }
   if (S.th === undefined) S.th = null;
+  S.song = false; // music never survives a reload
   if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
   const MUSIC = 'xg2-music';
   const savedMusic = () => { try { return JSON.parse(localStorage.getItem(MUSIC)) || {}; } catch (e) { return {}; } };
@@ -588,10 +608,11 @@
       case 'tilesAgain': tilesAgain(); break;
       case 'tilesRepeat': tilesRepeat(); break;
       case 'stopSong': stopAudio(); break;
-      case 'fanfare': if (S.stage === 'podium') { sounds.fanfareLong(); confetti.burst(teamColor(ranking()[0].t), true); } break;
+      case 'fanfare': if (S.stage === 'podium') { if (!S.song) sounds.fanfareLong(); confetti.burst(teamColor(ranking()[0].t), true); } break;
+      case 'champSong': if (S.stage === 'podium' && S.podium >= S.teams.length && !S.codes) { if (m.on) playChampions(); else { stopChampions(); commit(); } } break;
       case 'champsAgain': if (S.stage === 'podium') { S.podium = S.teams.length; commit(); renderPodium(true); } break;
       case 'turnAll': { const T = S.turns, d = Math.round(Number(m.d) || 0); if (S.stage !== 'turns' || !T || T.phase !== 'play' || S.codes) return; T.pts = S.teams.map((t, i) => Math.max(-999, Math.min(999, (T.pts[i] || 0) + d))); commit(); show('turns', false); sounds.medium(); break; }
-      case 'showCodes': if (S.teams.length && !S.codes) { stopAudio(); S.codes = now(); commit(); renderCodes(); } break;
+      case 'showCodes': if (S.teams.length && !S.codes) { stopAudio(); if (champAudio) champAudio.pause(); S.codes = now(); commit(); renderCodes(); } break;
       case 'hideCodes': hideCodes(); break;
       case 'showRoster': go('roster'); break;
       case 'startDraw': startDraw(); break;
@@ -641,6 +662,7 @@
     if (S.tiles && S.tiles.phase === 'watch') S.tiles.watchAt += gap;
     if (S.clock && S.clock.phase === 'run') S.clock.startAt += gap;
     S.codes = 0;
+    if (champAudio) champAudio.play().catch(() => {});
     commit();
     if (S.quiz && S.quiz.phase === 'q' && S.teams.every((t, i) => S.quiz.answers[i])) setTimeout(quizReveal, 600);
     const o = $('#codes'); if (o) { o.classList.remove('on'); setTimeout(() => o.remove(), 700); }
@@ -841,6 +863,7 @@
   let runId = 0;
   function show(name, animate) {
     if (name !== 'emoji' && name !== 'quiz') stopAudio();
+    if (champAudio && (name !== 'podium' || S.podium < S.teams.length)) { stopChampions(); commit(); }
     clearDrawTimers();
     if (name !== 'podium') confetti.stop();
     const sec = el('section', { class: 'screen', 'data-s': name });
@@ -1413,14 +1436,14 @@
       sec.append(el('div', { class: 'rays' }), glow('#FFC861', 960, 400, 1100, .55), tx(STR.champions, 'sn c', 460, 58, 1000, 62, 44));
       rank.slice(1).forEach((r, k) => { const x = slots[k]; sec.append(hang(r.t, x, k === 0 ? 292 : 250, 240, 'sway'), el('div', { class: 'after', style: px(x - 160, k === 0 ? 556 : 514, 320) }, fitH(el('div', { class: 'tnm' }, r.t.name), 84, 24), el('div', { class: 'sn dim' }, `${STR.place(pl(k + 1))} · ${fmtN(r.score)}`))); });
       sec.append(el('div', { class: 'bigsym champ', style: 'top:148px;height:500px' }, symImg(t)), fitW(tx(t.name, 'fo c rise', 96, 664, 1728, 246, 216)), el('div', { class: 'tag c iv', style: 'top:944px;height:72px;line-height:72px;font-size:34px;padding:0 44px' }, `${fmtN(score)} ${ptsLabel(score)}`));
-      if (animate) { sounds.drumroll(1.2); setTimeout(() => { sounds.fanfareLong(); confetti.burst(teamColor(t), true); }, 1200); } else confetti.burst(teamColor(t), true);
+      if (animate) { sounds.drumroll(1.2); playChampions(1200); setTimeout(() => { confetti.burst(teamColor(t), true); }, 1200); } else confetti.burst(teamColor(t), true);
       return;
     }
     sec.append(glow('#D9A441', 960, 420, 1500, .3), tx(STR.finalStandings, 'iv', 96, 64, 1100, 105, 92), tx(CONFIG.edition.toUpperCase(), 'sn r cap', 1224, 112, 600, 42, 30));
     const y0 = n === 4 ? 220 : n === 3 ? 270 : 340;
     rank.forEach(({ t, score }, k) => sec.append(el('div', { class: 'pq frow' + (k === 0 ? ' win' : ''), style: px(96, y0 + k * 172, 1728, 148) + `animation-delay:${k * 110}ms` }, el('b', {}, String(pl(k))), el('div', { class: 'fsym' }, symImg(t)), fitH(el('div', { class: 'fnm' }, t.name), 130, 28), el('em', {}, fmtN(score)))));
     sec.append(foot(STR.newChampion));
-    if (animate) { sounds.jingleBells(); confetti.burst(teamColor(rank[0].t), false); }
+    if (animate) { if (!S.song) sounds.jingleBells(); confetti.burst(teamColor(rank[0].t), false); }
   }
 
   /* ---------------- pause with captain codes ---------------- */
