@@ -16,7 +16,7 @@ window.CONFIG = {
   quizMusicDuration: 40,
   multiRight: 5,
   multiWrong: 3,
-  quizBoardAfter: 5,
+  quizBoardAfter: [5, 10],
   emojiName: 'EmojiMedia',                 // a game with this name is played as the emoji-song round
   mathQs: [
     { q: '7 + 8', a: 15 },

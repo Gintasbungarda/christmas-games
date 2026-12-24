@@ -1877,9 +1877,8 @@
     if (S.stage !== 'quiz' || !q || q.phase === 'q' || q.phase === 'done' || S.codes) return;
     stopAudio();
     if (q.phase === 'reveal' && q.idx + 1 >= S.quizQs.length) { finishQuiz(); return; }
-    // Standings table after question 5 (CONFIG.quizBoardAfter), then carry on.
-    const ba = CONFIG.quizBoardAfter || 5;
-    if (q.phase === 'reveal' && q.idx + 1 === ba && q.idx + 1 < S.quizQs.length) {
+    // Points so far after questions 5 and 10 (CONFIG.quizBoardAfter), then carry on. The last question leads to the results.
+    if (q.phase === 'reveal' && CONFIG.quizBoardAfter.includes(q.idx + 1) && q.idx + 1 < S.quizQs.length) {
       q.phase = 'board'; commit(); show('quiz', true); sounds.softBell(); setTimeout(() => sounds.medium(), 200); return;
     }
     q.idx++; q.phase = 'q'; q.startAt = now(); q.answers = {}; q.gained = [];

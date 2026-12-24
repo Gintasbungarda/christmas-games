@@ -45,7 +45,7 @@
       XG.checkVersion(m.s.ver);
       I18N.set(m.s.lang || 'lt');
       const first = !S;
-      S = m.s; denied = false; skew = S.now - Date.now(); lostAt = 0; lostView();
+      S = m.s; PH.keepPictures(S); denied = false; skew = S.now - Date.now(); lostAt = 0; lostView();
       XG.points.apply(S.pts);
       const t = team();
       if (!t) { S = null; denied = true; message('This code has expired', 'The teams were drawn again. Scan your new team code on the TV.'); return; }
@@ -297,7 +297,7 @@
   function theme() {
     const th = S.th, lead = (S.leaders || []).filter((i) => S.teams[i]), art = (i) => symbolFor((S.themeGames || [])[i] || S.themes[i]);
     if (th.pick >= 0) return view(badge(), el('p', { class: 'eyebrow' }, 'Theme chosen'), raw('h1', 'xl', S.themes[th.pick]), el('div', { class: 'door' }, hero(art(th.pick))), el('p', { class: 'say' }, 'Watch the TV!'));
-    if (lead.includes(TEAM)) return view(badge(), el('h1', {}, 'Pick the next theme'), el('div', { class: 'doors' }, ...S.themes.map((n, i) => { const used = S.themesUsed.includes(i), b = el('button', { class: used ? 'used' : '', disabled: used ? 'disabled' : null, onclick: () => { buzz(20); b.disabled = true; cmd('pickTheme', { i }, () => { b.disabled = false; }); } }, art(i) ? el('img', { src: art(i), alt: '' }) : null, raw('span', '', n)); return b; })));
+    if (lead.includes(TEAM)) return view(badge(), el('h1', {}, 'Pick the next theme'), el('div', { class: 'doors' }, ...S.themes.map((n, i) => { const used = S.themesUsed.includes(i), b = el('button', { class: used ? 'used' : '', disabled: used ? 'disabled' : null, onclick: () => { buzz(20); b.disabled = true; cmd('pickTheme', { i }, () => { b.disabled = false; }); } }, art(i) ? el('img', { src: PH.thumb(art(i)), alt: '' }) : null, raw('span', '', n)); return b; })));
     const o = S.teams[lead[0]] || team();
     return view(badge(), el('p', { class: 'eyebrow' }, 'Choosing the next theme'), hero(XG.symbolImg(o.symbol, o.color), hex(o)), fit(el('h1', { class: 'xl' }, o.name), 26), el('p', { class: 'sub' }, 'Watch the TV!'));
   }

@@ -176,7 +176,7 @@
         a.download = `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
         alert('Backup downloaded. Keep the file safe and send it to Claude to store in the project.'); return;
       }
-      if (m.t === 'state') { XG.checkVersion(m.s.ver); if (!m.s.quizQs) m.s.quizQs = S ? S.quizQs : []; S = m.s; XG.points.apply(S.pts); learnAssets(S.quizQs); copyReady.then(() => { syncMusic(); answerNeeds(); }); mirrorQs(); skew = m.s.now - Date.now(); render(); }
+      if (m.t === 'state') { XG.checkVersion(m.s.ver); if (!m.s.quizQs) m.s.quizQs = S ? S.quizQs : []; S = m.s; PH.keepPictures(S); XG.points.apply(S.pts); learnAssets(S.quizQs); copyReady.then(() => { syncMusic(); answerNeeds(); }); mirrorQs(); skew = m.s.now - Date.now(); render(); }
       if (m.t === 'audAck') onAck(m);
       if (m.t === 'ping') skew = m.now - Date.now();
       if (m.t === 'denied') { app.replaceChildren(el('div', { class: 'view mid' }, el('h1', {}, 'The TV did not accept this link'), el('p', {}, 'Use the host link that was made together with the TV link.'))); }
@@ -374,7 +374,7 @@
     if (th.pick >= 0) return live({ head, title: S.themes[th.pick], sub: `${th.by === 'host' ? 'You chose it' : `${S.teams[th.by] ? S.teams[th.by].name : 'They'} chose it`}. The game is ${game(th.pick)}.`, body: [el('div', { class: 'door' }, hero(symbolFor(game(th.pick))))],
       note: 'Starts by itself in 5 seconds', quiet: [[['Choose again', () => cmd('themeAgain')]]], primary: ['Start now', () => cmd('startRound')] });
     return live({ head, title: `${name} is choosing`, sub: 'Or tap a theme to pick for them.',
-      body: [el('div', { class: 'themes' }, ...S.themes.map((n, i) => { const used = S.themesUsed.includes(i), src = symbolFor(game(i)); return el('button', { class: used ? 'used' : '', disabled: used ? 'disabled' : null, onclick: sure(`Pick "${n}" for ${name}?`, () => cmd('pickTheme', { i })) }, src ? el('img', { src, alt: '' }) : null, el('span', {}, n)); }))],
+      body: [el('div', { class: 'themes' }, ...S.themes.map((n, i) => { const used = S.themesUsed.includes(i), src = symbolFor(game(i)); return el('button', { class: used ? 'used' : '', disabled: used ? 'disabled' : null, onclick: sure(`Pick "${n}" for ${name}?`, () => cmd('pickTheme', { i })) }, src ? el('img', { src: PH.thumb(src), alt: '' }) : null, el('span', {}, n)); }))],
       quiet: [[['Pick a random theme', () => cmd('randomTheme')]]] });
   }
   /* The champions' song: pick it before the reveal, or change it while it plays */
@@ -454,10 +454,10 @@
         },
         quiet: [[['Repeat', sure('Run this question again from the start?', () => cmd('quizRepeat'))], Q.type === 'music' ? ['Replay', () => cmd('quizReplay')] : null, pause].filter(Boolean)], primary: ['Show the answer', () => cmd('quizReveal')] });
     }
-    if (q.phase === 'board') return live({ head: ['Halfway there', 'Points are on the TV'], title: `After question ${q.idx + 1} of ${n}`, body: [ranked(S.teams, S.teams.map((t, i) => q.scores[i] || 0))], quiet: [[pause]], primary: [`Start question ${q.idx + 2}`, () => cmd('quizNext')] });
+    if (q.phase === 'board') return live({ head: ['Points so far', 'They are on the TV'], title: `After question ${q.idx + 1} of ${n}`, body: [ranked(S.teams, S.teams.map((t, i) => q.scores[i] || 0))], quiet: [[pause]], primary: [`Start question ${q.idx + 2}`, () => cmd('quizNext')] });
     const ans = Q.type === 'text' ? Q.answers[0] : Q.type === 'order' ? 'The right order' : Q.multi ? Q.corrects.map((i) => Q.options[i]).join(', ') : Q.options[Q.correct], got = S.teams.filter((t, i) => (q.gained[i] || 0) > 0).length;
     return live({ head: [head, 'The answer is on the TV'], title: ans, sub: `${got} of ${S.teams.length} teams got it`, body: [ranked(S.teams, S.teams.map((t, i) => q.gained[i] || 0), { plus: true, win: false })],
-      quiet: [[again('Run this question again? Its points are taken back first.')]], primary: [last ? 'Show the round results' : q.idx + 1 === (CONFIG.quizBoardAfter || 5) ? 'Show the points so far' : 'Next question', () => cmd('quizNext')] });
+      quiet: [[again('Run this question again? Its points are taken back first.')]], primary: [last ? 'Show the round results' : CONFIG.quizBoardAfter.includes(q.idx + 1) ? 'Show the points so far' : 'Next question', () => cmd('quizNext')] });
   }
 
   /* ---------------- EmojiMedia ---------------- */

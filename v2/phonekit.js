@@ -10,9 +10,34 @@
   const digits = (node, str) => { if (node.dataset.v === str) return; node.dataset.v = str; node.replaceChildren(...[...str].map((c) => el('i', { class: /\d/.test(c) ? 'd' : c === ':' ? 'p' : '' }, c))); };
   const num = (str, cls) => { const n = el('div', { class: 'num iv ' + (cls || '') }); digits(n, str); return n; };
   const clock = (ms, up) => { const s = up ? Math.floor(ms / 1000) : Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  const sym = (t, cls) => el('img', { class: 'sym ' + (cls || ''), src: XG.symbolImg(t.symbol, t.color), alt: '' });
+  /* Pictures are fetched ahead and kept in memory, so no screen waits for the network. pic(url) gives the kept copy,
+     thumb(url) the small version of a game symbol (300 px, about 15 KB). */
+  const kept = {}, asked = new Set();
+  const phoneFile = (src) => String(src || '').replace('fish-ring.webp', 'fish-ring-s.webp');
+  const pic = (src) => kept[phoneFile(src)] || phoneFile(src);
+  const thumbFile = (src) => String(src || '').replace('/art/g-', '/art/s-');
+  const thumb = (src) => pic(thumbFile(src));
+  async function keep(list) {
+    const todo = [...new Set(list.map(phoneFile))].filter((f) => f && !asked.has(f));
+    todo.forEach((f) => asked.add(f));
+    const next = async () => {
+      const f = todo.shift(); if (!f) return;
+      try { const r = await fetch(f); if (!r.ok) throw 0; kept[f] = URL.createObjectURL(await r.blob()); } catch (e) { asked.delete(f); } // tried again with the next state
+      return next();
+    };
+    await Promise.all([next(), next(), next()]);
+  }
+  // Called with every state from the TV: small theme pictures first, then the teams, then the big game symbols.
+  let loading = false;
+  async function keepPictures(S) {
+    if (loading || !S) return; loading = true;
+    const games = Object.values(CONFIG.gameSymbols || {});
+    await keep(games.map(thumbFile)); await keep((S.teams || []).map((t) => XG.symbolImg(t.symbol, t.color))); await keep(games);
+    loading = false;
+  }
+  const sym = (t, cls) => el('img', { class: 'sym ' + (cls || ''), src: pic(XG.symbolImg(t.symbol, t.color)), alt: '' });
   // One picture in warm light. color = the light behind it.
-  const hero = (src, color, cls) => el('div', { class: 'hero ' + (cls || ''), style: `--g:${color || '#D9A441'}` }, src ? el('img', { src, alt: '' }) : null);
+  const hero = (src, color, cls) => el('div', { class: 'hero ' + (cls || ''), style: `--g:${color || '#D9A441'}` }, src ? el('img', { src: pic(src), alt: '' }) : null);
   const row = (t, right, o = {}) => el('div', { class: 'row' + (o.win ? ' win' : '') + (o.off ? ' off' : '') }, sym(t), el('div', { class: 'rt' }, el('b', {}, t.name), o.sub ? el('span', {}, o.sub) : null), right == null ? null : right.nodeType ? right : el('div', { class: o.word ? 'rw' + (o.on ? ' gold' : '') : 'rn' }, right));
   const places = (scores) => scores.map((v) => 1 + scores.filter((x) => x > v).length);
   // Teams from first to last. The winner's row is gold.
@@ -80,5 +105,5 @@
   const awake = async () => { try { if (!lock && document.visibilityState === 'visible' && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { lock = null; } };
   addEventListener('pointerdown', awake); document.addEventListener('visibilitychange', awake); awake();
 
-  window.PH = { TICK, fmtN, plus, hex, symbolFor, digits, num, clock, sym, hero, row, ranked, places, status, seal, garland, setLit, buzz, fit };
+  window.PH = { pic, thumb, keepPictures, TICK, fmtN, plus, hex, symbolFor, digits, num, clock, sym, hero, row, ranked, places, status, seal, garland, setLit, buzz, fit };
 })();
