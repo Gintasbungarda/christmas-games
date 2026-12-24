@@ -45,6 +45,7 @@
     'Good luck, everyone!': 'Sėkmės visiems!',
     'Scan the QR code': 'Skanuok QR kodą', 'Scan to reconnect': 'Prisijunk iš naujo',
     'We start in a moment': 'Tuoj pradedame',
+    'Round {n}': '{n} turas', 'Meet the teams!': 'Pasitikite komandas!', 'Team {n} of {total}': 'Komanda {n} iš {total}', 'The games begin!': 'Žaidynės prasideda!', 'New leaders!': 'Nauji lyderiai!',
     '{n} of {total} teams ready': 'Pasiruošė {n} iš {total} komandų',
     'Place {n}': '{n} vieta', 'Picked by {n}': '{n} pasirinko',
     'now worth +{p}': 'dabar verta +{p}',

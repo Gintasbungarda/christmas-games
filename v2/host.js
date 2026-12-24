@@ -309,6 +309,7 @@
   const PAGES = { links: () => linksScreen(), champsongs: () => championSongs(), menu: () => menu(), adjust: () => adjustScreen(), kickoff: () => kickoffEditor(), setup: () => setupEditor(), emojisongs: () => emojiEditor(), charades: () => charadesEditor(), points: () => pointsEditor(), emusic: () => musicList(), emusicedit: () => musicEdit(), quizlist: () => quizList(), quizpaste: () => quizPaste(), ghsetup: () => ghSetup(), quizedit: () => quizEdit() };
   const gameHead = () => [S.games[S.round] || '', S.inTest ? 'Test game' : `Round ${S.round + 1} of ${S.games.length}`];
   const gameHero = () => hero(symbolFor(S.games[S.round]));
+  const firstGame = () => [`Start ${S.games[0] || 'the first game'}`, () => cmd('startRound')];
   const allSyms = () => el('div', { class: 'syms' }, ...(S.teams.length ? S.teams : [['fish', 'leaf'], ['tree', 'berry'], ['star', 'blush'], ['goat', 'gold']].slice(0, S.teamCount).map(([symbol, color]) => ({ symbol, color }))).map((t) => el('div', { style: `--g:${PH.hex(t)}` }, sym(t))));
   const clockNum = () => { const n = num('0:00', 'big'); n.id = 'tk'; return n; };
   const setClock = (v, ms, up) => digits(v.querySelector('#tk'), clock(Math.max(0, ms), up));
@@ -341,9 +342,15 @@
       quiet: [[['Draw again', sure('Draw the teams again from the start?', () => cmd('startDraw'))], tunes()]], primary: ['Show the captain codes', () => cmd('goto', { stage: 'captains' })] });
     if (st === 'captains') {
       const r = S.teams.filter((t) => t.ready).length, all = r === S.teams.length;
-      return live({ head: ['Captain codes', `${r} of ${S.teams.length} teams ready`], title: all ? 'Everyone is ready' : 'Captains, scan', sub: all ? 'You can start the first game.' : 'One phone per team. They name the team and pick its colour and symbol.',
+      return live({ head: ['Captain codes', `${r} of ${S.teams.length} teams ready`], title: all ? 'Everyone is ready' : 'Captains, scan', sub: all ? 'Next, each team comes on stage. Then the games start.' : 'One phone per team. They name the team and pick its colour and symbol.',
         body: [el('div', { class: 'rows' }, ...S.teams.map((t) => row(t, t.ready ? 'Ready' : 'Waiting', { word: 1, on: t.ready })))],
-        quiet: [[['Codes on this phone', open('links')], tunes()]], primary: [`Start ${S.games[0] || ''}`, all ? () => cmd('startRound') : sure('Not every captain is ready. Start anyway?', () => cmd('startRound')), !S.games.length] });
+        quiet: [[['Codes on this phone', open('links')], tunes()]], primary: ['Present the teams', all ? () => cmd('entrance') : sure('Not every captain is ready. Present the teams anyway?', () => cmd('entrance'))] });
+    }
+    if (st === 'entrance') {
+      const n = S.teams.length, at = S.ent || 0, last = at > n, t = S.teams[at - 1];
+      return live({ head: ['Team entrance', last ? 'Ready to start' : at ? `Team ${at} of ${n}` : 'The lights go down'], title: last ? 'All teams are on stage' : t ? t.name : 'Meet the teams', sub: last ? 'Start the first game when everyone is ready.' : 'The teams come on stage by themselves.',
+        body: [t && !last ? hero(XG.symbolImg(t.symbol, t.color), PH.hex(t)) : allSyms()],
+        quiet: [last ? [['Show it again', () => cmd('entrance')]] : [['Skip, start the first game', firstGame()[1]]], [tunes()].filter(Boolean)].filter((r) => r.length), primary: last ? firstGame() : ['Next team', () => cmd('entranceNext', { at })] });
     }
     if (st === 'quiz') return quizScreen();
     if (st === 'emoji' && S.emoji) return emojiScreen();

@@ -94,7 +94,7 @@
   }
   function screen() {
     const st = S.stage, n = S.rounds.length, game = S.games[S.round];
-    if (['countdown', 'gameon', 'roster', 'drawing', 'teams', 'captains'].includes(st)) return [['setup', step, pick.color, pick.symbol, step > 1 ? S.teams.map((t) => [t.color, t.symbol]) : 0], setup];
+    if (['countdown', 'gameon', 'roster', 'drawing', 'teams', 'captains', 'entrance'].includes(st)) return [['setup', step, pick.color, pick.symbol, step > 1 ? S.teams.map((t) => [t.color, t.symbol]) : 0], setup];
     if (S.codes) return [['paused'], paused];
     if (S.qz) { const z = S.qz; return [['quiz', z.phase + z.idx, z.answered, z.mine, z.gained, z.total, z.startAt], () => quiz(z)]; }
     if (S.ez) { const z = S.ez; return [['emoji', z.phase + z.idx, z.buzzed, z.out, z.gained, z.score, z.startAt], () => emoji(z)]; }

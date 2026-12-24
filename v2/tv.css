@@ -226,8 +226,42 @@ body { font-family: var(--sans); color: var(--light); -webkit-font-smoothing: an
 .orn img { position: absolute; left: 0; height: 196px; transform: translateX(-50%); filter: drop-shadow(0 14px 14px rgba(1, 10, 5, .55)); }
 .orn.lead img { animation: nod 2.4s ease-in-out infinite alternate; transform-origin: 0 0; }
 @keyframes nod { from { rotate: -2.5deg; } to { rotate: 2.5deg; } }
-.screen[data-s=standings] > .glow { transition: transform 1s cubic-bezier(.45, .05, .2, 1), opacity .6s ease; }
 .ldl { opacity: 0; transition: opacity .4s ease; } .ldl.show { opacity: 1; }
+
+/* ---- standings: a new leader ---- */
+.screen[data-s=standings] > * { transition: opacity .45s ease; }
+.screen[data-s=standings] > .orn { transition: transform 1s cubic-bezier(.45, .05, .2, 1), opacity .45s ease; }
+.screen[data-s=standings] > .glow { transition: transform 1s cubic-bezier(.45, .05, .2, 1), opacity .6s ease; }
+.duel > *:not(.lit):not(.shot) { opacity: .2; }
+.shot { position: absolute; inset: 0; background: url(art/bg-wall.webp) 0 0 / 1920px 1080px; animation: beam .3s ease both; }
+.shot.out { opacity: 0; transition: opacity .5s ease; animation: none; }
+.shlane { left: -120px; top: 190px; width: 2160px; height: 340px; border-radius: 0; }
+.shtiles { position: absolute; left: -1590px; top: 20px; display: flex; animation: shtiles 1.5s cubic-bezier(.15, .7, .2, 1) both; } .shtiles i { flex: none; width: 300px; height: 300px; background-size: 100% 100%; }
+@keyframes shtiles { from { transform: translateX(-1100px); } }
+.shold { position: absolute; left: 330px; top: 196px; height: 330px; animation: shold 1.7s cubic-bezier(.3, .1, .2, 1) .15s both; } .shold img { height: 100%; transform: translateX(-50%); filter: drop-shadow(0 20px 22px rgba(1, 10, 5, .5)); }
+@keyframes shold { from { transform: translateX(700px); } }
+.shdark { position: absolute; left: 0; top: 190px; width: 1920px; height: 340px; background: linear-gradient(90deg, rgba(1, 10, 5, .72), rgba(1, 10, 5, .5) 30%, rgba(1, 10, 5, 0) 52%); }
+.shnew { position: absolute; left: 960px; top: 64px; height: 620px; animation: shnew 1.25s cubic-bezier(.2, 1.15, .35, 1) .1s both; } .shnew img { height: 100%; transform: translateX(-50%); filter: drop-shadow(0 30px 30px rgba(1, 10, 5, .55)); } .shnew.turn img { transform: translateX(-50%) scaleX(-1); }
+@keyframes shnew { from { transform: translateX(-1500px) rotate(-6deg); } }
+.shrise { animation: rise .7s cubic-bezier(.2, .8, .2, 1) .75s both; } .shrise.late { animation-delay: .95s; } .shrise b { font-weight: 500; }
+
+/* ---- the teams come on stage ---- */
+.edark { position: absolute; inset: 0; background: rgba(1, 10, 5, .5); }
+.tlight { position: absolute; transform-origin: 50% 0; transform: rotate(var(--r)); background: var(--c); -webkit-mask: url(art/beam.webp) 0 0 / 100% 100% no-repeat; mask: url(art/beam.webp) 0 0 / 100% 100% no-repeat; pointer-events: none; }
+.an .tlight { animation: tlight 1.1s cubic-bezier(.3, 0, .2, 1) both; }
+@keyframes tlight { from { opacity: 0; transform: rotate(calc(var(--r) * .25)); } }
+.esearch { position: absolute; inset: -180px 0 0; transform-origin: 50% 0; } .an .esearch { animation: esearch 2.2s cubic-bezier(.45, .05, .3, 1) both; }
+@keyframes esearch { 0% { transform: rotate(24deg); } 45% { transform: rotate(-18deg); } 100% { transform: none; } }
+.enm { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; font: 500 36px/1.26 var(--sans); text-wrap: balance; overflow-wrap: anywhere; }
+.emem { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; font: 500 42px/1.36 var(--sans); text-wrap: balance; } .an .emem, .an .enm { animation: rise2 .6s ease .5s both; }
+
+/* ---- the curtain between games ---- */
+.cframe { position: absolute; inset: 0; pointer-events: none; }
+.cside { position: absolute; left: 0; top: 0; } .cside.right { left: auto; right: 0; transform: scaleX(-1); }
+.valance { position: absolute; left: 0; top: 0; width: 1920px; height: 100px; } .valance.in { animation: valance .7s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes valance { from { transform: translateY(-110px); } }
+.cmove { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.clabel { position: absolute; inset: 0; opacity: 0; transition: opacity .3s ease; } .clabel.on { opacity: 1; } .clabel .beam { opacity: .4; } .clabel.on .x { animation: rise .6s cubic-bezier(.2, .8, .2, 1) both; }
 
 /* ---- EmojiMedia ---- */
 .cpill, .again { border-radius: 999px; }

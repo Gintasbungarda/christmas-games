@@ -228,7 +228,7 @@
     commit();
   }
   // Christmas songs from the title screen until the first game starts. Quieter once people talk and the draw has its own sounds.
-  const PARTY = { gameon: 1, roster: .5, drawing: .3, teams: .5, captains: .5 };
+  const PARTY = { gameon: 1, roster: .5, drawing: .3, teams: .5, captains: .5, entrance: .25 };
   const party = { audio: null, i: 0, errors: 0, fade: 0 };
   const partyVol = () => (S.partyOff || S.inTest || S.rounds.length || S.round >= 0 ? 0 : PARTY[S.stage] || 0);
   function fadeParty(to, done) {
@@ -589,6 +589,7 @@
 
   /* ---------------- commands ---------------- */
   function hostCmd(m) {
+    if (curtain && /Next$|Start$|^goto$|^undoRound$|^reset$|^endTest$/.test(m.c)) curtain.hurry(); // the host has moved on: nothing may run behind a closed curtain
     switch (m.c) {
       case 'setKickoff':
         if (!/^\d{1,2}:\d{2}$/.test(m.hhmm || '')) return;
@@ -669,6 +670,8 @@
       case 'endTest': endTest(); break;
       case 'spin': spin(); break;
       case 'nextPlayer': nextPlayer(); break;
+      case 'entrance': startEntrance(); break;
+      case 'entranceNext': if (S.stage === 'entrance' && m.at === S.ent) entranceStep(); break;
       case 'startRound': startRound(); break;
       case 'endNight': endNight(); break;
       case 'resumeNight': if (S.ended) { S.ended = false; go('standings'); } break;
@@ -731,6 +734,7 @@
       if (m.ready) t.ready = true;
       if (m.ready === false) t.ready = false;
       if (S.stage === 'captains') renderCaptains(ti);
+      if (S.stage === 'entrance') show('entrance', false);
       if (m.ready) sounds.pop();
       commit();
     }
@@ -754,9 +758,27 @@
     S.stage = stageName;
     commit();
     if (!partyVol()) syncParty(); // the first game: the music fades out under the falling tiles
-    if (opt.cascade) cascade(() => show(S.stage, true), stripFor(stageName)); // S.stage: the host may have moved on while the tiles were falling
+    if (opt.cascade) (curtained() ? drape : cascade)(() => show(S.stage, true), stripFor(stageName)); // S.stage: the host may have moved on while the tiles were falling
     else show(stageName, true);
     if (stageName === 'gameon') autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'gameon') go('roster'); }, 7000);
+  }
+  // From the second game on, games are announced by the curtain instead of the falling tiles (and in every test of a single game).
+  const curtained = () => S.round >= 1 || (!!S.testBackup && S.round === 0);
+  /* The teams come on stage one by one. S.ent: 0 the lights go down, 1..n a team, n + 1 everyone together. */
+  function startEntrance() {
+    if (!S.teams.length || S.codes || !['captains', 'entrance'].includes(S.stage)) return;
+    S.ent = 0; go('entrance'); sounds.drumroll(2); armEntrance();
+  }
+  function entranceStep() {
+    if (S.stage !== 'entrance' || S.codes || S.ent > S.teams.length) return;
+    S.ent++; commit(); show('entrance', true);
+    if (S.ent > S.teams.length) sounds.fanfareLong(); else { sounds.whoosh(); setTimeout(() => { if (S.stage === 'entrance') sounds.horn(); }, 650); }
+    armEntrance();
+  }
+  function armEntrance() {
+    clearTimeout(autoTimer);
+    if (S.ent > S.teams.length) return; // everyone is on stage: the host starts the first game
+    autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } entranceStep(); }, S.ent ? 4500 : 2800);
   }
   const stripFor = (st) => st === 'gameon' || st === 'intro';
 
@@ -973,6 +995,15 @@
   const num = (str, cls, x, y, w, h, size) => { const n = el('div', { class: 'x num ' + cls, style: px(x, y, w, h) + `line-height:${h}px;font-size:${size}px` }); digits(n, str); return n; };
   const symImg = (t) => el('img', { src: symbolImg(t.symbol, t.color), alt: '' });
   const glow = (color, x, y, s, o) => el('div', { class: 'glow', style: px(x - s / 2, y - s / 2, s, s) + `--g:${color};opacity:${o == null ? .5 : o}` });
+  let curtain = null; // while the curtain moves: { hurry }
+  function drape(swap) {
+    if (cascading) { swap(); return; }
+    const label = el('div', { class: 'clabel' }, beam(410, 1100, 1000), tx(STR.roundN(S.round + 1), 'iv c big', 96, 282, 1728, 296, 260));
+    cascading = true;
+    curtain = CURTAIN.run({ box: cas, label, swap, done: () => { cascading = false; curtain = null; },
+      sound: (at) => { if (at === 'closed') sounds.drumroll(1.7); else { sounds.whoosh(); if (at === 'open') setTimeout(() => sounds.horn(), 350); } } });
+    if (!curtain) { cascading = false; cascade(swap); }
+  }
   const beam = (x, w, h) => el('div', { class: 'beam', style: px(x, 0, w, h || 960) });
   const pool = (x, y, w, h) => el('div', { class: 'pool', style: px(x - w / 2, y - h / 2, w, h) });
   const foot = (text, cls) => tx(text, 'sn c foot ' + (cls || ''), 96, 944, 1728, 48, 34);
@@ -1020,9 +1051,10 @@
     an(sec, animate); sec.dataset.bg = 'stage';
     // The name sits in the exact middle of the screen, with the symbol centred behind it.
     const src = symbolFor(name), wide = /skaicok/.test(src);
+    const cur = curtained();
     sec.append(beam(70, 900), beam(950, 900), beam(410, 1100), pool(960, 940, 1240, 150), glow('#D9A441', 960, 540, 1100, .38),
       src ? el('div', { class: 'gsym', style: wide ? 'top:290px;height:500px' : 'top:160px;height:760px' }, el('img', { src, alt: '' })) : '',
-      tx(STR.roundOf(S.round + 1, S.games.length), 'sn c', 200, 62, 1520, 48, 34), fitW(tx(name, 'iv c big rise', 96, 380, 1728, 320, 290)), caption ? tx(caption, 'sn c', 96, 960, 1728, 48, 34) : '');
+      tx(STR.roundOf(S.round + 1, S.games.length), 'sn c', 200, cur ? 88 : 62, 1520, 48, 34), fitW(tx(name, 'iv c big rise', cur ? 168 : 96, 380, cur ? 1584 : 1728, 320, 290)), caption ? fitW(tx(caption, 'sn c', cur ? 192 : 96, 960, cur ? 1536 : 1728, 48, 34)) : '', cur ? CURTAIN.frame() : '');
   }
   /* Results: symbols hang at different heights, the winner highest and in the light */
   function results(sec, scores, o, animate) {
@@ -1082,6 +1114,27 @@
     an(sec, animate); sec.dataset.bg = 'wall';
     sec.append(garland(), beam(210, 1500, 920), glow('#D9A441', 960, 480, 1300, .35), tx(CONFIG.eventEyebrow, 'sn c', 0, 232, 1920, 53, 38), fitW(tx(CONFIG.eventName, 'fo c big rise', 96, 288, 1728, 390, 340)),
       tx(CONFIG.edition.toUpperCase(), 'sn c cap', 0, 706, 1920, 50, 36), strip());
+  };
+  /* ---------------- the teams come on stage ---------------- */
+  // A stage light in the team's colour. Pale pink light looks grey, so the star's team gets a stronger pink.
+  const lightHex = (t) => (t.color === 'blush' ? '#EE5F8A' : teamColor(t));
+  const teamLight = (t, x, turn, w, h) => el('div', { class: 'tlight', style: px(x - w / 2, -130, w, h) + `--c:${lightHex(t)};--r:${turn}deg` });
+  renderers.entrance = (sec, animate) => {
+    an(sec, animate); sec.dataset.bg = 'stage';
+    const n = S.teams.length, at = S.ent || 0, dark = el('div', { class: 'edark' });
+    if (!at) { sec.append(dark, el('div', { class: 'esearch' }, beam(410, 1100, 1160)), pool(960, 950, 900, 170), fitW(tx(STR.meetTeams, 'iv c big rise', 96, 430, 1728, 200, 168))); return; }
+    if (at > n) {
+      S.teams.forEach((t, i) => {
+        const cx = { 4: [330, 750, 1170, 1590], 3: [430, 960, 1490], 2: [620, 1300] }[n][i];
+        sec.append(teamLight(t, cx, 0, 760, 1060), glow(lightHex(t), cx, 390, 620, .4), hang(t, cx, i % 3 ? 200 : 236, 290, animate ? 'fall' : 'sway'), fitH(el('div', { class: 'enm', style: px(cx - 200, 546, 400, 92) }, el('span', {}, t.name)), 92, 24));
+      });
+      sec.append(fitW(tx(STR.gamesBegin, 'fo c big rise', 96, 690, 1728, 200, 168)));
+      return;
+    }
+    const t = S.teams[at - 1];
+    sec.append(dark, teamLight(t, 40, -43, 1000, 1540), teamLight(t, 1880, 43, 1000, 1540), beam(410, 1100, 940), glow(lightHex(t), 960, 350, 1250, .5), pool(960, 960, 1300, 190),
+      tx(STR.teamOf(at, n), 'sn', 96, 84, 600, 48, 34), hang(t, 960, 96, 500, animate ? 'fall' : 'sway'), fitW(tx(t.name, 'fo c big rise', 96, 624, 1728, 250, 220)),
+      fitH(el('div', { class: 'emem', style: px(160, 896, 1600, 116) }, el('span', { 'data-raw': '' }, t.members.join('  ·  '))), 116, 28));
   };
   renderers.intro = (sec, animate) => nameScreen(sec, S.games[S.round] || '', '', animate);
 
@@ -1226,26 +1279,56 @@
     const n = S.teams.length, gapY = n === 4 ? 200 : 232, top0 = n === 4 ? 232 : n === 3 ? 268 : 340, lead = Math.max(...tot), max = Math.max(1, lead);
     const wFor = (v) => 96 + Math.max(0, v) / max * 896;
     sec.append(tx(STR.overallStandings, 'iv', 96, 72, 1000, 100, 88), tx(STR.afterRound(S.rounds.length, S.games.length), 'sn r', 1024, 112, 800, 45, 32));
+    const dims = S.teams.map(() => []); // everything that belongs to one team, to dim it while two others race
     const rows = S.teams.map((t, i) => {
       const y = top0 + i * gapY, tiles = el('div', { class: 'ltiles' });
       for (let k = 0; k < 8; k++) { const ti = el('i'); ti.style.backgroundImage = tileUrl[['leaf', 'quarter', 'wreath', 'diagonal', 'halfmoon', 'arcs', 'sparkle', 'gift', 'sprigs', 'snowflake'][(k + 1 + i * 3) % 10]]; tiles.append(ti); }
       const g = glow('#FFC861', 508, y + 80, 380, 0), orn = el('div', { class: 'orn', style: `top:${y - 18}px` }, symImg(t)), clip = el('div', { class: 'lclip' }, tiles);
       const sc = tx(fmtN(animate ? prev[i] : tot[i]), 'iv r lsc', 1524, y + 4, 300, 104, 96), d = tx(plus(gain(i)), 'sn r gold ldl', 1524, y + 106, 300, 42, 30);
-      sec.append(fitH(el('div', { class: 'lnm', style: px(96, y, 356, 160) }, el('span', {}, t.name)), 160, 24), el('div', { class: 'niche lane', style: px(472, y, 1072, 160) }, ...[...Array(7)].map((_, k) => el('u', { style: `left:${(k + 1) * 144 + 72}px` })), clip), g, orn, sc, d);
+      dims[i] = [fitH(el('div', { class: 'lnm', style: px(96, y, 356, 160) }, el('span', {}, t.name)), 160, 24), el('div', { class: 'niche lane', style: px(472, y, 1072, 160) }, ...[...Array(6)].map((_, k) => el('u', { style: `left:${(k + 1) * 144 + 72}px` })), clip), g, orn, sc, d];
+      sec.append(...dims[i]);
       const at = (v) => { const w = wFor(v); clip.style.width = w + 'px'; orn.style.transform = g.style.transform = `translateX(${w - 36}px)`; };
       at(animate ? prev[i] : tot[i]);
       return { i, at, sc, d, g, orn };
     });
     const crown = () => rows.forEach((r) => { if (tot[r.i] === lead && lead > 0) { r.sc.classList.replace('iv', 'fo'); r.g.style.opacity = .6; r.orn.classList.add('lead'); } });
     if (!animate || !last) { rows.forEach((r) => r.d.classList.add('show')); crown(); return; }
-    // Ornaments move one at a time: lowest round score first, highest last.
+    // Ornaments move one at a time: lowest round score first, highest last. A team that takes the lead always goes last.
+    const next = newLeader(prev, tot);
     let delay = 1100;
-    rows.slice().sort((a, b) => gain(a.i) - gain(b.i)).forEach((r) => {
+    rows.filter((r) => r.i !== next).sort((a, b) => gain(a.i) - gain(b.i)).forEach((r) => {
       setTimeout(() => { if (!sec.isConnected) return; r.at(tot[r.i]); countUpFrom(r.sc, prev[r.i], tot[r.i], 1000); r.d.classList.add('show'); gain(r.i) > 0 ? sounds.medium() : sounds.tick(); }, delay);
       delay += 1400;
     });
-    setTimeout(() => { if (sec.isConnected) crown(); }, delay);
+    if (next < 0) { setTimeout(() => { if (sec.isConnected) crown(); }, delay); return; }
+    const then = (ms, f) => setTimeout(() => { if (sec.isConnected) f(); }, delay += ms);
+    const r = rows[next], rival = rows.filter((x) => x !== r).sort((a, b) => tot[b.i] - tot[a.i])[0], level = Math.max(prev[next], tot[rival.i]);
+    then(0, () => { // neck and neck: the two race in the light, the rest goes dark
+      sec.classList.add('duel'); [r, rival].forEach((x) => dims[x.i].forEach((n) => n.classList.add('lit')));
+      r.at(level); countUpFrom(r.sc, prev[next], level, 1000); sounds.drumroll(2.1);
+    });
+    then(2100, () => { sec.append(leaderShot(S.teams[next], S.teams[rival.i], tot[next])); sounds.whoosh(); });
+    then(450, () => sounds.horn());
+    then(3900, () => { // back to the table
+      const shot = sec.querySelector('.shot'); if (shot) { shot.classList.add('out'); setTimeout(() => shot.remove(), 600); }
+      sec.classList.remove('duel'); r.at(tot[next]); countUpFrom(r.sc, level, tot[next], 700); r.d.classList.add('show'); sounds.medium();
+    });
+    then(1000, crown);
   };
+  // The one team that has just passed everybody else, or -1. The first game has no leader to pass.
+  function newLeader(prev, tot) {
+    const was = Math.max(...prev), top = Math.max(...tot), first = tot.indexOf(top);
+    return S.rounds.length < 2 || top <= 0 || tot.lastIndexOf(top) !== first || prev[first] === was ? -1 : first;
+  }
+  /* The camera in the lane: the new leader runs past the old one. */
+  const LOOKS_LEFT = ['fish', 'goat', 'pig'];
+  function leaderShot(t, old, score) {
+    const tiles = el('div', { class: 'shtiles' });
+    for (let k = 0; k < 9; k++) { const i = el('i'); i.style.backgroundImage = tileUrl[TILE_ORDER[(k * 3 + 1) % TILE_ORDER.length]]; tiles.append(i); }
+    return el('div', { class: 'shot' }, el('div', { class: 'niche shlane' }, tiles), el('div', { class: 'shold' }, symImg(old)), el('div', { class: 'shdark' }), beam(330, 1260, 940), glow('#FFC861', 960, 360, 1100, .45),
+      el('div', { class: 'shnew' + (LOOKS_LEFT.includes(t.symbol) ? ' turn' : '') }, symImg(t)), fitW(tx(STR.newLeaders, 'fo c big shrise', 96, 690, 1728, 230, 200)),
+      fitW(el('div', { class: 'x sn c shrise late', style: px(96, 938, 1728, 62) + 'line-height:62px;font-size:44px' }, el('b', { 'data-raw': '' }, t.name), ' · ', el('span', {}, `${fmtN(score)} ${ptsLabel(score)}`))));
+  }
   function countUpFrom(node, a, b, dur) { const t0 = performance.now(); const f = (t) => { const p = Math.min(1, Math.max(0, (t - t0) / dur)); node.textContent = fmtN(Math.round(a + (b - a) * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 
   /* ---------------- theme pick: advent-calendar doors ---------------- */
@@ -2154,6 +2237,7 @@
   if (resumeStage === 'countdown' && S.kickoff <= now()) zeroed = true;
   setLite();
   show(resumeStage, false);
+  if (resumeStage === 'entrance') armEntrance();
 
   // Test hook for the headless checks.
   if (S.codes) setTimeout(renderCodes, 300);
@@ -2161,7 +2245,7 @@
   /* The TV updates itself: when a newer build is published it reloads (only between games, state is kept). */
   setInterval(async () => {
     try {
-      if (['quiz', 'emoji', 'math', 'tiles', 'turns', 'clock', 'theme', 'drawing', 'podium'].includes(S.stage) || S.codes) return;
+      if (['quiz', 'emoji', 'math', 'tiles', 'turns', 'clock', 'theme', 'drawing', 'podium', 'entrance'].includes(S.stage) || S.codes) return;
       const v = await XG.liveVersion();
       if (v && v !== XG.VERSION) XG.bust(v);
     } catch (e) { /* offline: try again later */ }

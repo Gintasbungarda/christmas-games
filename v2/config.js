@@ -188,6 +188,7 @@ window.STR = {
   quizTyped: '{ Type your answer on your phone }',
   quizLast: 'Quiz total',
   // Rounds
+  roundN: (n) => `Round ${n}`,
   roundOf: (n, total) => `Round ${n} of ${total}`,
   getReady: '{ Get ready! }',
   roundResults: (n) => `Round ${n} results`,
@@ -216,6 +217,7 @@ Object.assign(window.STR, {
   tapToSpin: "Tap the host's phone to spin",
   goodLuck: 'Good luck, everyone!',
   scanToCustomize: 'Scan the QR code', scanToReconnect: 'Scan to reconnect', connectedNow: 'Connected',
+  meetTeams: 'Meet the teams!', teamOf: (n, total) => `Team ${n} of ${total}`, gamesBegin: 'The games begin!', newLeaders: 'New leaders!',
   startsSoon: 'We start in a moment',
   teamsReady: (n, total) => `${n} of ${total} teams ready`,
   place: (n) => `Place ${n}`,
