@@ -1061,7 +1061,7 @@
     const colon = (x) => el('div', { class: 'colon', style: px(x, 196, 92, 400) }, el('i'), el('i'));
     const fish = hang({ symbol: 'fish', color: 'leaf' }, 1592, 417, 507, 'sway slow');
     sec.append(garland(0), glow('#D9A441', 1592, 700, 900, .22), ...g(STR.hours, 88, 420, 'cdH'), colon(508), ...g(STR.minutes, 600, 420, 'cdM'), colon(1020), ...g(STR.seconds, 1112, 420, 'cdS'), strip(), fish,
-      el('div', { class: 'x iv', id: 'cdCaption', style: px(96, 640, 1180, 73) + 'line-height:73px;font-size:64px' }), tx(STR.bulbNote, 'sn dim', 98, 728, 1180, 42, 30));
+      el('div', { class: 'x iv', id: 'cdCaption', style: px(96, 664, 1180, 73) + 'line-height:73px;font-size:64px' }));
     lastShown = ''; tick();
   };
   function tick() {

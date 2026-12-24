@@ -38,7 +38,6 @@
   });
   // Velvet stage (V2): new TV texts
   Object.assign(DATA, {
-    'A new bulb lights up every 5 minutes': 'Kas 5 minutes užsidega dar viena lemputė',
     'Waiting for the host to draw teams': 'Laukiama burtų traukimo ceremonijos',
     'which team?': 'kurioje komandoje?', 'plays in the team': 'žaidžia komandoje',
     '{n} of {all}': '{n} iš {all}',

@@ -210,7 +210,6 @@ window.STR = {
 /* Velvet stage (V2): the TV's words. Lithuanian is in i18n.js. */
 Object.assign(window.STR, {
   kickoffCaption: (time) => `Silkėdų žaidynės prasideda ${time}`,
-  bulbNote: 'A new bulb lights up every 5 minutes',
   waitingForDraw: 'Waiting for the host to draw teams',
   whichTeam: 'which team?', playsIn: 'plays in the team',
   playerOf: (n, total) => `${n} of ${total}`, nOf: (n, total) => `${n} of ${total}`,
