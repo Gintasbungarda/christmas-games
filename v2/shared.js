@@ -568,12 +568,12 @@ const XG = (() => {
   for (const k of TILE_ORDER) tileUrl[k] = 'url("data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">${tileSvg[k]}</svg>`) + '")';
 
   const SYMBOLS = {
-    fish: { label: 'Fish', img: 'assets/fish.webp' },
-    tree: { label: 'Tree', img: 'assets/tree.webp' },
-    star: { label: 'Star', img: 'assets/star.webp' },
-    goat: { label: 'Goat', img: 'assets/goat.webp' },
+    fish: { label: 'Fish', img: 'v2/art/fish-ring.webp' },
+    tree: { label: 'Tree', img: 'v2/art/tree-ring.webp' },
+    star: { label: 'Star', img: 'v2/art/star-ring.webp' },
+    goat: { label: 'Goat', img: 'v2/art/goat-ring.webp' },
     pig: { label: 'Pig', img: 'assets/pig.webp' },
-    stocking: { label: 'Stocking', img: 'assets/stocking.webp' },
+    stocking: { label: 'Stocking', img: 'v2/art/stocking-ring.webp' },
   };
   const COLORS = {
     leaf: { label: 'Leaf', hex: '#1CA851' },
@@ -586,6 +586,8 @@ const XG = (() => {
     ember: { label: 'Ember', hex: '#E07A2E' },
   };
   // each symbol comes in every team colour; leaf is the original green art
+  // Where the cord meets each symbol (share of its width and height): the metal ring, or for the pig its back.
+  const HOOK = { fish: [.465, .014], tree: [.5, .014], star: [.5, .014], goat: [.612, .29], pig: [.52, .16], stocking: [.23, .014] };
   const symbolImg = (sym, color) => (color && color !== 'leaf' && COLORS[color] ? `assets/symbols/${sym}-${color}.webp` : SYMBOLS[sym].img);
   const TEAM_DEFAULTS = [
     { symbol: 'fish', color: 'leaf' },
@@ -612,7 +614,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '6';
+  const VERSION = '7';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   // Reload once per version with a unique URL, so a cached page can't keep us on the old build (and never loops).
   function bust(ver) {
@@ -630,7 +632,7 @@ const XG = (() => {
     bust(tvVer);
   }
   return { TUNES, TUNE_LIST, VERSION, checkVersion, liveVersion, bust, LOCAL, DEMO, randomCode, createHost, createClient, sounds, unlockAudio, audio, $, $$, el, esc, qrSvg, hashParams,
-    tileSvg, tileUrl, TILE_ORDER, spinPlan, SYMBOLS, COLORS, symbolImg, TEAM_DEFAULTS, defaultTeamName };
+    tileSvg, tileUrl, TILE_ORDER, spinPlan, SYMBOLS, COLORS, symbolImg, HOOK, TEAM_DEFAULTS, defaultTeamName };
 })();
 
 /* Point values the host can edit. They live on the TV (S.pts) and are laid over the config.js defaults on every screen. */

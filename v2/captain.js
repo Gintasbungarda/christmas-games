@@ -67,8 +67,7 @@
 
   /* ---------------- building blocks ---------------- */
   const badge = () => { const t = team(); return el('div', { class: 'badge', style: `--g:${hex(t)}` }, sym(t), el('b', {}, t.name)); };
-  const HOOK = { fish: .5, goat: .57, pig: .5 };
-  const hang = (t, cls) => el('div', { class: 'hang ' + (cls || ''), style: `--g:${hex(t)}` }, el('u', { style: `left:${(HOOK[t.symbol] || .5) * 100}%` }), sym(t));
+  const hang = (t, cls) => { const [x, y] = XG.HOOK[t.symbol] || [.5, .03]; return el('div', { class: 'hang ' + (cls || ''), style: `--g:${hex(t)}` }, el('div', {}, el('u', { style: `left:${x * 100}%;bottom:${(1 - y) * 100}%` }), sym(t))); };
   const view = (...kids) => el('div', { class: 'view cap' }, ...kids);
   const foot = (...kids) => el('div', { class: 'foot' }, ...kids.map((k) => (typeof k === 'string' ? el('p', {}, k) : k)));
   const raw = (tag, cls, text) => el(tag, { class: cls || '', 'data-raw': '1' }, text); // typed by the family: never translated

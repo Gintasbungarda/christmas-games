@@ -933,10 +933,8 @@
   const pool = (x, y, w, h) => el('div', { class: 'pool', style: px(x - w / 2, y - h / 2, w, h) });
   const foot = (text, cls) => tx(text, 'sn c foot ' + (cls || ''), 96, 944, 1728, 48, 34);
   const title = (text, y, size) => fitW(tx(text, 'iv c', 96, y || 64, 1728, 96, size || 84));
-  // Where the cord meets each symbol (share of its width and height).
-  const HOOK = { fish: [.46, .03], tree: [.5, .03], star: [.5, .03], goat: [.6, .29], pig: [.52, .16], stocking: [.21, .03] };
   function hang(t, cx, y, h, cls) {
-    const hk = t.symbol === 'fish' && t.color === 'leaf' ? [.6, .04] : HOOK[t.symbol] || [.5, .03];
+    const hk = XG.HOOK[t.symbol] || [.5, .03];
     return el('div', { class: 'hb ' + (cls || ''), style: `left:${cx}px;top:${y}px;height:${h}px;transform-origin:${hk[0] * 100}% ${-y}px` },
       el('div', { class: 'cord', style: `left:${hk[0] * 100}%;top:${-y - 60}px;height:${y + 60 + h * hk[1]}px` }), symImg(t));
   }
@@ -1017,7 +1015,7 @@
     sec.dataset.bg = 'wall';
     const g = (label, x, w, id) => [tx(label, 'sn c cap', x, 150, w, 40, 28), num('00', 'iv', x, 196, w, 400, 380)].map((n, k) => { if (k) n.id = id; return n; });
     const colon = (x) => el('div', { class: 'colon', style: px(x, 196, 92, 400) }, el('i'), el('i'));
-    const fish = hang({ symbol: 'fish', color: 'leaf' }, 1592, 470, 530, 'sway slow');
+    const fish = hang({ symbol: 'fish', color: 'leaf' }, 1592, 417, 507, 'sway slow');
     sec.append(garland(0), glow('#D9A441', 1592, 700, 900, .22), ...g(STR.hours, 88, 420, 'cdH'), colon(508), ...g(STR.minutes, 600, 420, 'cdM'), colon(1020), ...g(STR.seconds, 1112, 420, 'cdS'), strip(), fish,
       el('div', { class: 'x iv', id: 'cdCaption', style: px(96, 640, 1180, 73) + 'line-height:73px;font-size:64px' }), tx(STR.bulbNote, 'sn dim', 98, 728, 1180, 42, 30));
     lastShown = ''; tick();
