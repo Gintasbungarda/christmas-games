@@ -41,6 +41,10 @@ window.BAKED.music = {
   "Karališka erdvė – Iš lėto leidžiasi saulė": {
     "file": "assets/song-6.mp3",
     "from": 23
+  },
+  "Vytautas Kernagis – Kai sirpsta vyšnios Suvalkijoj": {
+    "file": "assets/song-7.mp3",
+    "from": 0
   }
 };
 

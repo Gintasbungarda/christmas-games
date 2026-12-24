@@ -268,7 +268,7 @@
   async function makeBackup(have) { // have: song ids the phone already holds, so they are not sent again
     const audio = {};
     for (const Q of S.quizQs.concat(S.emojiSongs || [])) if (Q.aud && audioUrls[Q.aud] && !audio[Q.aud] && !(have || []).includes(Q.aud)) { try { audio[Q.aud] = b64(await (await fetch(audioUrls[Q.aud])).arrayBuffer()); } catch (e) {} }
-    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, charades: S.charades, charadesRev: S.charadesRev, pts: S.pts || {}, emojiSongs: S.emojiSongs, themes: S.themes.map((n, i) => n + ' | ' + (S.themeGames[i] || n)), teamCount: S.teamCount };
+    return { app: 'christmas-games', v: 1, at: new Date().toISOString(), quizQs: S.quizQs, audio, players: S.players, games: S.games, charades: S.charades, charadesRev: S.charadesRev, pts: S.pts || {}, emojiSongs: S.emojiSongs, songsRev: S.songsRev, themes: S.themes.map((n, i) => n + ' | ' + (S.themeGames[i] || n)), teamCount: S.teamCount };
   }
   function restoreBackup(d) {
     if (!d || d.app !== 'christmas-games') return;
@@ -277,7 +277,7 @@
     if (Array.isArray(d.players) && !S.draw) S.players = d.players.map((x) => String(x).trim()).filter(Boolean).slice(0, 40);
     if (Array.isArray(d.charades) && d.charades.length && (d.charadesRev || 0) >= CONFIG.charadesRev) S.charades = d.charades.map((x) => String(x).slice(0, 160)).slice(0, 20);
     if (d.pts) { S.pts = XG.points.clean(d.pts); XG.points.apply(S.pts); }
-    if (Array.isArray(d.emojiSongs) && d.emojiSongs.length) S.emojiSongs = d.emojiSongs.slice(0, 40);
+    if (Array.isArray(d.emojiSongs) && d.emojiSongs.length) { S.emojiSongs = d.emojiSongs.slice(0, 40); S.songsRev = d.songsRev; addNewSongs(S); }
     if (Array.isArray(d.themes) && d.themes.length) { const p = parseThemes(d.themes); S.themes = p.th; S.themeGames = p.gm; }
     if (Array.isArray(d.games) && !S.rounds.length) S.games = d.games.map((x) => String(x).trim()).filter(Boolean).slice(0, 30);
     commit();
@@ -346,8 +346,15 @@
   if (!localStorage.getItem(SEED)) copyFromV1();
   // The parts of the state that are the host's own work, not tonight's scores.
   const KEEP = ['champPick', 'players', 'emojiSongs', 'themes', 'themeGames', 'charades', 'charadesRev', 'pts', 'teamCount', 'lang', 'fx'];
+  // Songs added to config.js after a night was saved join it once; a song the host deletes later stays deleted.
+  function addNewSongs(o) {
+    const have = o.songsRev || 1;
+    (CONFIG.emojiSongs || []).forEach((c) => { if ((c.rev || 1) > have && !o.emojiSongs.some((x) => x.title === c.title)) o.emojiSongs.push(JSON.parse(JSON.stringify(c))); });
+    o.songsRev = CONFIG.songsRev;
+  }
   function withKept(o, from) {
     KEEP.forEach((k) => { if (from[k] !== undefined && from[k] !== null) o[k] = JSON.parse(JSON.stringify(from[k])); });
+    if (Array.isArray(from.emojiSongs)) { o.songsRev = from.songsRev; addNewSongs(o); }
     o.timedAdded = true;
     o.games = [CONFIG.quizName].concat((o.themeGames || []).filter((g, i, a) => g && a.indexOf(g) === i && g !== CONFIG.quizName));
     return o;
@@ -380,6 +387,7 @@
       th: null,            // theme pick: { pick: index or -1 }
       pickedFor: -1,       // game index whose theme is already picked
       emojiSongs: JSON.parse(JSON.stringify(CONFIG.emojiSongs || [])),
+      songsRev: CONFIG.songsRev,
       charades: (CONFIG.charades || []).slice(), charadesRev: CONFIG.charadesRev,
       emoji: null,         // { idx, phase: intro|play|buzzed|reveal|board, startAt, dur, buzz, out, gained, scores, winner, pausedLeft }
       quizQs: defaultQs(),
@@ -414,6 +422,7 @@
   if (S.quiz === undefined) S.quiz = null;
   if (!Array.isArray(S.emojiSongs)) S.emojiSongs = JSON.parse(JSON.stringify(CONFIG.emojiSongs || []));
   if ((S.emojiSongs.length === 2 && /On Fire/.test(S.emojiSongs[0].title)) || (S.emojiSongs.length === 6 && !S.emojiSongs.some((x) => x.mult) && /Sisters on Wire/.test(S.emojiSongs[0].title))) S.emojiSongs = JSON.parse(JSON.stringify(CONFIG.emojiSongs || [])); // replace the old placeholders
+  addNewSongs(S);
   if (S.emoji === undefined) S.emoji = null;
   // A new link starts a new room: give its songs the music this TV already has.
   (() => { let m = {}; try { m = JSON.parse(localStorage.getItem('xg2-music')) || {}; } catch (e) {}

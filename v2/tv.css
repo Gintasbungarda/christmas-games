@@ -233,7 +233,7 @@ body { font-family: var(--sans); color: var(--light); -webkit-font-smoothing: an
 .cpill, .again { border-radius: 999px; }
 .emwin { border-radius: 64px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .emwin .glow { left: 220px; right: 220px; top: -100px; height: 640px; --g: #D9A441; opacity: .3; }
-.emtext { position: relative; width: 1340px; text-align: center; font-size: 210px; line-height: 1.22; overflow-wrap: anywhere; text-wrap: balance; }
+.emtext { position: relative; width: 1340px; text-align: center; font-size: 210px; line-height: 1.22; white-space: pre-line; overflow-wrap: anywhere; text-wrap: balance; }
 .again { left: 560px; top: 870px; width: 800px; height: 130px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 48px; }
 .again span { font-size: 76px; line-height: 1.2; }
 .lrows { position: absolute; left: 96px; right: 96px; top: 376px; height: 480px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
