@@ -185,4 +185,18 @@ input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-app
 .start { padding-top: calc(var(--top) + 48px); gap: 0; } .start .eyebrow { text-align: center; color: var(--gold); font-weight: 500; } .start .tcard { padding: 20px; margin-top: 24px; } .start .tcard h2 { font: 400 24px/30px var(--serif); } .start code { display: block; margin: 8px 0 16px; font: 400 12px/18px ui-monospace, monospace; color: var(--soft); word-break: break-all; } .start .qr { width: 220px; margin: 16px auto; } .start .btn { min-height: 52px; display: grid; place-items: center; font-size: 14px; } .start .pair { gap: 10px; } .start .actions { position: static; background: none; }
 
 @media (max-height: 700px) { .num.big { font-size: 76px; line-height: 82px; margin-top: 4px; } h1 { font-size: 28px; line-height: 34px; } .opt { min-height: 84px; } .opts { gap: 12px; } .many .opt { min-height: 60px; } .niches button { height: 148px; } .niches .sym { height: 62px; } .actions { gap: 10px; padding-top: 24px; } .btn { min-height: 58px; } .cap .seal, .cap .zero { margin-top: 24px; } .total { margin-top: 20px; } .pal { gap: 10px; margin-top: 16px; } .hero { min-height: 130px; } .stat { margin-top: 14px; } .doors button { height: 124px; } .doors img { top: 14px; height: 68px; } }
+/* The line under the answers never lies on top of them. */
+.cap .opts ~ .foot { position: static; padding-top: 20px; }
+/* Five or six answers have to fit on a phone without scrolling: the order tiles can't be scrolled past. */
+@media (max-height: 880px) {
+  .view:has(> .many, > .five) { padding-top: calc(var(--top) + 8px); } .view:has(> .many, > .five) h1 { font-size: 26px; line-height: 32px; } .view:has(> .many, > .five) .badge { min-height: 40px; }
+  .many { gap: 11px; margin-top: 12px; } .many .opt { min-height: 56px; padding: 5px 16px; gap: 12px; border-radius: 20px; font-size: 16px; line-height: 19px; } .many .opt b { width: 36px; height: 36px; } .many .opt { box-shadow: 0 5px 0 var(--e), 0 10px 16px rgba(1, 10, 5, .4), inset 0 1px 0 rgba(255, 255, 255, .5); }
+  .order.five { gap: 8px; margin-top: 12px; } .five .tileopt { min-height: 52px; padding: 5px 8px 5px 18px; border-radius: 18px; line-height: 19px; font-size: 15px; } .five .grip { height: 32px; }
+  .cap .many ~ .foot { padding: 14px 0 max(16px, var(--bottom)); } .view:has(> .many, > .five) .actions { padding-top: 16px; }
+}
+@media (max-height: 620px) {
+  .cap .opts:not(.lone) .opt { min-height: 64px; padding-top: 8px; padding-bottom: 8px; font-size: 16px; line-height: 20px; } .cap .opts ~ .foot { padding: 14px 0 12px; } .cap:has(> .opts) { padding-top: calc(var(--top) + 8px); }
+  .many { gap: 9px; } .cap .opts.many .opt { min-height: 44px; padding-top: 4px; padding-bottom: 4px; font-size: 15px; line-height: 17px; } .many .opt b { width: 32px; height: 32px; }
+  .order.five { gap: 6px; } .five .tileopt { min-height: 44px; font-size: 14px; line-height: 17px; } .view:has(> .many, > .five) .btn { min-height: 50px; } .view:has(> .many, > .five) .actions { gap: 8px; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+}
 @media (prefers-reduced-motion: reduce) { .hang { animation: none; } }
