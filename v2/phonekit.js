@@ -31,8 +31,16 @@
   }
   function setLit(g, share) { if (!g) return; const n = Math.max(0, Math.min(N, Math.ceil(share * N))); if (g.dataset.n === String(n)) return; g.dataset.n = n; g.querySelectorAll('i').forEach((b, i) => b.classList.toggle('on', i < n)); }
   const buzz = (ms) => { if (navigator.vibrate) navigator.vibrate(ms); };
-  // Shrink a line until it fits its box.
-  const fit = (node, min) => { requestAnimationFrame(() => { let s = parseFloat(getComputedStyle(node).fontSize); while (s > (min || 18) && node.scrollWidth > node.clientWidth + 1) { s -= 1; node.style.fontSize = s + 'px'; } }); return node; };
+  // Shrink a line until it fits its box; only a word that is still too long at the smallest size may break.
+  const fit = (node, min) => {
+    requestAnimationFrame(() => {
+      node.style.overflowWrap = 'normal';
+      let s = parseFloat(getComputedStyle(node).fontSize);
+      while (s > (min || 18) && node.scrollWidth > node.clientWidth + 1) { s -= 1; node.style.fontSize = s + 'px'; }
+      node.style.overflowWrap = '';
+    });
+    return node;
+  };
 
   // Keep the screen awake while the page is open: a sleeping phone drops its connection.
   let lock = null;

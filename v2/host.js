@@ -176,20 +176,22 @@
         a.download = `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
         alert('Backup downloaded. Keep the file safe and send it to Claude to store in the project.'); return;
       }
-      if (m.t === 'state') { XG.checkVersion(m.s.ver); S = m.s; XG.points.apply(S.pts); learnAssets(S.quizQs); copyReady.then(() => { syncMusic(); answerNeeds(); }); mirrorQs(); skew = m.s.now - Date.now(); render(); }
+      if (m.t === 'state') { XG.checkVersion(m.s.ver); if (!m.s.quizQs) m.s.quizQs = S ? S.quizQs : []; S = m.s; XG.points.apply(S.pts); learnAssets(S.quizQs); copyReady.then(() => { syncMusic(); answerNeeds(); }); mirrorQs(); skew = m.s.now - Date.now(); render(); }
       if (m.t === 'audAck') onAck(m);
       if (m.t === 'ping') skew = m.now - Date.now();
       if (m.t === 'denied') { app.replaceChildren(el('div', { class: 'view mid' }, el('h1', {}, 'The TV did not accept this link'), el('p', {}, 'Use the host link that was made together with the TV link.'))); }
     },
   });
-  // Commands that save something are retried until the link is back; they must never vanish silently.
+  // The TV confirms every command. One sent during a drop goes out again when the link is back; if a save still fails, say so.
   const SAVES = /^(set|quizSet|quizDel|quizMove|quizAssets|emojiMusic|restore)/;
+  const waiting = new Set();
   const cmd = (c, extra = {}) => {
     const msg = { t: 'cmd', c, ...extra };
     if (navigator.vibrate) navigator.vibrate(15);
-    if (client.send(msg) || !SAVES.test(c)) return;
-    let tries = 0;
-    const iv = setInterval(() => { if (client.sendQuiet(msg)) clearInterval(iv); else if (++tries > 100) { clearInterval(iv); alert('Not saved: no connection to the TV. Please try again.'); } }, 300);
+    if (c === 'backupReq') { client.send(msg); return; } // asked for again by itself
+    const adds = /^(adjustPts|turnPts|turnAll|react)$/.test(c), save = SAVES.test(c);
+    if (!adds && !save) { if (waiting.has(c)) return; waiting.add(c); } // "Next" tapped three times during a drop is one Next
+    client.sure(msg, () => waiting.delete(c), () => { waiting.delete(c); if (save) alert('Not saved: no connection to the TV. Please try again.'); });
   };
   // applause and boo: shown with their sound on the TV, from any screen
   [['clapBtn', 'clap'], ['booBtn', 'boo']].forEach(([id, kind]) => $('#' + id).addEventListener('click', () => {
@@ -210,6 +212,17 @@
     const s = $('#hS'); s.textContent = online ? headText[1] || 'TV connected' : 'TV not connected';
     s.classList.toggle('lost', !online);
   }
+  /* A TV that was opened before the last update keeps the old screens until it reloads, so say it here. */
+  let liveVer = null;
+  const upd = el('div', { class: 'upd', hidden: 'hidden' }, el('span', {}), el('button', { onclick: () => { if (confirm('The TV reloads and the game carries on where it is. Press OK on the TV afterwards.')) cmd('updateTv'); } }, 'Update'));
+  $('#top').after(upd);
+  function paintUpdate() {
+    const old = !!(S && online && liveVer && Number(S.ver) < Number(liveVer)), able = old && Number(S.ver) >= 4;
+    upd.hidden = !old; upd.lastChild.hidden = !able;
+    if (old) upd.firstChild.textContent = able ? 'The TV shows an older version.' : 'The TV shows an older version. Reload its page once.';
+  }
+  const checkLive = async () => { try { liveVer = await XG.liveVersion(); } catch (e) { /* offline: try again later */ } paintUpdate(); };
+  checkLive(); setInterval(checkLive, 60000);
   // One place decides what an open editor returns to: the menu it came from, or the running game.
   const open = (name, from) => () => { back = from || null; local = name; ptsDraft = null; render(true); };
   const leave = () => { const b = back; back = null; local = b; render(true); };
@@ -258,6 +271,7 @@
     if (!force && key === lastKey) return;
     lastKey = key;
     const y = scrollY, same = app.dataset.at === (local || S.stage);
+    paintUpdate();
     const v = build();
     app.dataset.at = local || S.stage;
     app.replaceChildren(v);
@@ -485,7 +499,7 @@
     if (T.phase === 'build') return live({ head: [name, `${T.sent.filter(Boolean).length} of ${S.teams.length} rows sent`], light: 1, body: [clockNum(), el('p', { class: 'tl' }, 'Right order, only you see this'), tileRow(seq), status(S.teams, (t, i) => ({ on: !!T.sent[i], txt: T.sent[i] ? 'Sent' : 'Building' }))],
       tick: (v) => { const ms = T.startAt + T.dur * 1000 - tvNow(); setClock(v, ms); setLit(v.querySelector('.garland'), ms / (T.dur * 1000)); }, quiet: [[['Show again', sure('Show the tiles again? Rows already sent are cleared.', () => cmd('tilesAgain'))], pause]], primary: ['Show the right order', () => cmd('tilesEnd')] });
     const again = ['Repeat this round', sure('Play this round again? Its points are taken back and new tiles come.', () => cmd('tilesRepeat'))], gained = S.teams.map((t, i) => T.gained[i] || 0);
-    if (T.phase === 'reveal') { const full = S.teams.filter((t, i) => T.sent[i] && seq.every((v, k) => T.sent[i][k] === v)).length; return live({ head: [name, round], title: full ? `${full === 1 ? '1 team' : full + ' teams'} got the full row` : 'Nobody got the full row', body: [ranked(S.teams, gained, { plus: true, win: false })], quiet: [[again]], primary: ['Show the points', () => cmd('tilesNext')] }); }
+    if (T.phase === 'reveal') { const full = S.teams.filter((t, i) => T.sent[i] && seq.every((v, k) => T.sent[i][k] === v)).length; return live({ head: [name, round], title: full ? `${full === 1 ? '1 team' : full + ' teams'} got the full row` : 'Nobody got the full row', body: [ranked(S.teams, gained, { plus: true, win: false })], quiet: [[again]], primary: [T.r + 1 < N ? 'Show the points' : 'Show the results', () => cmd('tilesNext')] }); }
     const last = T.r + 1 >= N;
     return live({ head: [name, 'Points are on the TV'], title: `After round ${T.r + 1} of ${N}`, body: [ranked(S.teams, T.scores)], quiet: [[again]], primary: [last ? 'Show the round results' : `Start round ${T.r + 2}`, () => cmd('tilesNext')] });
   }
@@ -555,13 +569,13 @@
   const chev = '<svg viewBox="0 0 12 20"><path d="M2 2l8 8-8 8" fill="none" stroke="#EBCB84" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const item = (label, fn, sub, cls) => el('button', { class: 'item ' + (cls || ''), onclick: fn }, el('div', {}, el('b', {}, label), sub ? el('span', {}, sub) : null), el('i', { html: chev }));
   function quizList() {
-    const list = el('div', { class: 'rows drag' }), H = 80;
+    const list = el('div', { class: 'rows drag' });
     const draw = () => list.replaceChildren(...S.quizQs.map((Q, i) => {
       const grip = el('i', { class: 'grip' }), r = el('div', { class: 'qrow' }, el('em', {}, String(i + 1)), el('button', { onclick: () => { qdraft = JSON.parse(JSON.stringify(Q)); qdraftIdx = i; local = 'quizedit'; render(true); } }, el('b', {}, Q.q), el('span', {}, (Q.multi ? 'Several answers' : TYPE_LABELS[Q.type]) + (Q.bonus ? ' · double points' : ''))), grip);
       grip.addEventListener('pointerdown', (e) => {
         e.preventDefault(); grip.setPointerCapture(e.pointerId);
-        const kids = [...list.children], y0 = e.clientY + scrollY; let to = i; r.classList.add('drag');
-        const move = (ev) => { const dy = ev.clientY + scrollY - y0; if (ev.clientY < 110) scrollBy(0, -9); else if (ev.clientY > innerHeight - 110) scrollBy(0, 9); r.style.transform = `translateY(${dy}px)`; to = Math.max(0, Math.min(kids.length - 1, Math.round(i + dy / H))); kids.forEach((k, j) => { if (k !== r) k.style.transform = i < j && j <= to ? `translateY(${-H}px)` : to <= j && j < i ? `translateY(${H}px)` : ''; }); };
+        const kids = [...list.children], y0 = e.clientY + scrollY, box = kids.map((k) => k.getBoundingClientRect()), step = box[i].height + 12, mid = (b) => b.top + b.height / 2; let to = i; r.classList.add('drag');
+        const move = (ev) => { const dy = ev.clientY + scrollY - y0; if (ev.clientY < 110) scrollBy(0, -9); else if (ev.clientY > innerHeight - 110) scrollBy(0, 9); r.style.transform = `translateY(${dy}px)`; to = kids.filter((k, j) => k !== r && (j < i ? mid(box[j]) < box[i].top + dy : mid(box[j]) < box[i].bottom + dy)).length; kids.forEach((k, j) => { if (k !== r) k.style.transform = i < j && j <= to ? `translateY(${-step}px)` : to <= j && j < i ? `translateY(${step}px)` : ''; }); };
         const up = () => { grip.removeEventListener('pointermove', move); const l = S.quizQs; for (let k = i; k !== to; k += to > i ? 1 : -1) { const dir = to > i ? 1 : -1; [l[k], l[k + dir]] = [l[k + dir], l[k]]; cmd('quizMove', { i: k, dir }); } draw(); };
         grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up, { once: true }); grip.addEventListener('pointercancel', up, { once: true });
       });

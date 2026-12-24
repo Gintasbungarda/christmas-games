@@ -61,13 +61,9 @@
     z.answered = true; z.mine = sentAns.a; // keep my answer locked in the UI
     if (Date.now() - sentAns.at > 1500) { client.send({ t: 'cmd', c: 'answer', a: sentAns.a }); sentAns.at = Date.now(); } // the TV still lacks it: resend (duplicates are ignored)
   }
-  // Send a command and keep retrying for up to 10 s while the link comes back (no alert, no lost taps).
-  function sendReliable(msg, onFail) {
-    if (client.send(msg)) return;
-    let tries = 0;
-    const iv = setInterval(() => { if (client.sendQuiet(msg)) { clearInterval(iv); return; } if (++tries > 33) { clearInterval(iv); if (onFail) onFail(); } }, 300);
-  }
-  const cmd = (c, extra, onFail) => sendReliable(Object.assign({ t: 'cmd', c }, extra), onFail);
+  // The TV confirms every command, so a tap during a short drop still counts once the link is back.
+  // onDone runs in both cases: the TV has it, or it never got through. Either way the screen must not stay locked.
+  const cmd = (c, extra, onDone, onFail) => client.sure(Object.assign({ t: 'cmd', c }, extra), onDone, onFail || onDone);
 
   /* ---------------- building blocks ---------------- */
   const badge = () => { const t = team(); return el('div', { class: 'badge', style: `--g:${hex(t)}` }, sym(t), el('b', {}, t.name)); };
@@ -146,7 +142,7 @@
       return view(...steps(), el('h1', {}, 'Pick your symbol'), el('div', { class: 'niches' }, ...Object.entries(SYMBOLS).map(([k, s]) => { const off = taken.has(k), on = pick.symbol === k; return el('button', { class: off ? 'taken' : on ? 'on' : '', disabled: off ? 'disabled' : null, onclick: () => { pick.symbol = k; buzz(10); save({ symbol: k }); render(true); } }, sym({ symbol: k, color: pick.color }), el('b', {}, s.label), el('span', {}, off ? 'Taken' : on ? 'Picked' : '')); })),
         actions(main('Save my team', () => { save({ name: pick.name, color: pick.color, symbol: pick.symbol, ready: true }); buzz([30, 40, 60]); go(4); }), back));
     }
-    return view(hang(t), el('p', { class: 'eyebrow', style: 'margin-top:32px' }, 'Team saved!'), fit(el('div', { class: 'place fo' }, t.name), 30), el('p', { class: 'say' }, 'Your team is on the TV now'),
+    return view(hang(t), el('p', { class: 'eyebrow', style: 'margin-top:32px' }, 'Team saved!'), fit(el('div', { class: 'place fo' }, t.name), 26), el('p', { class: 'say' }, 'Your team is on the TV now'),
       foot(main('Edit my team', () => { pick = { name: t.name, color: t.color, symbol: t.symbol }; save({ ready: false }); go(1); }, 'quiet slim')));
   }
 
@@ -158,7 +154,7 @@
     if (z.answered) return;
     buzz(20); z.answered = true; z.mine = a;
     const mine = sentAns = { idx: z.idx, a, at: Date.now() };
-    cmd('answer', { a }, () => { if (sentAns === mine) { sentAns = null; z.answered = false; render(true); } });
+    cmd('answer', { a }, null, () => { if (sentAns === mine) { sentAns = null; z.answered = false; render(true); } });
     render(true);
   }
   const option = (z, k, o = {}) => el(o.still ? 'div' : 'button', { class: `opt c${k}` + (o.on ? ' on' : ''), onclick: o.tap || null }, el('b', {}, 'ABCDEF'[k]), raw('span', '', z.options[k]), o.on || z.multi ? el('i', { html: TICK }) : null);
@@ -231,7 +227,7 @@
       if (z.phase === 'buzzed' && z.mine) return view(badge(), el('h1', { class: 'fo' }, 'Your turn'), el('p', { class: 'sub' }, 'Say the song out loud'), el('div', { class: 'buzz' }, el('span', { class: 'timer' }, clock(z.pausedLeft))), foot('The host decides if it is right'));
       if (z.out) return out();
       if (z.phase === 'buzzed') { const o = S.teams[z.buzzed]; return view(badge(), el('p', { class: 'eyebrow' }, 'Pressed first'), hero(XG.symbolImg(o.symbol, o.color), hex(o)), fit(el('h1', { class: 'xl' }, o.name), 26), el('p', { class: 'sub' }, 'If they are wrong, the button comes back.')); }
-      const b = el('button', { class: 'buzz', onclick: () => { buzz(40); b.disabled = true; cmd('buzz', {}, () => { b.disabled = false; }); } }, el('span', {}, 'WE KNOW!'));
+      const b = el('button', { class: 'buzz', onclick: () => { buzz(40); b.disabled = true; cmd('buzz', { i: z.idx }, () => { b.disabled = false; }); } }, el('span', {}, 'WE KNOW!'));
       const t = el('div', { class: 'corner' }); every(() => digits(t, clock(leftMs(z))));
       return view(badge(), t, z.mult > 1 ? el('p', { class: 'eyebrow' }, z.mult === 2 ? 'Double points' : 'Triple points') : null, el('h1', {}, 'Know the song?'), el('p', { class: 'sub' }, 'Press first'), b, foot(el('p', { class: 'gold' }, `Right +${right}`), `Wrong −${wrong}, and you sit this song out`));
     }
@@ -271,7 +267,7 @@
       if (z.sent) return view(badge(), el('h1', { style: 'margin-top:48px' }, 'Row sent!'), line(z.row || []), el('p', { class: 'say after' }, 'Waiting for the other teams. Look at the TV.'));
       const k = z.r + '|' + z.startAt; if (rowKey !== k) { rowKey = k; rowIn = []; }
       const box = el('div'), t = el('div', { class: 'tick' });
-      const send = main('Send my row', () => { if (!rowIn.length) return; buzz(20); send.disabled = true; cmd('tilesSend', { row: rowIn.slice() }, () => { send.disabled = false; }); });
+      const send = main('Send my row', () => { if (!rowIn.length) return; buzz(20); send.disabled = true; cmd('tilesSend', { row: rowIn.slice(), r: z.r }, () => { send.disabled = rowIn.length < z.len; }); });
       const draw = () => {
         send.disabled = rowIn.length < z.len;
         box.replaceChildren(line(rowIn, null, (i) => { rowIn.splice(i, 1); buzz(8); draw(); }), el('p', { class: 'sub' }, 'Tap a tile to add or remove it'),

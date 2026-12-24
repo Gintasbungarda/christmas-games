@@ -427,10 +427,13 @@
 
   /* ---------------- transport ---------------- */
   const clients = new Map(); // peerId -> {role, team}
+  const handled = new Set(); // numbers of the commands already done: a phone repeats a command when the link dropped before our answer
   const connected = () => S.teams.map((t, i) => [...clients.values()].some((c) => c.role === 'captain' && c.team === i));
   function linkChanged() { if (S.codes) renderCodes(true); clients.forEach((c, id) => { if (c.role === 'host') host.send(id, { t: 'state', s: stateFor(c) }); }); }
   function stateFor(c) {
-    const s = JSON.parse(JSON.stringify(S));
+    // The questions can hold photos of several MB. Captains never get them, the host only when they changed.
+    const own = c && c.role === 'host', s = JSON.parse(JSON.stringify(S, (k, v) => (k === 'quizQs' || (!own && k === 'emojiSongs') ? undefined : v)));
+    if (own) { const qs = JSON.stringify(S.quizQs); if (c.qs !== qs) { c.qs = qs; s.quizQs = JSON.parse(qs); } }
     if (!c || c.role !== 'host') s.teams.forEach((t) => delete t.key);
     if (c && c.role === 'host') s.media = assetsLoaded ? { total: media.total, missing: media.missing, short: S.quizQs.map((q, i) => (q.type === 'music' && q.aud && audioSecs[q.aud] <= 31 ? i + 1 : 0)).filter(Boolean) } : null;
     if (c && c.role === 'host') s.need = assetsLoaded ? missingAssets() : { img: [], aud: [] };
@@ -486,8 +489,15 @@
       if (!c) return;
       if (c.role === 'host' && m.c === 'audPart') { audPart(m, (r) => host.send(id, Object.assign({ t: 'audAck' }, r))); return; }
       if (c.role === 'host' && m.c === 'backupReq') { makeBackup(m.auto ? m.have : null).then((data) => host.send(id, { t: 'backup', data, auto: !!m.auto, force: !!m.force })); return; }
-      if (c.role === 'host') hostCmd(m);
-      else if (c.role === 'captain') captainCmd(c.team, m);
+      if (m.n) {
+        if (handled.has(m.n)) { host.send(id, { t: 'ack', n: m.n }); return; }
+        handled.add(m.n);
+        if (handled.size > 600) handled.delete(handled.values().next().value);
+      }
+      try {
+        if (c.role === 'host') hostCmd(m);
+        else if (c.role === 'captain') captainCmd(c.team, m);
+      } finally { if (m.n) host.send(id, { t: 'ack', n: m.n }); } // after the new state, so the phone already shows it
     },
   });
   setInterval(() => clients.forEach((c, id) => host.send(id, { t: 'ping', now: now() })), 3000);
@@ -570,6 +580,7 @@
         if (S.teams.length && S.stage !== 'roster' && S.stage !== 'countdown' && S.stage !== 'gameon') return;
         S.teamCount = m.n; commit(); break;
       case 'importV1': importV1(); break;
+      case 'updateTv': XG.liveVersion().then((v) => { if (v && v !== XG.VERSION) XG.bust(v); }).catch(() => {}); break;
       case 'setFx': S.fx = ['low', 'full'].includes(m.v) ? m.v : null; setLite(); commit(); break;
       case 'randomTheme': { const free = S.themes.map((n, i) => i).filter((i) => S.themes[i] && !S.themesUsed.includes(i)); if (free.length) pickTheme('host', shuffle(free)[0]); break; }
       case 'themeAgain': themeAgain(); break;
@@ -639,9 +650,9 @@
     if (!t) return;
     if (m.c === 'answer') { quizAnswer(ti, m.a); return; }
     if (m.c === 'pickTheme') { pickTheme(ti, m.i); return; }
-    if (m.c === 'buzz') { emojiBuzz(ti); return; }
+    if (m.c === 'buzz') { if (m.i == null || (S.emoji && S.emoji.idx === m.i)) emojiBuzz(ti); return; } // a late press must not count for the next song
     if (m.c === 'mathAns') { mathAns(ti, m.v, m.q); return; }
-    if (m.c === 'tilesSend') { tilesSend(ti, m.row); return; }
+    if (m.c === 'tilesSend') { if (m.r == null || (S.tiles && S.tiles.r === m.r)) tilesSend(ti, m.row); return; }
     if (m.c === 'setTeam') {
       if (typeof m.name === 'string') t.name = m.name.trim().slice(0, 22) || t.name;
       if (m.color && COLORS[m.color] && !S.teams.some((o) => o !== t && o.color === m.color)) t.color = m.color;
@@ -804,10 +815,11 @@
     if (['results', 'standings', 'final'].includes(S.stage)) show(S.stage, false);
   }
 
-  function saveScores(scores) {
+  // note: a line under each score on the results screen, such as the number of right sums
+  function saveScores(scores, note) {
     if (!Array.isArray(scores) || S.round < 0) return;
     const clean = S.teams.map((t, i) => Math.max(-9999, Math.min(99999, Math.round(Number(scores[i]) || 0) + (S.rounds.length > S.round ? 0 : (S.adj[i] || 0)))));
-    const entry = { game: S.games[S.round] || '', scores: clean, at: now() };
+    const entry = { game: S.games[S.round] || '', scores: clean, at: now(), note: note || (S.rounds[S.round] || {}).note };
     if (S.rounds.length > S.round) S.rounds[S.round] = entry; else S.rounds.push(entry);
     go('results');
     // After the last game there are no standings: the round results lead straight into the podium.
@@ -865,14 +877,20 @@
   const textH = (node) => { const h = node.style.height; node.style.height = 'auto'; const v = node.scrollHeight; node.style.height = h; return v; };
   const tooBig = (node, max) => textH(node) > max + 2 || node.scrollWidth > node.clientWidth + 1;
   const sizeOf = (node) => parseFloat(getComputedStyle(node).fontSize);
-  const fitH = (node, max, min) => { measure(() => { let s = sizeOf(node); while (s > (min || 24) && tooBig(node, max)) { s -= 2; node.style.fontSize = s + 'px'; } }); return node; };
+  const fitH = (node, max, min) => {
+    measure(() => {
+      // Whole words first; only a word that is too long even at the smallest size may break.
+      const top = sizeOf(node), low = min || 24, size = (s) => { node.style.fontSize = s + 'px'; };
+      for (const wrap of ['normal', '']) { node.style.overflowWrap = wrap; for (let s = top; s >= low; s -= 2) { size(s); if (!tooBig(node, max)) return; } }
+    });
+    return node;
+  };
   // Answers share one size: on one line each if a slightly smaller size allows it, otherwise wrapped between words.
   const fitAll = (nodes, max, min) => measure(() => {
     if (!nodes.length) return;
     const base = sizeOf(nodes[0]), set = (s, ws) => nodes.forEach((n) => { n.style.fontSize = s + 'px'; n.style.whiteSpace = ws; n.style.overflowWrap = 'normal'; }), fits = () => !nodes.some((n) => tooBig(n, max(n)));
     for (let s = base; s >= base * .8; s -= 2) { set(s, 'nowrap'); if (fits()) return; }
-    for (let s = base; s >= min; s -= 2) { set(s, ''); if (fits()) return; }
-    nodes.forEach((n) => { n.style.overflowWrap = ''; }); // one endless word: break it rather than cut it
+    for (const wrap of ['normal', '']) for (let s = base; s >= min; s -= 2) { set(s, ''); nodes.forEach((n) => { n.style.overflowWrap = wrap; }); if (fits()) return; }
   });
   const fmtN = (n) => (Math.abs(n) >= 1000 ? String(n).replace(/(\d)(?=(\d{3})+$)/g, '$1\u00a0') : String(n)).replace('-', '−');
   const plus = (n) => (n > 0 ? '+' : '') + fmtN(n);
@@ -922,7 +940,7 @@
   const cName = (c, t, y) => c.append(fitH(el('div', { class: 'cnm', style: `top:${y}px` }, el('span', {}, t.name)), 84, 24));
   /* Teams along the bottom: who has answered, who still thinks */
   function statusBar(info) {
-    return el('div', { class: 'sbar n' + S.teams.length }, ...S.teams.map((t, i) => { const o = info(t, i); return el('div', { class: 'sb' + (o.on ? ' on' : '') + (o.big ? ' big' : ''), style: `--tc:${teamColor(t)}` }, el('div', { class: 'sbs' }, el('div', { class: 'glow' }), symImg(t)), el('div', { class: 'sbt' }, el('span', {}, t.name), el('em', { class: o.gold === false ? '' : o.on ? 'gold' : '' }, o.txt))); }));
+    return el('div', { class: 'sbar n' + S.teams.length }, ...S.teams.map((t, i) => { const o = info(t, i); return el('div', { class: 'sb' + (o.on ? ' on' : '') + (o.big ? ' big' : ''), style: `--tc:${teamColor(t)}` }, el('div', { class: 'sbs' }, el('div', { class: 'glow' }), symImg(t)), el('div', { class: 'sbt' }, fitH(el('span', {}, t.name), 78, 22), el('em', { class: o.gold === false ? '' : o.on ? 'gold' : '' }, o.txt))); }));
   }
   const an = (sec, animate) => { if (animate) sec.classList.add('an'); };
   /* Every game opens the same way: three beams, its velvet symbol, its name */
@@ -1102,7 +1120,7 @@
   const ptsLabel = (n) => { if (!window.I18N || window.I18N.lang !== 'lt') return Math.abs(n) === 1 ? 'point' : 'points'; const a = Math.abs(n), d = a % 10, h = a % 100; return d === 0 || (h > 10 && h < 20) ? 'taškų' : d === 1 ? 'taškas' : 'taškai'; };
   renderers.results = (sec, animate) => {
     const r = S.rounds[S.round] || S.rounds[S.rounds.length - 1]; if (!r) return;
-    results(sec, r.scores, { plus: true, title: STR.roundResults(S.rounds.indexOf(r) + 1), right: r.game }, animate);
+    results(sec, r.scores, { plus: true, title: STR.roundResults(S.rounds.indexOf(r) + 1), right: r.game, sub: r.note ? (i) => `${r.note[i]} ${STR.mathRight}` : null }, animate);
     if (animate) setTimeout(() => sounds.big(), 300);
   };
   renderers.standings = (sec, animate) => {
@@ -1150,11 +1168,11 @@
     sec.dataset.bg = 'wall';
     const n = S.themes.length, cols = n > 6 ? 4 : n > 4 ? 3 : 2, x0 = (1920 - (cols * 408 + (cols - 1) * 32)) / 2;
     sec.append(tx(STR.themeTitle, 'iv', 96, 84, 1160, 105, 92));
-    if (lead) sec.append(el('div', { class: 'who', style: `--tc:${teamColor(lead)}` }, el('div', { class: 'whos' }, el('div', { class: 'glow' }), symImg(lead)), el('div', {}, el('span', {}, lead.name), el('em', {}, STR.themeChoosing))));
+    if (lead) sec.append(el('div', { class: 'who', style: `--tc:${teamColor(lead)}` }, el('div', { class: 'whos' }, el('div', { class: 'glow' }), symImg(lead)), el('div', {}, fitW(el('span', { style: 'font-size:36px' }, lead.name)), el('em', {}, STR.themeChoosing))));
     S.themes.forEach((name, i) => {
       const used = S.themesUsed.includes(i);
       sec.append(el('div', { class: 'door' + (used ? ' used' : ''), style: px(x0 + (i % cols) * 440, 260 + Math.floor(i / cols) * 384, 408, 352) + `animation-delay:${i * 70}ms` },
-        el('div', { class: 'din' }, used ? '' : el('div', { class: 'glow' }), pic(i)), el('div', { class: 'shelf' }, fitW(el('span', { style: 'font-size:30px' }, name))), used ? '' : el('i', { class: 'bulb on', style: 'left:204px;top:-14px' }, el('b'), el('u'))));
+        el('div', { class: 'din' }, used ? '' : el('div', { class: 'glow' }), pic(i)), el('div', { class: 'shelf' }, fitH(el('span', { style: 'font-size:30px' }, name), 72, 20)), used ? '' : el('i', { class: 'bulb on', style: 'left:204px;top:-14px' }, el('b'), el('u'))));
     });
   };
 
@@ -1226,7 +1244,7 @@
     });
     // In narrow cards the teams that picked an answer stand under it, so the answer keeps its width.
     const under = spans.filter((x) => x.parentNode.matches('.stack'));
-    fitAll(under, () => H * .9 - 48, 22); fitAll(spans.filter((x) => !under.includes(x)), () => H * .86, 24);
+    fitAll(under, () => H * .92 - 48, 20); fitAll(spans.filter((x) => !under.includes(x)), () => H * .88, 20);
     sec.append(quizStatus());
   };
   const wave = (n, still) => el('div', { class: 'wave' + (still ? ' still' : '') }, ...Array.from({ length: n }, (_, k) => el('i', { style: `height:${40 + Math.round(Math.abs(Math.sin(k * 1.7) * 150) + (k % 3) * 14)}px;animation-delay:-${(k * .23).toFixed(2)}s` })));
@@ -1393,7 +1411,7 @@
     if (step === n) {
       const { t, score } = rank[0], slots = { 4: [400, 1370, 1684], 3: [400, 1520], 2: [400], 1: [] }[n];
       sec.append(el('div', { class: 'rays' }), glow('#FFC861', 960, 400, 1100, .55), tx(STR.champions, 'sn c', 460, 58, 1000, 62, 44));
-      rank.slice(1).forEach((r, k) => { const x = slots[k]; sec.append(hang(r.t, x, k === 0 ? 340 : 250, 240, 'sway'), el('div', { class: 'after', style: px(x - 160, k === 0 ? 604 : 514, 320) }, fitH(el('div', { class: 'tnm' }, r.t.name), 84, 24), el('div', { class: 'sn dim' }, `${STR.place(pl(k + 1))} · ${fmtN(r.score)}`))); });
+      rank.slice(1).forEach((r, k) => { const x = slots[k]; sec.append(hang(r.t, x, k === 0 ? 292 : 250, 240, 'sway'), el('div', { class: 'after', style: px(x - 160, k === 0 ? 556 : 514, 320) }, fitH(el('div', { class: 'tnm' }, r.t.name), 84, 24), el('div', { class: 'sn dim' }, `${STR.place(pl(k + 1))} · ${fmtN(r.score)}`))); });
       sec.append(el('div', { class: 'bigsym champ', style: 'top:148px;height:500px' }, symImg(t)), fitW(tx(t.name, 'fo c rise', 96, 664, 1728, 246, 216)), el('div', { class: 'tag c iv', style: 'top:944px;height:72px;line-height:72px;font-size:34px;padding:0 44px' }, `${fmtN(score)} ${ptsLabel(score)}`));
       if (animate) { sounds.drumroll(1.2); setTimeout(() => { sounds.fanfareLong(); confetti.burst(teamColor(t), true); }, 1200); } else confetti.burst(teamColor(t), true);
       return;
@@ -1463,7 +1481,7 @@
     const M = S.math;
     if (S.stage !== 'math' || !M || S.codes) return;
     if (M.phase === 'intro' || M.phase === 'ready') { M.phase = 'play'; M.startAt = now(); }
-    else if (M.phase === 'done') { saveScores(mathScores()); return; }
+    else if (M.phase === 'done') { mathSave(); return; }
     else return;
     commit(); show('math', true); sounds.softBell();
   }
@@ -1476,7 +1494,9 @@
     M.q[ti]++; M.last[ti] = { ok, n: M.q[ti] };
     commit(); show('math', false);
   }
-  function mathOver() { S.math.phase = 'done'; commit(); show('math', true); sounds.medium(); }
+  // Straight to the round results: the points are shown once, with the number of right sums under them.
+  const mathSave = () => saveScores(mathScores(), S.math.correct.slice());
+  function mathOver() { S.math.phase = 'done'; mathSave(); }
   let lastMLeft = -1;
   setInterval(() => {
     const M = S.math;
@@ -1518,6 +1538,7 @@
   function tilesNext() {
     const T = S.tiles;
     if (S.stage !== 'tiles' || !T || S.codes) return;
+    if (T.phase === 'reveal' && T.r + 1 >= T.seqs.length) { saveScores(T.scores.slice()); return; } // the last round: results once, not the points first
     if (T.phase === 'reveal') { T.phase = 'board'; commit(); show('tiles', true); sounds.softBell(); setTimeout(() => sounds.medium(), 200); return; }
     if (T.phase === 'board' && T.r + 1 >= T.seqs.length) { saveScores(T.scores.slice()); return; }
     if (T.phase === 'watch' || T.phase === 'build') return;
@@ -2044,10 +2065,8 @@
   setInterval(async () => {
     try {
       if (['quiz', 'emoji', 'math', 'tiles', 'turns', 'clock', 'theme', 'drawing', 'podium'].includes(S.stage) || S.codes) return;
-      const r = await fetch('v2/shared.js?nc=' + Date.now(), { cache: 'no-store' });
-      const m = /VERSION = '(\d+)'/.exec(await r.text());
-      if (!m || m[1] === XG.VERSION) return;
-      XG.bust(m[1]);
+      const v = await XG.liveVersion();
+      if (v && v !== XG.VERSION) XG.bust(v);
     } catch (e) { /* offline: try again later */ }
   }, 45000);
 

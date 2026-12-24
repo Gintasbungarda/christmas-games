@@ -106,8 +106,39 @@ const XG = (() => {
 
   function createClient(room, handlers) {
     const statusCb = handlers.onStatus || (() => {});
+    const hello = handlers.onOpen || (() => {});
     let sendFn = null;
-    let onOpen = handlers.onOpen || (() => {});
+
+    /* Commands the TV confirms one by one. Until the TV says it has one, it is kept and sent again on the next
+       connection, so nothing tapped during a drop is lost. The TV ignores a number it has already handled. */
+    const pending = new Map(); // number -> { m, done, fail, at, from, extra: more time for a big one, such as a photo }
+    const isReady = () => !!sendFn && (LOCAL || !!(conn && conn.open));
+    const receive = (d) => {
+      if (!d || d.t !== 'ack') { handlers.onMessage(d); return; }
+      const p = pending.get(d.n); pending.delete(d.n);
+      if (p && p.done) p.done();
+    };
+    const opened = () => { statusCb('online'); hello(); pending.forEach((p) => { p.at = Date.now(); sendFn(p.m); }); };
+    function sure(msg, done, fail) {
+      const m = Object.assign({ n: randomCode(12) }, msg), t = Date.now();
+      pending.set(m.n, { m, done, fail, at: t, from: t, extra: JSON.stringify(m).length / 10 });
+      if (isReady()) sendFn(m); else if (!LOCAL) connect();
+    }
+    setInterval(() => {
+      let silent = false;
+      pending.forEach((p, n) => {
+        if (Date.now() - p.from > 20000 + p.extra * 2) { pending.delete(n); if (p.fail) p.fail(); return; }
+        if (isReady() && Date.now() - p.at > 5000 + p.extra) { p.at = Date.now(); silent = true; }
+      });
+      if (silent && !LOCAL) connect(true); // looks open but nothing comes back: a dead link
+    }, 500);
+
+    let peer = null, peerAt = 0;
+    let conn = null;
+    let dialAt = 0; // when the call in progress started, 0 = none
+    let timer = null;
+    let lastData = Date.now();
+    let lastErr = '';
 
     if (LOCAL) {
       const me = 'c-' + randomCode(8);
@@ -115,40 +146,39 @@ const XG = (() => {
       const open = () => {
         bc.postMessage({ from: me, to: 'host', kind: 'open' });
         sendFn = (m) => bc.postMessage({ from: me, to: 'host', data: m });
-        statusCb('online');
-        onOpen();
+        opened();
       };
       bc.onmessage = (e) => {
         const { to, data, kind } = e.data || {};
         if (kind === 'hostup') return open();
-        if (to === me) handlers.onMessage(data);
+        if (to === me) receive(data);
       };
       window.addEventListener('beforeunload', () => bc.postMessage({ from: me, to: 'host', kind: 'close' }));
       setTimeout(open, 50);
-      return { send: (m) => sendFn && sendFn(m), ready: () => !!sendFn, sendQuiet: (m) => { if (sendFn) { sendFn(m); return true; } return false; } };
+      return { sure, send: (m) => sendFn && sendFn(m), reconnect: () => {}, error: () => '', ready: isReady, sendQuiet: (m) => { if (sendFn) { sendFn(m); return true; } return false; } };
     }
 
-    let peer = null;
-    let conn = null;
-    let timer = null;
-    let lastData = Date.now();
-    let lastErr = '';
-
-    function connect() {
+    // Several things ask for a new connection at once (waking up fires three events). One call at a time is enough.
+    function connect(force) {
+      if (!force && dialAt && Date.now() - dialAt < 8000) return;
+      if (!force && peer && !peer.destroyed && !peer.open && !peer.disconnected && Date.now() - peerAt < 8000) return;
       clearTimeout(timer);
       sendFn = null;
       statusCb('connecting');
       if (!peer || peer.destroyed) {
-        peer = new Peer({ debug: 0, config: ICE });
-        peer.on('open', dial);
-        peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
-        peer.on('error', (err) => {
+        const p = peer = new Peer({ debug: 0, config: ICE });
+        peerAt = Date.now(); dialAt = 0;
+        p.on('open', () => { if (peer === p && !isReady() && !dialAt) dial(); });
+        p.on('disconnected', () => { if (!p.destroyed) try { p.reconnect(); } catch (e) {} });
+        p.on('error', (err) => {
+          if (peer !== p) return;
           lastErr = err.type;
-          if (err.type === 'peer-unavailable') { statusCb('notv'); schedule(2500); }
-          else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
-            try { peer.destroy(); } catch (e) {}
-            schedule(2000);
-          } else { try { peer.destroy(); } catch (e) {} schedule(2500); }
+          if (err.type === 'peer-unavailable') { dialAt = 0; statusCb('notv'); schedule(2500); return; }
+          // Only the meeting point is out of reach: a phone that is already talking to the TV does not need it.
+          if (isReady()) return;
+          dialAt = 0;
+          try { p.destroy(); } catch (e) {}
+          schedule(2000);
         });
       } else if (peer.open) {
         dial();
@@ -159,31 +189,36 @@ const XG = (() => {
     }
     function schedule(ms) { clearTimeout(timer); timer = setTimeout(connect, ms); }
     function dial() {
-      if (conn) { try { conn.close(); } catch (e) {} }
+      const old = conn;
+      conn = null; // first, so that closing the old call does not start another one
+      if (old) { try { old.close(); } catch (e) {} }
+      dialAt = Date.now();
       const c = peer.connect(PREFIX + room.toLowerCase(), { reliable: true });
       conn = c;
-      const giveUp = setTimeout(() => { if (!c.open) { statusCb('notv'); schedule(1000); } }, 8000);
+      if (!c) { dialAt = 0; schedule(1500); return; }
+      const over = (st, ms) => { clearTimeout(giveUp); if (conn !== c) return; dialAt = 0; sendFn = null; statusCb(st); schedule(ms); };
+      const giveUp = setTimeout(() => { if (!c.open) over('notv', 1000); }, 8000);
       c.on('open', () => {
         clearTimeout(giveUp);
+        if (conn !== c) { c.close(); return; }
+        clearTimeout(timer);
+        dialAt = 0;
         lastData = Date.now();
         sendFn = (m) => { try { c.send(m); } catch (e) {} };
-        statusCb('online');
-        onOpen();
+        opened();
       });
-      c.on('data', (d) => { lastData = Date.now(); handlers.onMessage(d); });
-      c.on('close', () => { if (conn === c) { sendFn = null; statusCb('connecting'); schedule(800); } });
-      c.on('error', (e) => { lastErr = (e && e.type) || 'conn'; if (conn === c) { sendFn = null; schedule(1500); } });
+      c.on('data', (d) => { if (conn !== c) return; lastData = Date.now(); receive(d); });
+      c.on('close', () => over('connecting', 800));
+      c.on('error', (e) => { lastErr = (e && e.type) || 'conn'; over('connecting', 1500); });
     }
-    // Phones sleep their tabs. When the page comes back, check the link.
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && (!sendFn || !conn || !conn.open || Date.now() - lastData > 4500)) connect();
-    });
+    // Phones sleep their tabs. When the page comes back, check the link. Some wake without a visibility event.
+    const check = () => { if (document.visibilityState === 'visible' && (!isReady() || Date.now() - lastData > 4500)) connect(); };
+    document.addEventListener('visibilitychange', check);
+    ['focus', 'online', 'pageshow'].forEach((ev) => window.addEventListener(ev, check));
     // Heartbeat: the TV pings every 3 s. If we hear nothing for 9 s, redial.
     setInterval(() => { if (sendFn && Date.now() - lastData > 9000) connect(); }, 3000);
-    // Some phones wake without a visibility event: redial on focus, online and pageshow too.
-    ['focus', 'online', 'pageshow'].forEach((ev) => window.addEventListener(ev, () => { if (!sendFn || !conn || !conn.open || Date.now() - lastData > 4500) connect(); }));
     connect();
-    return { send: (m) => { if (!sendFn || !conn || !conn.open) { connect(); return false; } sendFn(m); return true; }, reconnect: connect, error: () => lastErr, ready: () => !!(sendFn && conn && conn.open), sendQuiet: (m) => { if (sendFn && conn && conn.open) { sendFn(m); return true; } return false; } };
+    return { sure, send: (m) => { if (!isReady()) { connect(); return false; } sendFn(m); return true; }, reconnect: () => connect(true), error: () => lastErr, ready: isReady, sendQuiet: (m) => { if (isReady()) { sendFn(m); return true; } return false; } };
   }
 
   /* ---------------- sounds (all synthesized, no files) ---------------- */
@@ -577,7 +612,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '3';
+  const VERSION = '4';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   // Reload once per version with a unique URL, so a cached page can't keep us on the old build (and never loops).
   function bust(ver) {
@@ -588,11 +623,13 @@ const XG = (() => {
     location.replace(u.toString());
     return true;
   }
+  // The version that is online right now, whatever this page was opened with.
+  async function liveVersion() { const r = await fetch('v2/shared.js?nc=' + Date.now(), { cache: 'no-store' }), m = /VERSION = '(\d+)'/.exec(await r.text()); return m && m[1]; }
   function checkVersion(tvVer) {
     if (!tvVer || tvVer === VERSION) return;
     bust(tvVer);
   }
-  return { TUNES, TUNE_LIST, VERSION, checkVersion, bust, LOCAL, DEMO, randomCode, createHost, createClient, sounds, unlockAudio, audio, $, $$, el, esc, qrSvg, hashParams,
+  return { TUNES, TUNE_LIST, VERSION, checkVersion, liveVersion, bust, LOCAL, DEMO, randomCode, createHost, createClient, sounds, unlockAudio, audio, $, $$, el, esc, qrSvg, hashParams,
     tileSvg, tileUrl, TILE_ORDER, spinPlan, SYMBOLS, COLORS, symbolImg, TEAM_DEFAULTS, defaultTeamName };
 })();
 
