@@ -82,7 +82,7 @@
   const BAKED = Object.assign({ photos: {}, songs: {}, music: {} }, window.BAKED);
   const songFile = (x) => (x && !x.muted && BAKED.music[x.title]) || null;
   const bakedUrls = {}; // fetched ahead of time, so a song starts instantly on the night
-  setTimeout(() => [BAKED.champions, ...Object.values(BAKED.music)].forEach((b) => fetch(b.file).then((r) => (r.ok ? r.blob() : null)).then((bl) => { if (bl) bakedUrls[b.file] = URL.createObjectURL(bl); }).catch(() => {})), 2000);
+  setTimeout(() => [...BAKED.champions, ...Object.values(BAKED.music)].forEach((b) => fetch(b.file).then((r) => (r.ok ? r.blob() : null)).then((bl) => { if (bl) bakedUrls[b.file] = URL.createObjectURL(bl); }).catch(() => {})), 2000);
   const bakedPhotoIds = new Set(Object.values(BAKED.photos));
   const qHash = (q) => hashStr0(String(q.q || '').replace(/\s+/g, ' ').trim().toLowerCase());
   const photoFile = (id) => 'assets/q-' + id + '.jpg';
@@ -217,7 +217,7 @@
   }
   function playChampions(delay = 0) {
     stopChampions();
-    const { file, from } = BAKED.champions, a = new Audio(bakedUrls[file] || file);
+    const { file, from } = BAKED.champions[S.champPick] || BAKED.champions[0], a = new Audio(bakedUrls[file] || file);
     const start = () => { a.currentTime = from; if (!S.codes) a.play().catch(() => {}); };
     a.preload = 'auto';
     a.addEventListener('loadedmetadata', () => { a.currentTime = from; }, { once: true });
@@ -314,7 +314,7 @@
   }
   if (!localStorage.getItem(SEED)) copyFromV1();
   // The parts of the state that are the host's own work, not tonight's scores.
-  const KEEP = ['players', 'emojiSongs', 'themes', 'themeGames', 'charades', 'charadesRev', 'pts', 'teamCount', 'lang', 'fx'];
+  const KEEP = ['champPick', 'players', 'emojiSongs', 'themes', 'themeGames', 'charades', 'charadesRev', 'pts', 'teamCount', 'lang', 'fx'];
   function withKept(o, from) {
     KEEP.forEach((k) => { if (from[k] !== undefined && from[k] !== null) o[k] = JSON.parse(JSON.stringify(from[k])); });
     o.timedAdded = true;
@@ -420,6 +420,7 @@
     });
   }
   if (S.th === undefined) S.th = null;
+  if (!BAKED.champions[S.champPick]) S.champPick = 0;
   S.song = false; // music never survives a reload
   if (S.stage === 'drawing' && !(S.draw && Array.isArray(S.draw.queue))) { S.stage = 'roster'; S.draw = null; }
   const MUSIC = 'xg2-music';
@@ -610,6 +611,12 @@
       case 'stopSong': stopAudio(); break;
       case 'fanfare': if (S.stage === 'podium') { if (!S.song) sounds.fanfareLong(); confetti.burst(teamColor(ranking()[0].t), true); } break;
       case 'champSong': if (S.stage === 'podium' && S.podium >= S.teams.length && !S.codes) { if (m.on) playChampions(); else { stopChampions(); commit(); } } break;
+      case 'champPick': // the host picked a song: it plays at once if the champions are already on the TV
+        if (!BAKED.champions[m.i]) return;
+        if (S.song && S.champPick === m.i) return;
+        S.champPick = m.i;
+        if (S.stage === 'podium' && S.podium >= S.teams.length && !S.codes) playChampions(); else commit();
+        break;
       case 'champsAgain': if (S.stage === 'podium') { S.podium = S.teams.length; commit(); renderPodium(true); } break;
       case 'turnAll': { const T = S.turns, d = Math.round(Number(m.d) || 0); if (S.stage !== 'turns' || !T || T.phase !== 'play' || S.codes) return; T.pts = S.teams.map((t, i) => Math.max(-999, Math.min(999, (T.pts[i] || 0) + d))); commit(); show('turns', false); sounds.medium(); break; }
       case 'showCodes': if (S.teams.length && !S.codes) { stopAudio(); if (champAudio) champAudio.pause(); S.codes = now(); commit(); renderCodes(); } break;

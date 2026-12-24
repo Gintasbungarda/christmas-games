@@ -44,5 +44,9 @@ window.BAKED.music = {
   }
 };
 
-/* Plays when the champions are revealed. from = the second it starts at. */
-window.BAKED.champions = { "file": "assets/champions.mp3", "from": 12 };
+/* One of these plays when the champions are revealed; the host picks which. from = the second it starts at. */
+window.BAKED.champions = [
+  { "title": "Nuo tavęs priklausau", "by": "Evgenya Redko, Vaidas Baumila", "file": "assets/champions.mp3", "from": 12 },
+  { "title": "Žiemos daina", "by": "Rokas Yan & Friends", "file": "assets/champions-2.mp3", "from": 0 },
+  { "title": "It’s Beginning to Look a Lot Like Christmas", "by": "Michael Bublé", "file": "assets/champions-3.mp3", "from": 0 }
+];

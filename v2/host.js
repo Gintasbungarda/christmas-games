@@ -263,10 +263,11 @@
   }
 
   let lastKey = '';
+  const songKey = () => [S.champPick, S.song, champsOn()].join();
   function render(force) {
     if (!S) return;
     // An open page keeps what is being typed; the points page and the codes follow the TV.
-    if (local && !force) { if (local === 'adjust' && lastKey !== S.seq) { lastKey = S.seq; paintTotals(); } return; }
+    if (local && !force) { if (local === 'adjust' && lastKey !== S.seq) { lastKey = S.seq; paintTotals(); } if (local === 'champsongs' && lastKey !== songKey()) { render(true); lastKey = songKey(); } return; }
     const key = JSON.stringify([local, S.seq, S.stage, S.conn, remaining() === 0, spinPhase()]);
     if (!force && key === lastKey) return;
     lastKey = key;
@@ -303,7 +304,7 @@
   }
 
   /* ---------------- the night ---------------- */
-  const PAGES = { links: () => linksScreen(), menu: () => menu(), adjust: () => adjustScreen(), kickoff: () => kickoffEditor(), setup: () => setupEditor(), emojisongs: () => emojiEditor(), charades: () => charadesEditor(), points: () => pointsEditor(), emusic: () => musicList(), emusicedit: () => musicEdit(), quizlist: () => quizList(), quizpaste: () => quizPaste(), ghsetup: () => ghSetup(), quizedit: () => quizEdit() };
+  const PAGES = { links: () => linksScreen(), champsongs: () => championSongs(), menu: () => menu(), adjust: () => adjustScreen(), kickoff: () => kickoffEditor(), setup: () => setupEditor(), emojisongs: () => emojiEditor(), charades: () => charadesEditor(), points: () => pointsEditor(), emusic: () => musicList(), emusicedit: () => musicEdit(), quizlist: () => quizList(), quizpaste: () => quizPaste(), ghsetup: () => ghSetup(), quizedit: () => quizEdit() };
   const gameHead = () => [S.games[S.round] || '', S.inTest ? 'Test game' : `Round ${S.round + 1} of ${S.games.length}`];
   const gameHero = () => hero(symbolFor(S.games[S.round]));
   const allSyms = () => el('div', { class: 'syms' }, ...(S.teams.length ? S.teams : [['fish', 'leaf'], ['tree', 'berry'], ['star', 'blush'], ['goat', 'gold']].slice(0, S.teamCount).map(([symbol, color]) => ({ symbol, color }))).map((t) => el('div', { style: `--g:${PH.hex(t)}` }, sym(t))));
@@ -374,15 +375,25 @@
       body: [el('div', { class: 'themes' }, ...S.themes.map((n, i) => { const used = S.themesUsed.includes(i), src = symbolFor(game(i)); return el('button', { class: used ? 'used' : '', disabled: used ? 'disabled' : null, onclick: sure(`Pick "${n}" for ${name}?`, () => cmd('pickTheme', { i })) }, src ? el('img', { src, alt: '' }) : null, el('span', {}, n)); }))],
       quiet: [[['Pick a random theme', () => cmd('randomTheme')]]] });
   }
+  /* The champions' song: pick it before the reveal, or change it while it plays */
+  const SONGS = (window.BAKED || {}).champions || [];
+  const champSong = () => SONGS[S.champPick] || SONGS[0];
+  const champsOn = () => S.stage === 'podium' && S.podium >= S.teams.length;
+  function championSongs() {
+    const now = SONGS.indexOf(champSong()), live = champsOn();
+    return screen({ eyebrow: 'Podium', title: 'Champions’ song', body: live ? 'Tap a song to play it now.' : 'Tap a song. It starts when the champions are revealed.',
+      extra: [el('div', { class: 'items' }, ...SONGS.map((x, i) => item(x.title, () => cmd('champPick', { i }), x.by + (i !== now ? '' : live ? (S.song ? ' · playing' : ' · stopped') : ' · chosen'), 'song' + (i === now ? ' gold' : ''))))],
+      secondary: live && S.song ? 'Stop the music' : null, onSecondary: () => cmd('champSong', { on: 0 }), primary: 'Done', onPrimary: leave });
+  }
   function podiumScreen() {
     const n = S.teams.length, step = S.podium, tot = totals(), rank = S.teams.map((t, i) => i).sort((a, b) => tot[b] - tot[a]), pl = PH.places(tot);
     const on = S.ended ? ['Carry on with the games', () => cmd('resumeNight')] : null;
-    const song = S.song ? ['Stop the music', () => cmd('champSong', { on: 0 })] : ['Play the song', () => cmd('champSong', { on: 1 })];
-    if (step > n) return live({ head: ['The night is over', `${S.rounds.length} of ${S.games.length} games played`], title: 'That’s a wrap!', sub: 'Merry Christmas!', body: [ranked(S.teams, tot)], quiet: [[song], [on]].filter((r) => r[0]), primary: ['Show the champions again', () => cmd('champsAgain')] });
-    if (step === n) { const t = S.teams[rank[0]]; return live({ head: ['Champions', S.song ? 'Music is playing' : 'Music is off'], title: `${t.name} won!`, sub: 'Let them enjoy it. The confetti keeps falling.', body: [hero(XG.symbolImg(t.symbol, t.color), PH.hex(t))], quiet: [[song, ['Confetti again', () => cmd('fanfare')]]], primary: ['Show the final table', () => cmd('revealNext')] }); }
+    const song = S.song ? ['Stop the music', () => cmd('champSong', { on: 0 })] : ['Play the song', () => cmd('champSong', { on: 1 })], pick = ['Change song', open('champsongs')];
+    if (step > n) return live({ head: ['The night is over', `${S.rounds.length} of ${S.games.length} games played`], title: 'That’s a wrap!', sub: 'Merry Christmas!', body: [ranked(S.teams, tot)], quiet: [[song, pick], [on]].filter((r) => r[0]), primary: ['Show the champions again', () => cmd('champsAgain')] });
+    if (step === n) { const t = S.teams[rank[0]]; return live({ head: ['Champions', S.song ? 'Music is playing' : 'Music is off'], title: `${t.name} won!`, sub: 'Let them enjoy it. The confetti keeps falling.', body: [hero(XG.symbolImg(t.symbol, t.color), PH.hex(t))], quiet: [[song, pick]], primary: ['Show the final table', () => cmd('revealNext')] }); }
     return live({ head: ['Final podium', `${ORD[pl[rank[n - step]] - 1]} place is on the TV`], title: 'Build the suspense', sub: 'Each tap reveals the next team.',
       body: [el('div', { class: 'rows' }, ...rank.map((i, k) => (k >= n - step ? row(S.teams[i], fmtN(tot[i])) : el('div', { class: 'row hid' }, el('em', {}, String(k + 1)), el('div', { class: 'rt' }, el('b', { class: k === n - step - 1 ? 'gold' : '' }, k === n - step - 1 ? 'Next to reveal' : 'Hidden'))))))],
-      quiet: [[on]].filter((r) => r[0]), primary: [step === n - 1 ? 'Reveal the champions' : `Reveal ${ORD[n - step - 1]} place`, () => cmd('revealNext')] });
+      quiet: [[[`Song: ${champSong().title}`, open('champsongs')]], [on]].filter((r) => r[0]), primary: [step === n - 1 ? 'Reveal the champions' : `Reveal ${ORD[n - step - 1]} place`, () => cmd('revealNext')] });
   }
 
   function spinPhase() {
@@ -598,7 +609,8 @@
     if (menuSub === 'setup') { title = 'Set up'; items = [
       item('Start time', op('kickoff'), `Starts at ${hhmm(S.kickoff)}`), item('Players and themes', op('setup'), `${S.players.length} players, ${S.themes.length} themes`), item('Quiz questions', op('quizlist'), `${S.quizQs.length} questions, all saved`),
       item('EmojiMedia songs', op('emojisongs'), `${S.emojiSongs.length} songs`), item('EmojiMedia music', op('emusic'), `${S.emojiSongs.filter((x) => x.aud || songFile(x)).length} of ${S.emojiSongs.length} songs have music`),
-      item('Šarados MAX tasks', op('charades'), `${(S.charades || []).length} tasks${(S.charades || []).length < S.teamCount ? ', one per team is needed' : ''}`)];
+      item('Šarados MAX tasks', op('charades'), `${(S.charades || []).length} tasks${(S.charades || []).length < S.teamCount ? ', one per team is needed' : ''}`),
+      item('Champions’ song', op('champsongs'), champSong().title)];
     } else if (menuSub === 'backup') { title = 'Backup'; items = [
       item('Copy everything from V1 again', async () => { if (!confirm('Replace the V2 questions, songs, names and points with the ones in V1? V1 itself is not changed.')) return; await copyV1(await hdb, true); cmd('importV1'); alert('Copied from V1.'); location.reload(); }, 'Questions, songs, names and points'),
       item('Download a backup file', () => cmd('backupReq')),
