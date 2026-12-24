@@ -229,6 +229,8 @@
   const btn = (label, fn, cls) => el('button', { class: 'btn ' + (cls || ''), onclick: fn }, label);
   const sure = (q, fn) => () => { if (confirm(q)) fn(); };
   const pause = ['Pause', () => cmd('showCodes')];
+  // The Christmas songs that play from the title screen until the first game
+  const tunes = () => (S.rounds.length || S.round >= 0 || S.inTest ? null : [S.partyOff ? 'Play the music' : 'Stop the music', () => cmd('partyMusic', { on: S.partyOff ? 1 : 0 })]);
   /* A screen of the running night: one gold button on top, the quiet ones below it.
      quiet = rows of [label, action]; tick() is called five times a second. */
   function live({ head, title, sub, body = [], quiet = [], red, primary, note, light, tick, wide }) {
@@ -325,23 +327,23 @@
         tick: (v) => { const t = Math.ceil(remaining() / 1000); digits(v.querySelector('#tk'), [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map((x) => String(x).padStart(2, '0')).join(':')); },
         quiet: [[['Change the time', open('kickoff')]]], primary: ['Start now', sure('Skip the countdown and start the games now?', () => cmd('startGames'))] });
     }
-    if (st === 'gameon') return live({ head: ['Games are open', ''], title: 'Here we go!', sub: 'The title is on the TV. The players come next by themselves.', body: [allSyms()], primary: ['Show the players', () => cmd('showRoster')] });
+    if (st === 'gameon') return live({ head: ['Games are open', ''], title: 'Here we go!', sub: 'The title is on the TV. The players come next by themselves.', body: [allSyms()], quiet: [[tunes()]].filter((r) => r[0]), primary: ['Show the players', () => cmd('showRoster')] });
     if (st === 'roster') {
       const n = S.players.length, each = (k) => (n % k ? `${Math.floor(n / k)} or ${Math.ceil(n / k)} each` : `${n / k} each`);
       return live({ head: [`${n} players`, 'Names are on the TV'], title: 'How many teams?', sub: 'The draw splits the players evenly.',
         body: [el('div', { class: 'counts' }, ...[2, 3, 4].map((k) => el('button', { class: S.teamCount === k ? 'on' : '', onclick: () => cmd('setTeamCount', { n: k }) }, el('b', {}, String(k)), el('span', {}, each(k))))), allSyms()],
-        quiet: [[['Edit names', open('setup')], ['Draw all at once', sure('Place everyone in a team at once, without the spin?', () => cmd('drawAll'))]]],
+        quiet: [[['Edit names', open('setup')], ['Draw all at once', sure('Place everyone in a team at once, without the spin?', () => cmd('drawAll'))]], [tunes()].filter(Boolean)],
         primary: ['Start the draw', () => cmd('startDraw'), n < S.teamCount] });
     }
     if (st === 'drawing') return drawScreen();
     if (st === 'teams') return live({ head: ['Teams are set', 'Teams are on the TV'], title: 'Teams are set!', sub: 'The captain codes come next by themselves.',
       body: [el('div', { class: 'rows' }, ...S.teams.map((t) => row(t, null, { sub: t.members.join(', ') })))],
-      quiet: [[['Draw again', sure('Draw the teams again from the start?', () => cmd('startDraw'))]]], primary: ['Show the captain codes', () => cmd('goto', { stage: 'captains' })] });
+      quiet: [[['Draw again', sure('Draw the teams again from the start?', () => cmd('startDraw'))], tunes()]], primary: ['Show the captain codes', () => cmd('goto', { stage: 'captains' })] });
     if (st === 'captains') {
       const r = S.teams.filter((t) => t.ready).length, all = r === S.teams.length;
       return live({ head: ['Captain codes', `${r} of ${S.teams.length} teams ready`], title: all ? 'Everyone is ready' : 'Captains, scan', sub: all ? 'You can start the first game.' : 'One phone per team. They name the team and pick its colour and symbol.',
         body: [el('div', { class: 'rows' }, ...S.teams.map((t) => row(t, t.ready ? 'Ready' : 'Waiting', { word: 1, on: t.ready })))],
-        quiet: [[['Codes on this phone', open('links')]]], primary: [`Start ${S.games[0] || ''}`, all ? () => cmd('startRound') : sure('Not every captain is ready. Start anyway?', () => cmd('startRound')), !S.games.length] });
+        quiet: [[['Codes on this phone', open('links')], tunes()]], primary: [`Start ${S.games[0] || ''}`, all ? () => cmd('startRound') : sure('Not every captain is ready. Start anyway?', () => cmd('startRound')), !S.games.length] });
     }
     if (st === 'quiz') return quizScreen();
     if (st === 'emoji' && S.emoji) return emojiScreen();
@@ -425,7 +427,7 @@
       }
     }
     return live({ head: ['Team draw', `Player ${d.idx + 1} of ${d.queue.length}`], title: name, sub: landed ? `plays in the team` : phase === 'spin' ? 'Which team will it be?' : `Hold the phone out to ${name}.`, body: [pad],
-      quiet: phase === 'idle' ? [[['Draw the rest at once', sure('Place all remaining players at once?', () => cmd('drawAll'))]]] : [],
+      quiet: phase === 'idle' ? [[['Draw the rest', sure('Place all remaining players at once?', () => cmd('drawAll'))], tunes()]] : [],
       primary: landed ? [last ? 'Show the teams' : `Next: ${d.queue[d.idx + 1]}`, () => cmd('nextPlayer')] : null });
   }
 

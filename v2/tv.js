@@ -227,6 +227,37 @@
     champTimer = setTimeout(() => { if (a.readyState) start(); else a.addEventListener('loadedmetadata', start, { once: true }); }, delay);
     commit();
   }
+  // Christmas songs from the title screen until the first game starts. Quieter once people talk and the draw has its own sounds.
+  const PARTY = { gameon: 1, roster: .5, drawing: .3, teams: .5, captains: .5 };
+  const party = { audio: null, i: 0, errors: 0, fade: 0 };
+  const partyVol = () => (S.partyOff || S.inTest || S.rounds.length || S.round >= 0 ? 0 : PARTY[S.stage] || 0);
+  function fadeParty(to, done) {
+    clearInterval(party.fade);
+    const a = party.audio, from = a.volume, t0 = performance.now();
+    party.fade = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / 1200);
+      a.volume = from + (to - from) * k;
+      if (k === 1) { clearInterval(party.fade); if (done) done(); }
+    }, 50);
+  }
+  function partySong() {
+    const file = BAKED.party[party.i % BAKED.party.length], a = new Audio(bakedUrls[file] || file);
+    const next = () => { if (party.audio !== a) return; party.i++; partySong(); };
+    a.volume = partyVol();
+    a.addEventListener('playing', () => { party.errors = 0; });
+    a.addEventListener('ended', next);
+    a.addEventListener('error', () => { if (++party.errors < BAKED.party.length) next(); else if (party.audio === a) party.audio = null; });
+    party.audio = a;
+    if (!S.codes) a.play().catch(() => {});
+  }
+  function syncParty() {
+    const vol = partyVol(), a = party.audio;
+    if (!vol) { if (a) fadeParty(0, () => { a.pause(); if (party.audio === a) party.audio = null; }); return; }
+    if (!a) { partySong(); return; }
+    if (S.codes) { a.pause(); return; }
+    if (a.paused) a.play().catch(() => {}); // after a pause, or the first tap on a reloaded TV
+    fadeParty(vol);
+  }
   function playQ(Q) {
     stopAudio();
     const baked = Q.aud && BAKED.songs[qHash(Q)], src = Q.aud && (audioUrls[Q.aud] || (baked && 'assets/s-' + baked + '.wav'));
@@ -610,6 +641,7 @@
       case 'tilesRepeat': tilesRepeat(); break;
       case 'stopSong': stopAudio(); break;
       case 'fanfare': if (S.stage === 'podium') { if (!S.song) sounds.fanfareLong(); confetti.burst(teamColor(ranking()[0].t), true); } break;
+      case 'partyMusic': S.partyOff = !m.on; commit(); syncParty(); break;
       case 'champSong': if (S.stage === 'podium' && S.podium >= S.teams.length && !S.codes) { if (m.on) playChampions(); else { stopChampions(); commit(); } } break;
       case 'champPick': // the host picked a song: it plays at once if the champions are already on the TV
         if (!BAKED.champions[m.i]) return;
@@ -619,7 +651,7 @@
         break;
       case 'champsAgain': if (S.stage === 'podium') { S.podium = S.teams.length; commit(); renderPodium(true); } break;
       case 'turnAll': { const T = S.turns, d = Math.round(Number(m.d) || 0); if (S.stage !== 'turns' || !T || T.phase !== 'play' || S.codes) return; T.pts = S.teams.map((t, i) => Math.max(-999, Math.min(999, (T.pts[i] || 0) + d))); commit(); show('turns', false); sounds.medium(); break; }
-      case 'showCodes': if (S.teams.length && !S.codes) { stopAudio(); if (champAudio) champAudio.pause(); S.codes = now(); commit(); renderCodes(); } break;
+      case 'showCodes': if (S.teams.length && !S.codes) { stopAudio(); if (champAudio) champAudio.pause(); S.codes = now(); syncParty(); commit(); renderCodes(); } break;
       case 'hideCodes': hideCodes(); break;
       case 'showRoster': go('roster'); break;
       case 'startDraw': startDraw(); break;
@@ -670,6 +702,7 @@
     if (S.clock && S.clock.phase === 'run') S.clock.startAt += gap;
     S.codes = 0;
     if (champAudio) champAudio.play().catch(() => {});
+    syncParty();
     commit();
     if (S.quiz && S.quiz.phase === 'q' && S.teams.every((t, i) => S.quiz.answers[i])) setTimeout(quizReveal, 600);
     const o = $('#codes'); if (o) { o.classList.remove('on'); setTimeout(() => o.remove(), 700); }
@@ -711,6 +744,7 @@
     clearTimeout(autoTimer);
     S.stage = stageName;
     commit();
+    if (!partyVol()) syncParty(); // the first game: the music fades out under the falling tiles
     if (opt.cascade) cascade(() => show(S.stage, true), stripFor(stageName)); // S.stage: the host may have moved on while the tiles were falling
     else show(stageName, true);
     if (stageName === 'gameon') autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'gameon') go('roster'); }, 7000);
@@ -872,6 +906,7 @@
     if (name !== 'emoji' && name !== 'quiz') stopAudio();
     if (champAudio && (name !== 'podium' || S.podium < S.teams.length)) { stopChampions(); commit(); }
     clearDrawTimers();
+    if (name === S.stage) syncParty();
     if (name !== 'podium') confetti.stop();
     const sec = el('section', { class: 'screen', 'data-s': name });
     const old = current;
@@ -2076,6 +2111,7 @@
     if (ov.classList.contains('hidden')) return;
     XG.unlockAudio();
     ov.classList.add('hidden');
+    syncParty();
   }
   $('#tapStart').addEventListener('click', begin);
   addEventListener('keydown', begin);

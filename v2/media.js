@@ -50,3 +50,6 @@ window.BAKED.champions = [
   { "title": "Žiemos daina", "by": "Rokas Yan & Friends", "file": "assets/champions-2.mp3", "from": 0 },
   { "title": "It’s Beginning to Look a Lot Like Christmas", "by": "Michael Bublé", "file": "assets/champions-3.mp3", "from": 0 }
 ];
+
+/* Background music from the title screen to the end of the draw: these play one after another. */
+window.BAKED.party = ["assets/champions-2.mp3", "assets/champions-3.mp3"];
