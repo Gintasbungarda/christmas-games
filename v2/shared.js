@@ -614,7 +614,7 @@ const XG = (() => {
   }
   const defaultTeamName = (sym) => (window.STR ? STR.team(SYMBOLS[sym].label) : 'Team ' + SYMBOLS[sym].label);
 
-  const VERSION = '17';
+  const VERSION = '18';
   // If the TV runs a newer build than this phone, reload the phone with fresh files.
   // Reload once per version with a unique URL, so a cached page can't keep us on the old build (and never loops).
   function bust(ver) {
@@ -652,4 +652,6 @@ const XG = (() => {
     placeHint(teams) { return 'Suggested: ' + ['1st 200', '2nd 140', '3rd 80', '4th 40'].slice(0, teams || 4).join(' · '); },
     values() { const o = {}; KEYS.forEach((k) => { o[k] = Number(read(k)) || 0; }); return o; },
   };
+  // The captains named in config.js: drawn first and shown on the QR cards.
+  XG.isCaptain = (name) => { const key = (x) => String(x).trim().toLowerCase(); return (window.CONFIG.captains || []).some((c) => key(c) === key(name)); };
 })();

@@ -437,7 +437,7 @@
         phoneTimers.push(setTimeout(() => { buzz([40, 40, 80]); render(true); }, Math.max(0, base + plan.total + 80)));
       }
     }
-    return live({ head: ['Team draw', `Player ${d.idx + 1} of ${d.queue.length}`], title: name, sub: landed ? `plays in the team` : phase === 'spin' ? 'Which team will it be?' : `${(CONFIG.captains || []).some((c) => c.toLowerCase() === name.trim().toLowerCase()) ? 'Team captain. ' : ''}Hold the phone out to ${name}.`, body: [pad],
+    return live({ head: ['Team draw', `Player ${d.idx + 1} of ${d.queue.length}`], title: name, sub: landed ? `plays in the team` : phase === 'spin' ? 'Which team will it be?' : `${XG.isCaptain(name) ? 'Team captain. ' : ''}Hold the phone out to ${name}.`, body: [pad],
       quiet: phase === 'idle' ? [[['Draw the rest', sure('Place all remaining players at once?', () => cmd('drawAll'))], tunes()]] : [],
       primary: landed ? [last ? 'Show the teams' : `Next: ${d.queue[d.idx + 1]}`, () => cmd('nextPlayer')] : null });
   }

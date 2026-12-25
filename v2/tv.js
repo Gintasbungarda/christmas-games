@@ -1048,6 +1048,8 @@
   const cSym = (c, t, y, h, lit) => { if (lit) c.append(glow(teamColor(t), 204, y + h / 2, 420, .55)); c.append(el('div', { class: 'csym', style: `top:${y}px;height:${h}px` }, symImg(t))); };
   // Names can take two lines; the space for both is always kept.
   const cName = (c, t, y) => c.append(fitH(el('div', { class: 'cnm', style: `top:${y}px` }, el('span', {}, t.name)), 84, 24));
+  // Who holds the team's phone. Only the captains named in config.js; a team without one shows nothing.
+  const cCaptain = (c, t, y) => { const who = t.members.find(XG.isCaptain); if (who) c.append(fitW(el('div', { class: 'ccap', style: `top:${y}px;font-size:28px` }, el('span', {}, STR.captain), ' ', el('b', { 'data-raw': '' }, who)))); };
   /* Teams along the bottom: who has answered, who still thinks */
   function statusBar(info) {
     return el('div', { class: 'sbar n' + S.teams.length }, ...S.teams.map((t, i) => { const o = info(t, i); return el('div', { class: 'sb' + (o.on ? ' on' : '') + (o.big ? ' big' : ''), style: `--tc:${teamColor(t)}` }, el('div', { class: 'sbs' }, el('div', { class: 'glow' }), symImg(t)), el('div', { class: 'sbt' }, fitH(el('span', {}, t.name), 78, 22), el('em', { class: o.gold === false ? '' : o.on ? 'gold' : '' }, o.txt))); }));
@@ -1258,12 +1260,12 @@
     const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
     return `${base}captain.html#r=${ROOM}&t=${i}&k=${S.teams[i].key}`;
   }
-  const codeInto = (c, i, label, cls) => c.append(el('div', { class: 'qr', html: XG.qrSvg(captainUrl(i)) }), el('div', { class: 'clbl ' + (cls || ''), style: 'top:602px' }, label));
+  const codeInto = (c, i, label, cls) => c.append(el('div', { class: 'qr', html: XG.qrSvg(captainUrl(i)) }), el('div', { class: 'clbl ' + (cls || ''), style: 'top:610px' }, label));
   renderers.captains = (sec, animate) => {
     sec.dataset.bg = 'wall';
     const n = S.teams.filter((t) => t.ready).length, all = n === S.teams.length;
     sec.append(glow('#D9A441', 960, 560, 1500, .16), title(all ? STR.everyoneReady : n ? STR.gettingReady : STR.captainSetup), rack(224, 680, (c, t, i) => {
-      cSym(c, t, 44, 150, t.ready); cName(c, t, 206);
+      cSym(c, t, 32, 132, t.ready); cName(c, t, 168); cCaptain(c, t, 262);
       if (t.ready) c.append(el('div', { class: 'seal', html: TICK }), el('div', { class: 'clbl gold', style: 'top:528px;font-size:32px' }, STR.ready));
       else codeInto(c, i, STR.scanToCustomize);
     }, animate), foot(all ? STR.startsSoon : STR.teamsReady(n, S.teams.length)));
@@ -1618,7 +1620,7 @@
     const old = $('#codes');
     if (!S.codes) { if (old) old.remove(); return; }
     const on = connected(), sec = el('section', { id: 'codes', class: 'screen on' });
-    sec.append(title(STR.paused), rack(224, 680, (c, t, i) => { cSym(c, t, 44, 150, on[i]); cName(c, t, 206); codeInto(c, i, on[i] ? STR.connectedNow : STR.scanToReconnect, on[i] ? 'gold' : ''); }, !quiet), foot(STR.pausedFoot));
+    sec.append(title(STR.paused), rack(224, 680, (c, t, i) => { cSym(c, t, 32, 132, on[i]); cName(c, t, 168); cCaptain(c, t, 262); codeInto(c, i, on[i] ? STR.connectedNow : STR.scanToReconnect, on[i] ? 'gold' : ''); }, !quiet), foot(STR.pausedFoot));
     if (old) old.replaceWith(sec); else screens.append(sec);
     if (!quiet) sounds.pop();
   }
