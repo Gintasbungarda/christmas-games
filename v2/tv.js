@@ -86,12 +86,14 @@
   const fetchUrl = async (file) => { const r = await fetch(file); if (!r.ok) throw new Error(file); return URL.createObjectURL(await r.blob()); };
   (async () => {
     await Promise.all(Object.keys(THUMBS).map(async (file) => {
-      try { const im = new Image(); im.src = await fetchUrl(file); await im.decode(); gamePics[file] = im; } catch (e) { /* the small one is shown */ }
+      try { const im = new Image(); im.src = await fetchUrl(file); await im.decode(); gamePics[file] = im; sharpen(file, im.src); } catch (e) { /* the small one is shown */ }
     }));
     for (const b of [{ file: BAKED.opening }, ...BAKED.champions, ...Object.values(BAKED.music)]) {
       if (!bakedUrls[b.file]) try { bakedUrls[b.file] = await fetchUrl(b.file); } catch (e) { /* it plays from the network */ }
     }
   })();
+  // The small symbol only stands in until the full picture is here.
+  const sharpen = (file, url) => document.querySelectorAll('img').forEach((i) => { if (i.src === THUMBS[file]) i.src = url; });
   const gamePic = (file) => (gamePics[file] ? gamePics[file].src : THUMBS[file] || file);
   const bakedPhotoIds = new Set(Object.values(BAKED.photos));
   const qHash = (q) => hashStr0(String(q.q || '').replace(/\s+/g, ' ').trim().toLowerCase());
@@ -774,7 +776,8 @@
     if (!partyVol() || stageName === 'gameon') syncParty(); // the opening song starts with the host's tap; at the first game the music fades out under the falling tiles
     const swap = () => show(S.stage, true); // S.stage: the host may have moved on while the tiles were falling
     if (stageName === 'theme') drape(swap, S.rounds.length + 1, opt.then);
-    else if (opt.cascade && curtained()) drape(swap, S.th && S.th.pick >= 0 && S.pickedFor === S.round ? 0 : S.round + 1);
+    else if (opt.cascade && justPicked()) grow(swap);
+    else if (opt.cascade && curtained()) drape(swap, S.round + 1);
     else if (opt.cascade) cascade(swap, stripFor(stageName));
     else show(stageName, true);
   }
@@ -907,7 +910,6 @@
     S.round = next;
     go('intro', { cascade: true });
   }
-  const THEME_TO_GAME = 2000; // how long the theme's name stays before it turns into the game's name
   /* Theme pick: after each game the leading team chooses the next game from the themes. */
   function startTheme() {
     if (S.stage === 'theme' && S.th && S.th.pick < 0) return; // a double tap must not draw another captain
@@ -924,15 +926,24 @@
     const next = S.rounds.length;
     S.themesUsed.push(i); S.th.pick = i; S.th.by = who;
     S.games[next] = S.themeGames[i] || S.themes[i]; S.pickedFor = next;
-    commit(); show('theme', true);
-    sounds.softBell();
-    autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'theme') startRound(); }, THEME_TO_GAME + 4200);
+    commit(); show('theme', false);
+    sounds.softBell(); setTimeout(() => sounds.medium(), 150);
+    playPicked();
   }
-  // The pick was a mistake: the doors open again and the theme is free.
+  // The picked door lights up for a moment, then its symbol grows into the game's screen.
+  function playPicked() {
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'theme') startRound(); }, 1300);
+  }
+  const justPicked = () => !!(current && current.dataset.s === 'theme' && S.th && S.th.pick >= 0 && S.pickedFor === S.round);
+  // The pick was a mistake: until the game has started, the doors can open again and the theme is free.
   function themeAgain() {
     const next = S.rounds.length;
-    if (S.stage !== 'theme' || !S.th || S.th.pick < 0 || S.codes) return;
+    const waiting = S.stage === 'intro' || (S[S.stage] && S[S.stage].phase === 'intro');
+    if (!S.th || S.th.pick < 0 || S.codes || S.pickedFor !== next || !(S.stage === 'theme' || waiting)) return;
     clearTimeout(autoTimer);
+    if (curtain) curtain.hurry();
+    S.stage = 'theme'; S.round = next - 1; S.quiz = S.emoji = S.turns = S.clock = S.math = S.tiles = null;
     S.themesUsed = S.themesUsed.filter((i) => i !== S.th.pick);
     S.th.pick = -1; delete S.th.by; S.pickedFor = next - 1;
     commit(); show('theme', true); sounds.softBell();
@@ -976,6 +987,7 @@
     if (name !== 'emoji' && name !== 'quiz') stopAudio();
     if (champAudio && (name !== 'podium' || S.podium < S.teams.length)) { stopChampions(); commit(); }
     clearDrawTimers();
+    if (flying) flying();
     if (name === S.stage) syncParty();
     if (name !== 'podium') confetti.stop();
     const sec = el('section', { class: 'screen', 'data-s': name });
@@ -1035,17 +1047,45 @@
   const symImg = (t) => el('img', { src: symbolImg(t.symbol, t.color), alt: '' });
   const glow = (color, x, y, s, o) => el('div', { class: 'glow', style: px(x - s / 2, y - s / 2, s, s) + `--g:${color};opacity:${o == null ? .5 : o}` });
   let curtain = null; // while the curtain moves: { hurry }
-  // round: the number shown on the closed curtain, 0 for none (the theme pick has just announced the game). then: once the stage is in view.
+  // round: the number shown on the closed curtain. then: called once the stage is in view.
   function drape(swap, round, then) {
     const after = then || (() => {});
     if (cascading) { swap(); after(); return; }
-    const label = el('div', { class: 'clabel' }, beam(410, 1100, 1000), round ? tx(STR.roundN(round), 'iv c big', 96, 282, 1728, 296, 260) : '');
+    const label = el('div', { class: 'clabel' }, beam(410, 1100, 1000), tx(STR.roundN(round), 'iv c big', 96, 282, 1728, 296, 260));
     const old = current && current.querySelector('.cframe'), hung = old && (current.dataset.s === 'theme' ? 'narrow' : 'open');
     cascading = true;
-    curtain = CURTAIN.run({ box: cas, label, hold: round ? 0 : 800, narrow: S.stage === 'theme', from: hung, swap: () => { swap(); if (hung) old.remove(); }, done: () => { cascading = false; curtain = null; after(); },
-      sound: (at) => { if (at === 'closed') sounds.drumroll(round ? 1.7 : .8); else { sounds.whoosh(); if (at === 'open') setTimeout(() => sounds.horn(), 350); } } });
+    curtain = CURTAIN.run({ box: cas, label, narrow: S.stage === 'theme', from: hung, swap: () => { swap(); if (hung) old.remove(); }, done: () => { cascading = false; curtain = null; after(); },
+      sound: (at) => { if (at === 'closed') sounds.drumroll(1.7); else { sounds.whoosh(); if (at === 'open') setTimeout(() => sounds.horn(), 350); } } });
     if (curtain) { if (hung) old.style.visibility = 'hidden'; } // the moving curtain takes over from the hanging one
     else { cascading = false; cascade(() => { swap(); setTimeout(after, 1500); }); }
+  }
+  /* The picked theme's symbol flies out of its door and becomes the big symbol of the game's screen; then the name rises. */
+  let flying = null, growing = false; // flying: takes the symbol out of the air
+  const boxOf = (img) => { // the picture itself, without the empty space around it, in stage pixels
+    const k = 1920 / screens.getBoundingClientRect().width, o = screens.getBoundingClientRect(), r = img.getBoundingClientRect(), f = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight), w = img.naturalWidth * f, h = img.naturalHeight * f;
+    return { x: (r.left + r.width / 2 - o.left) * k, y: (r.top + r.height / 2 - o.top) * k, w: w * k, h: h * k };
+  };
+  function grow(swap) {
+    const img = current.querySelector('.door.chosen img');
+    if (!img || !img.naturalWidth) { swap(); return; }
+    const a = boxOf(img), doors = current;
+    growing = true; swap(); growing = false;
+    doors.classList.add('on', 'left'); // its curtain stays until the new one has faded in over it
+    const to = current.querySelector('.gsym img');
+    if (!to) return;
+    img.style.visibility = 'hidden'; current.classList.add('grown');
+    const land = () => { if (flying !== land) return; flying = null; fly.remove(); to.style.visibility = ''; }, fly = el('img', { class: 'fly', src: to.src, alt: '' });
+    flying = land; to.style.visibility = 'hidden';
+    const start = () => {
+      if (flying !== land) return;
+      const b = boxOf(to);
+      fly.style.cssText = px(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h); cas.append(fly);
+      const move = (x, y, k) => `translate(${x - b.x}px, ${y - b.y}px) scale(${k})`, k0 = a.h / b.h;
+      fly.animate([{ transform: move(a.x, a.y, k0) }, { transform: move(a.x, a.y - 24, k0 * 1.12), offset: .2, easing: 'cubic-bezier(.5, 0, .2, 1)' }, { transform: move(b.x, b.y, 1.05), offset: .82, easing: 'ease-out' }, { transform: 'none' }], { duration: 1150, fill: 'both' });
+      setTimeout(land, 1150);
+    };
+    to.decode().then(start, land);
+    sounds.whoosh(); setTimeout(() => sounds.horn(), 850);
   }
   const beam = (x, w, h) => el('div', { class: 'beam', style: px(x, 0, w, h || 960) });
   const pool = (x, y, w, h) => el('div', { class: 'pool', style: px(x - w / 2, y - h / 2, w, h) });
@@ -1099,7 +1139,7 @@
     const cur = curtained();
     sec.append(beam(70, 900), beam(950, 900), beam(410, 1100), pool(960, 940, 1240, 150), glow('#D9A441', 960, 540, 1100, .38),
       src ? el('div', { class: 'gsym', style: wide ? 'top:290px;height:500px' : 'top:160px;height:760px' }, el('img', { src: gamePic(src), alt: '' })) : '',
-      tx(STR.roundOf(S.round + 1, S.games.length), 'sn c', 200, cur ? 88 : 62, 1520, 48, 34), fitW(tx(name, 'iv c big rise', cur ? 168 : 96, 380, cur ? 1584 : 1728, 320, 290)), caption ? fitW(tx(caption, 'sn c', cur ? 192 : 96, 960, cur ? 1536 : 1728, 48, 34)) : '', cur ? CURTAIN.frame() : '');
+      tx(STR.roundOf(S.round + 1, S.games.length), 'sn c', 200, cur ? 88 : 62, 1520, 48, 34), fitW(tx(name, 'iv c big rise', cur ? 168 : 96, 380, cur ? 1584 : 1728, 320, 290)), caption ? fitW(tx(caption, 'sn c', cur ? 192 : 96, 960, cur ? 1536 : 1728, 48, 34)) : '', cur ? CURTAIN.frame(false, growing) : '');
   }
   /* Results: symbols hang at different heights, the winner highest and in the light */
   function results(sec, scores, o, animate) {
@@ -1383,39 +1423,15 @@
   renderers.theme = (sec, animate) => {
     an(sec, animate);
     const th = S.th || { pick: -1 }, lead = leaders().map((i) => S.teams[i]).filter(Boolean)[0], art = (i) => symbolFor(S.themeGames[i] || S.themes[i]);
-    const pic = (i, cls) => (art(i) ? el('img', { src: th.pick >= 0 ? gamePic(art(i)) : THUMBS[art(i)] || art(i), alt: '', class: cls || '' }) : el('b', {}, String(i + 1)));
-    if (th.pick >= 0) {
-      sec.dataset.bg = 'stage';
-      const who = th.by === 'host' ? null : S.teams[th.by], ghosts = S.themes.map((n, i) => i).filter((i) => i !== th.pick && !S.themesUsed.includes(i)).slice(0, 2);
-      const theme = S.themes[th.pick], game = S.themeGames[th.pick] || theme, src = art(th.pick);
-      const line = (text) => tx(text, 'sn c rise', 0, 70, 1920, 50, 36), name = (text, cls) => fitW(tx(text, cls + ' c rise', 192, 112, 1536, 176, 150));
-      sec.classList.add('tpick');
-      sec.append(glow('#D9A441', 960, 600, 1200, .5),
-        ...ghosts.map((i, k) => el('div', { class: 'ghost', style: `left:${k ? 1590 : 330}px;top:520px` }, pic(i))),
-        el('div', { class: 'door big', style: px(660, 330, 600, 610) }, el('div', { class: 'din' }, el('div', { class: 'glow' }), pic(th.pick, 'live'), src ? el('img', { src: gamePic(src), alt: '', class: 'shade' }) : ''), el('div', { class: 'shelf' }), el('i', { class: 'bulb on', style: 'left:300px;top:-14px' }, el('b'), el('u'))));
-      // First the theme, with its symbol still in the dark. Then the light goes on and the theme's name turns into the game's.
-      const reveal = () => { sec.classList.add('lit'); sec.append(line(game === theme ? STR.themePicked : STR.theGame), name(game, 'fo')); };
-      if (!animate) reveal();
-      else {
-        const first = [line(STR.themePicked), name(theme, 'iv')];
-        sec.append(...first);
-        setTimeout(() => {
-          if (!sec.isConnected || S.stage !== 'theme' || S.th.pick < 0) return;
-          first.forEach((x) => x.classList.add('gone'));
-          reveal(); sounds.whoosh(); setTimeout(() => sounds.medium(), 180);
-        }, THEME_TO_GAME);
-      }
-      if (who) sec.append(el('div', { class: 'who low' }, symImg(who), el('span', {}, STR.themeBy(who.name))));
-      sec.append(CURTAIN.frame(true));
-      return;
-    }
+    const pic = (i, cls) => (art(i) ? el('img', { src: gamePic(art(i)), alt: '', class: cls || '' }) : el('b', {}, String(i + 1)));
     sec.dataset.bg = 'wall';
+    if (th.pick >= 0) sec.classList.add('tpick');
     const n = S.themes.length, cols = n > 6 ? 4 : n > 4 ? 3 : 2, w = cols === 4 ? 372 : 408, x0 = (1920 - (cols * w + (cols - 1) * 32)) / 2;
     sec.append(CURTAIN.frame(true), fitW(tx(STR.themeTitle, 'iv', 168, 92, 1000, 105, 88)));
     if (lead) sec.append(el('div', { class: 'who', style: `--tc:${teamColor(lead)}` }, el('div', { class: 'whos' }, el('div', { class: 'glow' }), symImg(lead)), el('div', {}, fitW(el('span', { style: 'font-size:36px' }, lead.name)), el('em', {}, STR.themeChoosing))));
     S.themes.forEach((name, i) => {
-      const used = S.themesUsed.includes(i);
-      sec.append(el('div', { class: 'door' + (used ? ' used' : ''), style: px(x0 + (i % cols) * (w + 32), 260 + Math.floor(i / cols) * 384, w, 352) + `animation-delay:${i * 70}ms` },
+      const chosen = i === th.pick, used = !chosen && S.themesUsed.includes(i);
+      sec.append(el('div', { class: 'door' + (used ? ' used' : '') + (chosen ? ' chosen' : ''), style: px(x0 + (i % cols) * (w + 32), 260 + Math.floor(i / cols) * 384, w, 352) + `animation-delay:${i * 70}ms` },
         el('div', { class: 'din' }, used ? '' : el('div', { class: 'glow' }), pic(i)), el('div', { class: 'shelf' }, fitH(el('span', { style: 'font-size:30px' }, name), 72, 20)), used ? '' : el('i', { class: 'bulb on', style: `left:${w / 2}px;top:-14px` }, el('b'), el('u'))));
     });
   };
@@ -2302,6 +2318,7 @@
   setLite();
   show(resumeStage, false);
   if (resumeStage === 'entrance') armEntrance();
+  if (resumeStage === 'theme' && S.th && S.th.pick >= 0) playPicked();
 
   // Test hook for the headless checks.
   if (S.codes) setTimeout(renderCodes, 300);

@@ -233,6 +233,8 @@
   const tunes = () => (S.rounds.length || S.round >= 0 || S.inTest ? null : [S.partyOff ? 'Play the music' : 'Stop the music', () => cmd('partyMusic', { on: S.partyOff ? 1 : 0 })]);
   /* A screen of the running night: one gold button on top, the quiet ones below it.
      quiet = rows of [label, action]; tick() is called five times a second. */
+  // A picked game that has not started yet can still be swapped for another theme.
+  const repick = () => S && !S.codes && S.th && S.th.pick >= 0 && S.round > 0 && S.pickedFor === S.round && S.rounds.length === S.round && (S.stage === 'intro' || !!(S[S.stage] && S[S.stage].phase === 'intro'));
   function live({ head, title, sub, body = [], quiet = [], red, primary, note, next, light, tick, wide }) {
     headText = head; paintHead(); document.body.classList.remove('editing');
     const v = el('div', { class: 'view' + (wide ? ' wide' : '') });
@@ -243,6 +245,7 @@
     const a = el('div', { class: 'actions' });
     if (note) a.append(el('p', { class: 'note' }, note));
     if (next) a.append(next);
+    if (repick()) quiet = quiet.concat([[['Choose another theme', sure('Go back to the themes and pick another one?', () => cmd('themeAgain'))]]]);
     if (primary) a.append(el('button', { class: 'btn foil', disabled: primary[2] ? 'disabled' : null, onclick: primary[1] }, primary[0]));
     if (red) a.append(btn(red[0], red[1], 'red'));
     quiet.filter((r) => r && r.length).forEach((r) => a.append(el('div', { class: 'pair' }, ...r.filter(Boolean).map(([l, f]) => btn(l, f, 'quiet')))));
@@ -379,8 +382,7 @@
   function themeScreen() {
     const th = S.th, name = (S.leaders || []).map((i) => S.teams[i] && S.teams[i].name).filter(Boolean)[0] || 'The leader', head = ['Next theme', S.inTest ? 'Test' : `Round ${S.rounds.length + 1} of ${S.games.length}`], exit = S.inTest && ['Exit the test', endTest];
     const game = (i) => (S.themeGames || [])[i] || S.themes[i];
-    if (th.pick >= 0) return live({ head, title: S.themes[th.pick], sub: `${th.by === 'host' ? 'You chose it' : `${S.teams[th.by] ? S.teams[th.by].name : 'They'} chose it`}. The game is ${game(th.pick)}.`, body: [el('div', { class: 'door' }, hero(symbolFor(game(th.pick))))],
-      note: 'The game starts by itself in a few seconds', quiet: [[['Choose again', () => cmd('themeAgain')], exit].filter(Boolean)], primary: ['Start now', () => cmd('startRound')] });
+    if (th.pick >= 0) return live({ head, title: S.themes[th.pick], sub: `The game is ${game(th.pick)}.`, body: [el('div', { class: 'door' }, hero(symbolFor(game(th.pick))))] });
     if (th.closed) return live({ head, title: `${name} picks next`, sub: 'The curtain is opening on the themes.', body: [allSyms()] });
     return live({ head, title: `${name} is choosing`, sub: 'Or tap a theme to pick for them.',
       body: [el('div', { class: 'themes' }, ...S.themes.map((n, i) => { const used = S.themesUsed.includes(i), src = symbolFor(game(i)); return el('button', { class: used ? 'used' : '', disabled: used ? 'disabled' : null, onclick: sure(`Pick "${n}" for ${name}?`, () => cmd('pickTheme', { i })) }, src ? el('img', { src: PH.thumb(src), alt: '' }) : null, el('span', {}, n)); }))],

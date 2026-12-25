@@ -26,19 +26,27 @@
   const valance = () => { const i = load('valance'); i.className = 'valance'; i.alt = ''; return i; };
 
   // The open curtain that stays around the game's name and around the themes.
-  function frame(narrow) {
-    const open = narrow ? NARROW : OPEN;
+  // grow = it starts as wide open as around the themes and moves in.
+  function frame(narrow, grow) {
+    let open = narrow || grow ? NARROW : OPEN;
     const box = document.createElement('div'); box.className = 'cframe';
     const c = canvas(320, H, 'cside'), mirror = canvas(320, H, 'cside right');
     const draw = () => { if (!ready(cloth) || !ready(tie)) return; for (const x of [c, mirror]) { const g = x.getContext('2d'); g.clearRect(0, 0, 320, H); half(g, open, 1); } };
     draw();
     if (!ready(cloth) || !ready(tie)) { cloth.addEventListener('load', draw); tie.addEventListener('load', draw); }
+    if (grow) {
+      const t0 = performance.now(), move = () => {
+        const k = ease((performance.now() - t0) / 1100); open = { top: mix(NARROW.top, OPEN.top, k), mid: mix(NARROW.mid, OPEN.mid, k), bot: mix(NARROW.bot, OPEN.bot, k) };
+        draw(); if (k < 1) requestAnimationFrame(move);
+      };
+      requestAnimationFrame(move);
+    }
     box.append(c, mirror, valance());
     return box;
   }
 
   const CLOSE = 1050, HOLD = 1700, PULL = 1350;
-  /* Closes, calls swap() behind the cloth, shows the label, opens. o: { box, label, hold, narrow, from, swap, sound(name), done }; hold = how long it stays closed,
+  /* Closes, calls swap() behind the cloth, shows the label, opens. o: { box, label, narrow, from, swap, sound(name), done };
      narrow = it opens further, from = it already hangs at the sides ('open' or 'narrow').
      Returns { hurry } to open at once, or null when the pictures have not arrived. */
   function run(o) {
@@ -48,7 +56,7 @@
     ctx.scale(.5, .5);
     if (!o.from) top.classList.add('in');
     o.box.replaceChildren(c, o.label, top);
-    let openAt = CLOSE + (o.hold || HOLD), swapped = false, shown = false, opening = false, over = false;
+    let openAt = CLOSE + HOLD, swapped = false, shown = false, opening = false, over = false;
     const start = performance.now();
     const paint = (w, tied) => {
       ctx.clearRect(0, 0, 1920, H);

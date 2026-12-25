@@ -11,17 +11,17 @@
   const num = (str, cls) => { const n = el('div', { class: 'num iv ' + (cls || '') }); digits(n, str); return n; };
   const clock = (ms, up) => { const s = up ? Math.floor(ms / 1000) : Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   /* Pictures are fetched ahead and kept in memory, so no screen waits for the network. pic(url) gives the kept copy,
-     thumb(url) the small version of a game symbol, which comes with the page (thumbs.js). */
+     thumb(url) the same for a game symbol: until the full picture is here, the small one that comes with the page (thumbs.js). */
   const kept = {}, asked = new Set();
   const phoneFile = (src) => String(src || '').replace('fish-ring.webp', 'fish-ring-s.webp');
   const pic = (src) => kept[phoneFile(src)] || phoneFile(src);
-  const thumb = (src) => THUMBS[src] || pic(src);
+  const thumb = (src) => kept[src] || THUMBS[src] || pic(src);
   async function keep(list) {
     const todo = [...new Set(list.map(phoneFile))].filter((f) => f && !asked.has(f));
     todo.forEach((f) => asked.add(f));
     const next = async () => {
       const f = todo.shift(); if (!f) return;
-      try { const r = await fetch(f); if (!r.ok) throw 0; kept[f] = URL.createObjectURL(await r.blob()); } catch (e) { asked.delete(f); } // tried again with the next state
+      try { const r = await fetch(f); if (!r.ok) throw 0; const im = new Image(); im.src = URL.createObjectURL(await r.blob()); await im.decode(); kept[f] = im.src; if (THUMBS[f]) document.querySelectorAll('img').forEach((i) => { if (i.src === THUMBS[f]) i.src = im.src; }); } catch (e) { asked.delete(f); } // tried again with the next state
       return next();
     };
     await Promise.all([next(), next(), next()]);
@@ -36,7 +36,7 @@
   }
   const sym = (t, cls) => el('img', { class: 'sym ' + (cls || ''), src: pic(XG.symbolImg(t.symbol, t.color)), alt: '' });
   // One picture in warm light. color = the light behind it.
-  const hero = (src, color, cls) => el('div', { class: 'hero ' + (cls || ''), style: `--g:${color || '#D9A441'}` }, src ? el('img', { src: kept[phoneFile(src)] || THUMBS[src] || pic(src), alt: '' }) : null); // a big symbol that is still on its way: the small one
+  const hero = (src, color, cls) => el('div', { class: 'hero ' + (cls || ''), style: `--g:${color || '#D9A441'}` }, src ? el('img', { src: thumb(src), alt: '' }) : null);
   const row = (t, right, o = {}) => el('div', { class: 'row' + (o.win ? ' win' : '') + (o.off ? ' off' : '') }, sym(t), el('div', { class: 'rt' }, el('b', {}, t.name), o.sub ? el('span', {}, o.sub) : null), right == null ? null : right.nodeType ? right : el('div', { class: o.word ? 'rw' + (o.on ? ' gold' : '') : 'rn' }, right));
   const places = (scores) => scores.map((v) => 1 + scores.filter((x) => x > v).length);
   // Teams from first to last. The winner's row is gold.
