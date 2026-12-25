@@ -81,8 +81,18 @@
   /* Photos and songs that ship with the app as files never depend on this browser's storage. */
   const BAKED = Object.assign({ photos: {}, songs: {}, music: {} }, window.BAKED);
   const songFile = (x) => (x && !x.muted && BAKED.music[x.title]) || null;
-  const bakedUrls = {}; // fetched ahead of time, so a song starts instantly on the night
-  setTimeout(() => [{ file: BAKED.opening }, ...BAKED.champions, ...Object.values(BAKED.music)].forEach((b) => fetch(b.file).then((r) => (r.ok ? r.blob() : null)).then((bl) => { if (bl) bakedUrls[b.file] = URL.createObjectURL(bl); }).catch(() => {})), 2000);
+  /* Fetched ahead of time. The game symbols go first; then the songs, one at a time, so 45 MB of music never holds up a picture or a phone. */
+  const bakedUrls = {}, gamePics = {};
+  const fetchUrl = async (file) => { const r = await fetch(file); if (!r.ok) throw new Error(file); return URL.createObjectURL(await r.blob()); };
+  (async () => {
+    await Promise.all(Object.keys(THUMBS).map(async (file) => {
+      try { const im = new Image(); im.src = await fetchUrl(file); await im.decode(); gamePics[file] = im; } catch (e) { /* the small one is shown */ }
+    }));
+    for (const b of [{ file: BAKED.opening }, ...BAKED.champions, ...Object.values(BAKED.music)]) {
+      if (!bakedUrls[b.file]) try { bakedUrls[b.file] = await fetchUrl(b.file); } catch (e) { /* it plays from the network */ }
+    }
+  })();
+  const gamePic = (file) => (gamePics[file] ? gamePics[file].src : THUMBS[file] || file);
   const bakedPhotoIds = new Set(Object.values(BAKED.photos));
   const qHash = (q) => hashStr0(String(q.q || '').replace(/\s+/g, ' ').trim().toLowerCase());
   const photoFile = (id) => 'assets/q-' + id + '.jpg';
@@ -1088,7 +1098,7 @@
     const src = symbolFor(name), wide = /skaicok/.test(src);
     const cur = curtained();
     sec.append(beam(70, 900), beam(950, 900), beam(410, 1100), pool(960, 940, 1240, 150), glow('#D9A441', 960, 540, 1100, .38),
-      src ? el('div', { class: 'gsym', style: wide ? 'top:290px;height:500px' : 'top:160px;height:760px' }, el('img', { src, alt: '' })) : '',
+      src ? el('div', { class: 'gsym', style: wide ? 'top:290px;height:500px' : 'top:160px;height:760px' }, el('img', { src: gamePic(src), alt: '' })) : '',
       tx(STR.roundOf(S.round + 1, S.games.length), 'sn c', 200, cur ? 88 : 62, 1520, 48, 34), fitW(tx(name, 'iv c big rise', cur ? 168 : 96, 380, cur ? 1584 : 1728, 320, 290)), caption ? fitW(tx(caption, 'sn c', cur ? 192 : 96, 960, cur ? 1536 : 1728, 48, 34)) : '', cur ? CURTAIN.frame() : '');
   }
   /* Results: symbols hang at different heights, the winner highest and in the light */
@@ -1373,7 +1383,7 @@
   renderers.theme = (sec, animate) => {
     an(sec, animate);
     const th = S.th || { pick: -1 }, lead = leaders().map((i) => S.teams[i]).filter(Boolean)[0], art = (i) => symbolFor(S.themeGames[i] || S.themes[i]);
-    const pic = (i, cls) => (art(i) ? el('img', { src: art(i), alt: '', class: cls || '' }) : el('b', {}, String(i + 1)));
+    const pic = (i, cls) => (art(i) ? el('img', { src: th.pick >= 0 ? gamePic(art(i)) : THUMBS[art(i)] || art(i), alt: '', class: cls || '' }) : el('b', {}, String(i + 1)));
     if (th.pick >= 0) {
       sec.dataset.bg = 'stage';
       const who = th.by === 'host' ? null : S.teams[th.by], ghosts = S.themes.map((n, i) => i).filter((i) => i !== th.pick && !S.themesUsed.includes(i)).slice(0, 2);
@@ -1382,7 +1392,7 @@
       sec.classList.add('tpick');
       sec.append(glow('#D9A441', 960, 600, 1200, .5),
         ...ghosts.map((i, k) => el('div', { class: 'ghost', style: `left:${k ? 1590 : 330}px;top:520px` }, pic(i))),
-        el('div', { class: 'door big', style: px(660, 330, 600, 610) }, el('div', { class: 'din' }, el('div', { class: 'glow' }), pic(th.pick, 'live'), src ? el('img', { src, alt: '', class: 'shade' }) : ''), el('div', { class: 'shelf' }), el('i', { class: 'bulb on', style: 'left:300px;top:-14px' }, el('b'), el('u'))));
+        el('div', { class: 'door big', style: px(660, 330, 600, 610) }, el('div', { class: 'din' }, el('div', { class: 'glow' }), pic(th.pick, 'live'), src ? el('img', { src: gamePic(src), alt: '', class: 'shade' }) : ''), el('div', { class: 'shelf' }), el('i', { class: 'bulb on', style: 'left:300px;top:-14px' }, el('b'), el('u'))));
       // First the theme, with its symbol still in the dark. Then the light goes on and the theme's name turns into the game's.
       const reveal = () => { sec.classList.add('lit'); sec.append(line(game === theme ? STR.themePicked : STR.theGame), name(game, 'fo')); };
       if (!animate) reveal();

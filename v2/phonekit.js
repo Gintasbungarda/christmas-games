@@ -11,12 +11,11 @@
   const num = (str, cls) => { const n = el('div', { class: 'num iv ' + (cls || '') }); digits(n, str); return n; };
   const clock = (ms, up) => { const s = up ? Math.floor(ms / 1000) : Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   /* Pictures are fetched ahead and kept in memory, so no screen waits for the network. pic(url) gives the kept copy,
-     thumb(url) the small version of a game symbol (300 px, about 15 KB). */
+     thumb(url) the small version of a game symbol, which comes with the page (thumbs.js). */
   const kept = {}, asked = new Set();
   const phoneFile = (src) => String(src || '').replace('fish-ring.webp', 'fish-ring-s.webp');
   const pic = (src) => kept[phoneFile(src)] || phoneFile(src);
-  const thumbFile = (src) => String(src || '').replace('/art/g-', '/art/s-');
-  const thumb = (src) => pic(thumbFile(src));
+  const thumb = (src) => THUMBS[src] || pic(src);
   async function keep(list) {
     const todo = [...new Set(list.map(phoneFile))].filter((f) => f && !asked.has(f));
     todo.forEach((f) => asked.add(f));
@@ -27,17 +26,17 @@
     };
     await Promise.all([next(), next(), next()]);
   }
-  // Called with every state from the TV: small theme pictures first, then the teams, then the big game symbols.
+  // Called with every state from the TV: the teams first, then the big game symbols.
   let loading = false;
   async function keepPictures(S) {
     if (loading || !S) return; loading = true;
     const games = Object.values(CONFIG.gameSymbols || {});
-    await keep(games.map(thumbFile)); await keep((S.teams || []).map((t) => XG.symbolImg(t.symbol, t.color))); await keep(games);
+    await keep((S.teams || []).map((t) => XG.symbolImg(t.symbol, t.color))); await keep(games);
     loading = false;
   }
   const sym = (t, cls) => el('img', { class: 'sym ' + (cls || ''), src: pic(XG.symbolImg(t.symbol, t.color)), alt: '' });
   // One picture in warm light. color = the light behind it.
-  const hero = (src, color, cls) => el('div', { class: 'hero ' + (cls || ''), style: `--g:${color || '#D9A441'}` }, src ? el('img', { src: pic(src), alt: '' }) : null);
+  const hero = (src, color, cls) => el('div', { class: 'hero ' + (cls || ''), style: `--g:${color || '#D9A441'}` }, src ? el('img', { src: kept[phoneFile(src)] || THUMBS[src] || pic(src), alt: '' }) : null); // a big symbol that is still on its way: the small one
   const row = (t, right, o = {}) => el('div', { class: 'row' + (o.win ? ' win' : '') + (o.off ? ' off' : '') }, sym(t), el('div', { class: 'rt' }, el('b', {}, t.name), o.sub ? el('span', {}, o.sub) : null), right == null ? null : right.nodeType ? right : el('div', { class: o.word ? 'rw' + (o.on ? ' gold' : '') : 'rn' }, right));
   const places = (scores) => scores.map((v) => 1 + scores.filter((x) => x > v).length);
   // Teams from first to last. The winner's row is gold.
