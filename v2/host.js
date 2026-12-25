@@ -328,7 +328,7 @@
         tick: (v) => { const t = Math.ceil(remaining() / 1000); digits(v.querySelector('#tk'), [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map((x) => String(x).padStart(2, '0')).join(':')); },
         quiet: [[['Change the time', open('kickoff')]]], primary: ['Start now', sure('Skip the countdown and start the games now?', () => cmd('startGames'))] });
     }
-    if (st === 'gameon') return live({ head: ['Games are open', ''], title: 'Here we go!', sub: 'The title is on the TV. The players come next by themselves.', body: [allSyms()], quiet: [[tunes()]].filter((r) => r[0]), primary: ['Show the players', () => cmd('showRoster')] });
+    if (st === 'gameon') return live({ head: ['Games are open', ''], title: 'Here we go!', sub: 'The title stays on the TV until you continue.', body: [allSyms()], quiet: [[tunes()]].filter((r) => r[0]), primary: ['Continue', () => cmd('showRoster')] });
     if (st === 'roster') {
       const n = S.players.length, each = (k) => (n % k ? `${Math.floor(n / k)} or ${Math.ceil(n / k)} each` : `${n / k} each`);
       return live({ head: [`${n} players`, 'Names are on the TV'], title: 'How many teams?', sub: 'The draw splits the players evenly.',

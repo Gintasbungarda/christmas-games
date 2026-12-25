@@ -760,7 +760,6 @@
     if (!partyVol()) syncParty(); // the first game: the music fades out under the falling tiles
     if (opt.cascade) (curtained() ? drape : cascade)(() => show(S.stage, true), stripFor(stageName)); // S.stage: the host may have moved on while the tiles were falling
     else show(stageName, true);
-    if (stageName === 'gameon') autoTimer = setTimeout(function r() { if (S.codes) { autoTimer = setTimeout(r, 1000); return; } if (S.stage === 'gameon') go('roster'); }, 7000);
   }
   // From the second game on, games are announced by the curtain instead of the falling tiles (and in every test of a single game).
   const curtained = () => S.round >= 1 || (!!S.testBackup && S.round === 0);
