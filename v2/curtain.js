@@ -2,7 +2,8 @@
 (() => {
   const H = 1080, CLOTH = 1030, HALF = 980, PIC = 1040, MEET = 960, TIE = 640, HEM = 1016, STEP = 4;
   // HALF: the cloth in the picture; its last pixels (up to PIC) are the shadow. MEET: the middle of the screen.
-  const OPEN = { top: 280, mid: 92, bot: 140 }; // how far the open curtain reaches at the top, at the tie and at the hem
+  // How far the open curtain reaches at the top, at the tie and at the hem. NARROW leaves more room, for the themes.
+  const OPEN = { top: 280, mid: 92, bot: 140 }, NARROW = { top: 136, mid: 58, bot: 88 }, SHUT = { top: 0, mid: 0, bot: 0 };
   const load = (name) => { const i = new Image(); i.src = `v2/art/${name}.webp`; return i; };
   const cloth = load('curtain'), tie = load('tie');
   const ready = (i) => i.complete && i.naturalWidth > 0;
@@ -24,11 +25,12 @@
   const canvas = (w, h, cls) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.className = cls; return c; };
   const valance = () => { const i = load('valance'); i.className = 'valance'; i.alt = ''; return i; };
 
-  // The open curtain that stays around the game's name.
-  function frame() {
+  // The open curtain that stays around the game's name and around the themes.
+  function frame(narrow) {
+    const open = narrow ? NARROW : OPEN;
     const box = document.createElement('div'); box.className = 'cframe';
     const c = canvas(320, H, 'cside'), mirror = canvas(320, H, 'cside right');
-    const draw = () => { if (!ready(cloth) || !ready(tie)) return; for (const x of [c, mirror]) { const g = x.getContext('2d'); g.clearRect(0, 0, 320, H); half(g, OPEN, 1); } };
+    const draw = () => { if (!ready(cloth) || !ready(tie)) return; for (const x of [c, mirror]) { const g = x.getContext('2d'); g.clearRect(0, 0, 320, H); half(g, open, 1); } };
     draw();
     if (!ready(cloth) || !ready(tie)) { cloth.addEventListener('load', draw); tie.addEventListener('load', draw); }
     box.append(c, mirror, valance());
@@ -36,13 +38,15 @@
   }
 
   const CLOSE = 1050, HOLD = 1700, PULL = 1350;
-  /* Closes, calls swap() behind the cloth, shows the label, opens. o: { box, label, hold, swap, sound(name), done }; hold = how long it stays closed.
+  /* Closes, calls swap() behind the cloth, shows the label, opens. o: { box, label, hold, narrow, from, swap, sound(name), done }; hold = how long it stays closed,
+     narrow = it opens further, from = it already hangs at the sides ('open' or 'narrow').
      Returns { hurry } to open at once, or null when the pictures have not arrived. */
   function run(o) {
     if (!ready(cloth)) return null;
+    const open = o.narrow ? NARROW : OPEN, from = { open: OPEN, narrow: NARROW }[o.from] || SHUT;
     const c = canvas(960, 540, 'cmove'), ctx = c.getContext('2d'), top = valance();
     ctx.scale(.5, .5);
-    top.classList.add('in');
+    if (!o.from) top.classList.add('in');
     o.box.replaceChildren(c, o.label, top);
     let openAt = CLOSE + (o.hold || HOLD), swapped = false, shown = false, opening = false, over = false;
     const start = performance.now();
@@ -54,14 +58,14 @@
     function step() {
       if (over) return;
       const t = performance.now() - start;
-      if (t < CLOSE) { const a = MEET * ease(t / (CLOSE - 120)), b = MEET * ease((t - 120) / (CLOSE - 120)); paint({ top: a, mid: mix(a, b, .6), bot: b }, 0); return; }
+      if (t < CLOSE) { const a = ease(t / (CLOSE - 120)), b = ease((t - 120) / (CLOSE - 120)); paint({ top: mix(from.top, MEET, a), mid: mix(from.mid, MEET, mix(a, b, .6)), bot: mix(from.bot, MEET, b) }, o.from ? cut(1 - t / 220) : 0); return; }
       if (!shown) { shown = true; paint({ top: MEET, mid: MEET, bot: MEET }, 0); o.label.classList.add('on'); o.sound('closed'); }
       if (!swapped && t > CLOSE + 150) { swapped = true; o.swap(); }
       if (!swapped || t < openAt) return;
       if (!opening) { opening = true; openAt = t; o.label.classList.remove('on'); o.sound('open'); }
       const p = (t - openAt) / PULL;
       if (p >= 1) { over = true; clearInterval(beat); o.box.replaceChildren(); o.done(); return; }
-      paint({ top: mix(MEET, OPEN.top, ease(p)), mid: mix(MEET, OPEN.mid, ease(p * 1.2)), bot: mix(MEET, OPEN.bot, ease((p - .1) / .9)) }, cut((p - .75) / .2));
+      paint({ top: mix(MEET, open.top, ease(p)), mid: mix(MEET, open.mid, ease(p * 1.2)), bot: mix(MEET, open.bot, ease((p - .1) / .9)) }, cut((p - .75) / .2));
     }
     (function loop() { if (over) return; step(); requestAnimationFrame(loop); })();
     const beat = setInterval(step, 120); // a tab in the background gets no frames

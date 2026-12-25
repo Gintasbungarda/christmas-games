@@ -204,7 +204,7 @@ body { font-family: var(--sans); color: var(--light); -webkit-font-smoothing: an
 .din img { position: relative; max-height: 220px; max-width: 300px; height: 220px; object-fit: contain; filter: drop-shadow(0 12px 14px rgba(1, 10, 5, .55)); }
 .din b { position: relative; font: 400 170px/1 var(--serif); }
 .shelf { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-radius: 0 0 40px 40px; background: linear-gradient(180deg, #1E6A42, #0E4526); border-top: 4px solid #D9B263; display: flex; align-items: center; justify-content: center; }
-.shelf span { max-width: 376px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; font-weight: 500; line-height: 1.16; }
+.shelf span { max-width: calc(100% - 32px); text-align: center; text-wrap: balance; overflow-wrap: anywhere; font-weight: 500; line-height: 1.16; }
 .door .bulb u { top: -36px; left: -64px; width: 128px; height: 128px; }
 .door.used .din { background: linear-gradient(180deg, #020D06, #062413); }
 .door.used .din img, .door.used .din b { opacity: .5; }
@@ -224,7 +224,7 @@ body { font-family: var(--sans); color: var(--light); -webkit-font-smoothing: an
 .who { position: absolute; right: 96px; top: 62px; display: flex; align-items: center; gap: 28px; }
 .whos { position: relative; } .whos .glow { inset: -60px; --g: var(--tc); } .who img { position: relative; height: 140px; display: block; }
 .who span { display: block; font: 500 36px/48px var(--sans); width: max-content; max-width: 460px; white-space: nowrap; } .who em { font: 300 28px/40px var(--sans); color: var(--soft); }
-.who.low { left: 96px; right: auto; top: 904px; } .who.low img { height: 112px; } .who.low span { font-size: 32px; max-width: none; }
+[data-s="theme"] .who { right: 168px; top: 74px; } [data-s="theme"] .who.low { left: 168px; right: auto; top: 904px; } .who.low img { height: 112px; } .who.low span { font-size: 32px; max-width: none; }
 
 /* ---- standings: the tile race ---- */
 .lnm { position: absolute; display: flex; align-items: center; font: 500 36px/1.24 var(--sans); overflow-wrap: anywhere; }

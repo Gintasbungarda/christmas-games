@@ -670,6 +670,7 @@
       case 'startDraw': startDraw(); break;
       case 'drawAll': drawAll(); break;
       case 'testGame': testGame(m.name); break;
+      case 'testThemes': testThemes(); break;
       case 'endTest': endTest(); break;
       case 'spin': spin(); break;
       case 'nextPlayer': nextPlayer(); break;
@@ -849,11 +850,26 @@
   }
   /* Test one game on its own: borrows the state, then endTest puts everything back. */
   const TEST_KEYS = ['games', 'rounds', 'round', 'teams', 'pickedFor', 'themesUsed', 'stage', 'th', 'quiz', 'emoji', 'turns', 'clock', 'math', 'tiles', 'podium', 'draw', 'ended'];
-  function testGame(name) {
-    if (!name || S.codes) return;
+  function borrowNight() {
     if (!S.testBackup) { const b = {}; TEST_KEYS.forEach((k) => { b[k] = JSON.parse(JSON.stringify(S[k] === undefined ? null : S[k])); }); S.testBackup = b; }
     if (!S.teams.length || S.teams.some((x) => !x.ready)) { S.teams = makeTeams(S.teamCount); S.teams.forEach((x, i) => { x.ready = true; x.members = shuffle(S.players).filter((p, k) => k % S.teams.length === i); }); }
-    S.games = [name]; S.ended = false; S.rounds = []; S.round = -1; S.pickedFor = -1; S.themesUsed = []; S.th = null; S.quiz = null; S.emoji = null; S.turns = null; S.clock = null; S.math = null; S.tiles = null;
+    clearTimeout(autoTimer);
+    S.ended = false; S.rounds = []; S.round = -1; S.pickedFor = -1; S.themesUsed = []; S.th = null; S.quiz = null; S.emoji = null; S.turns = null; S.clock = null; S.math = null; S.tiles = null;
+  }
+  function testGame(name) {
+    if (!name || S.codes) return;
+    borrowNight();
+    S.games = [name];
+    startRound();
+  }
+  // Only the theme pick: as if the quiz had just ended. A team whose phone is connected leads, so its captain can pick.
+  function testThemes() {
+    if (S.codes) return;
+    const on = connected(), lead = Math.max(0, on.findIndex(Boolean));
+    borrowNight();
+    S.games = [CONFIG.quizName].concat(S.themes.map((n, i) => S.themeGames[i] || n));
+    S.rounds = [{ game: CONFIG.quizName, scores: S.teams.map((x, i) => (i === lead ? 20 : 10)), at: now() }];
+    S.round = 0; S.pickedFor = 0;
     startRound();
   }
   function endTest() {
@@ -1014,10 +1030,12 @@
     const after = then || (() => {});
     if (cascading) { swap(); after(); return; }
     const label = el('div', { class: 'clabel' }, beam(410, 1100, 1000), round ? tx(STR.roundN(round), 'iv c big', 96, 282, 1728, 296, 260) : '');
+    const old = current && current.querySelector('.cframe'), hung = old && (current.dataset.s === 'theme' ? 'narrow' : 'open');
     cascading = true;
-    curtain = CURTAIN.run({ box: cas, label, hold: round ? 0 : 800, swap, done: () => { cascading = false; curtain = null; after(); },
+    curtain = CURTAIN.run({ box: cas, label, hold: round ? 0 : 800, narrow: S.stage === 'theme', from: hung, swap: () => { swap(); if (hung) old.remove(); }, done: () => { cascading = false; curtain = null; after(); },
       sound: (at) => { if (at === 'closed') sounds.drumroll(round ? 1.7 : .8); else { sounds.whoosh(); if (at === 'open') setTimeout(() => sounds.horn(), 350); } } });
-    if (!curtain) { cascading = false; cascade(() => { swap(); setTimeout(after, 1500); }); }
+    if (curtain) { if (hung) old.style.visibility = 'hidden'; } // the moving curtain takes over from the hanging one
+    else { cascading = false; cascade(() => { swap(); setTimeout(after, 1500); }); }
   }
   const beam = (x, w, h) => el('div', { class: 'beam', style: px(x, 0, w, h || 960) });
   const pool = (x, y, w, h) => el('div', { class: 'pool', style: px(x - w / 2, y - h / 2, w, h) });
@@ -1360,7 +1378,7 @@
       sec.dataset.bg = 'stage';
       const who = th.by === 'host' ? null : S.teams[th.by], ghosts = S.themes.map((n, i) => i).filter((i) => i !== th.pick && !S.themesUsed.includes(i)).slice(0, 2);
       const theme = S.themes[th.pick], game = S.themeGames[th.pick] || theme, src = art(th.pick);
-      const line = (text) => tx(text, 'sn c rise', 0, 70, 1920, 50, 36), name = (text, cls) => fitW(tx(text, cls + ' c rise', 96, 112, 1728, 176, 150));
+      const line = (text) => tx(text, 'sn c rise', 0, 70, 1920, 50, 36), name = (text, cls) => fitW(tx(text, cls + ' c rise', 192, 112, 1536, 176, 150));
       sec.classList.add('tpick');
       sec.append(glow('#D9A441', 960, 600, 1200, .5),
         ...ghosts.map((i, k) => el('div', { class: 'ghost', style: `left:${k ? 1590 : 330}px;top:520px` }, pic(i))),
@@ -1378,16 +1396,17 @@
         }, THEME_TO_GAME);
       }
       if (who) sec.append(el('div', { class: 'who low' }, symImg(who), el('span', {}, STR.themeBy(who.name))));
+      sec.append(CURTAIN.frame(true));
       return;
     }
     sec.dataset.bg = 'wall';
-    const n = S.themes.length, cols = n > 6 ? 4 : n > 4 ? 3 : 2, x0 = (1920 - (cols * 408 + (cols - 1) * 32)) / 2;
-    sec.append(tx(STR.themeTitle, 'iv', 96, 84, 1160, 105, 92));
+    const n = S.themes.length, cols = n > 6 ? 4 : n > 4 ? 3 : 2, w = cols === 4 ? 372 : 408, x0 = (1920 - (cols * w + (cols - 1) * 32)) / 2;
+    sec.append(CURTAIN.frame(true), fitW(tx(STR.themeTitle, 'iv', 168, 92, 1000, 105, 88)));
     if (lead) sec.append(el('div', { class: 'who', style: `--tc:${teamColor(lead)}` }, el('div', { class: 'whos' }, el('div', { class: 'glow' }), symImg(lead)), el('div', {}, fitW(el('span', { style: 'font-size:36px' }, lead.name)), el('em', {}, STR.themeChoosing))));
     S.themes.forEach((name, i) => {
       const used = S.themesUsed.includes(i);
-      sec.append(el('div', { class: 'door' + (used ? ' used' : ''), style: px(x0 + (i % cols) * 440, 260 + Math.floor(i / cols) * 384, 408, 352) + `animation-delay:${i * 70}ms` },
-        el('div', { class: 'din' }, used ? '' : el('div', { class: 'glow' }), pic(i)), el('div', { class: 'shelf' }, fitH(el('span', { style: 'font-size:30px' }, name), 72, 20)), used ? '' : el('i', { class: 'bulb on', style: 'left:204px;top:-14px' }, el('b'), el('u'))));
+      sec.append(el('div', { class: 'door' + (used ? ' used' : ''), style: px(x0 + (i % cols) * (w + 32), 260 + Math.floor(i / cols) * 384, w, 352) + `animation-delay:${i * 70}ms` },
+        el('div', { class: 'din' }, used ? '' : el('div', { class: 'glow' }), pic(i)), el('div', { class: 'shelf' }, fitH(el('span', { style: 'font-size:30px' }, name), 72, 20)), used ? '' : el('i', { class: 'bulb on', style: `left:${w / 2}px;top:-14px` }, el('b'), el('u'))));
     });
   };
 

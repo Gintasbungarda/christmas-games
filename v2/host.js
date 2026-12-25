@@ -377,14 +377,14 @@
   const endTest = () => { cmd('endTest'); local = null; menuSub = null; render(true); };
 
   function themeScreen() {
-    const th = S.th, name = (S.leaders || []).map((i) => S.teams[i] && S.teams[i].name).filter(Boolean)[0] || 'The leader', head = ['Next theme', `Round ${S.rounds.length + 1} of ${S.games.length}`];
+    const th = S.th, name = (S.leaders || []).map((i) => S.teams[i] && S.teams[i].name).filter(Boolean)[0] || 'The leader', head = ['Next theme', S.inTest ? 'Test' : `Round ${S.rounds.length + 1} of ${S.games.length}`], exit = S.inTest && ['Exit the test', endTest];
     const game = (i) => (S.themeGames || [])[i] || S.themes[i];
     if (th.pick >= 0) return live({ head, title: S.themes[th.pick], sub: `${th.by === 'host' ? 'You chose it' : `${S.teams[th.by] ? S.teams[th.by].name : 'They'} chose it`}. The game is ${game(th.pick)}.`, body: [el('div', { class: 'door' }, hero(symbolFor(game(th.pick))))],
-      note: 'The game starts by itself in a few seconds', quiet: [[['Choose again', () => cmd('themeAgain')]]], primary: ['Start now', () => cmd('startRound')] });
+      note: 'The game starts by itself in a few seconds', quiet: [[['Choose again', () => cmd('themeAgain')], exit].filter(Boolean)], primary: ['Start now', () => cmd('startRound')] });
     if (th.closed) return live({ head, title: `${name} picks next`, sub: 'The curtain is opening on the themes.', body: [allSyms()] });
     return live({ head, title: `${name} is choosing`, sub: 'Or tap a theme to pick for them.',
       body: [el('div', { class: 'themes' }, ...S.themes.map((n, i) => { const used = S.themesUsed.includes(i), src = symbolFor(game(i)); return el('button', { class: used ? 'used' : '', disabled: used ? 'disabled' : null, onclick: sure(`Pick "${n}" for ${name}?`, () => cmd('pickTheme', { i })) }, src ? el('img', { src: PH.thumb(src), alt: '' }) : null, el('span', {}, n)); }))],
-      quiet: [[['Pick a random theme', () => cmd('randomTheme')]]] });
+      quiet: [[['Pick a random theme', () => cmd('randomTheme')], exit].filter(Boolean)] });
   }
   /* The champions' song: pick it before the reveal, or change it while it plays */
   const SONGS = (window.BAKED || {}).champions || [];
@@ -619,7 +619,7 @@
   let menuSub = null;
   function menu() {
     const show = (stage) => () => { cmd('goto', { stage }); local = null; menuSub = null; render(true); };
-    const sub = (k) => () => { menuSub = k; render(true); };
+    const sub = (k) => () => { menuSub = k; render(true); scrollTo(0, 0); }; // every list starts at its top
     const run = (c, extra) => () => { cmd(c, extra); local = null; menuSub = null; render(true); };
     const op = (l) => open(l, 'menu');
     const M = S.media, bad = M && M.missing && M.missing.length, mediaLine = !M ? 'Checking the photos and songs…' : bad ? `Photo or song missing in question ${M.missing.join(', ')}` : '✓ All photos and songs are ready';
@@ -636,8 +636,9 @@
       item('Restore the copy on this phone', () => { const pc = phoneCopy(); if (!pc) return alert('No copy on this phone yet.'); if (confirm(`Restore ${pc.quizQs.length} questions saved on this phone?`)) { restoreTv(pc); alert('Restored.'); } }, phoneCopy() ? `${phoneCopy().quizQs.length} questions saved here` : 'No copy yet'),
       item('Online backup', op('ghsetup'), ghCfg() ? localStorage.getItem('xg2-gh-last') || 'On' : 'Not set up'),
       ghCfg() ? item('Restore the online backup', async () => { const d = await ghPull(); if (!d || !d.quizQs) return alert('Could not read the online backup.'); if (confirm(`Restore ${d.quizQs.length} questions from the online backup?`)) { restoreTv(d); alert('Restored.'); } }) : null];
-    } else if (menuSub === 'test') { title = 'Test a game';
-      items = [CONFIG.quizName, ...(S.themeGames || []), ...(S.games || [])].filter((n, i, a) => n && a.indexOf(n) === i).map((n) => item(n, sure(`Start "${n}" on its own with ${S.teams.length ? 'the current teams' : 'quick test teams'}? Your night is saved and comes back after the test.`, run('testGame', { name: n }))));
+    } else if (menuSub === 'test') { title = 'Test one part';
+      const teams = S.teams.length ? 'the current teams' : 'quick test teams';
+      items = [item('Theme pick', sure(`Test only the theme pick with ${teams}? Your night is saved and comes back after the test.`, run('testThemes')), 'Curtain, themes, the pick and the game reveal', 'gold'), ...[CONFIG.quizName, ...(S.themeGames || []), ...(S.games || [])].filter((n, i, a) => n && a.indexOf(n) === i).map((n) => item(n, sure(`Start "${n}" on its own with ${teams}? Your night is saved and comes back after the test.`, run('testGame', { name: n }))))];
     } else if (menuSub === 'tv') { title = 'Show on the TV'; items = [item('Countdown', show('countdown')), item('Player names', show('roster')), S.teams.length && item('Teams', show('teams')), S.teams.length && item('Captain codes', show('captains')), S.round >= 0 && item('Name of the current game', show('intro')), S.rounds.length && item('Last round results', show('results')), S.rounds.length && item('Overall standings', show('standings')), S.rounds.length && item('Champions', show('final'))];
     } else if (menuSub === 'careful') { title = 'Careful'; items = [!S.inTest && S.stage !== 'podium' && S.rounds.length && S.rounds.length < S.games.length && item('End the night now', endNight, 'Goes straight to the podium'), S.rounds.length && item('Remove the last saved round', sure('Remove the last saved round?', run('undoRound')), `${S.rounds[S.rounds.length - 1].game}`), item('Reset the whole night', sure('Reset the whole night? Teams and scores are deleted. Questions and names stay.', run('reset')), 'Deletes teams and scores', 'warn')];
     } else {
@@ -647,7 +648,7 @@
         S.teams.length && item('Add or take points', op('adjust'), 'Someone cheated? Fix it here'), item('Points for each game', op('points'), 'Change what every game is worth'),
         item(`Language: ${S.lang === 'en' ? 'English' : 'Lietuvių'}`, () => { cmd('setLang', { l: S.lang === 'en' ? 'lt' : 'en' }); setTimeout(() => { if (local === 'menu') render(true); }, 400); }, `Tap to switch the TV to ${S.lang === 'en' ? 'Lithuanian' : 'English'}`),
         item(`TV effects: ${fx}`, () => { cmd('setFx', { v: S.fx === 'low' ? 'full' : S.fx === 'full' ? 'auto' : 'low' }); setTimeout(() => { if (local === 'menu') render(true); }, 400); }, S.lite ? 'Light now: no snow, no swinging' : 'Choose Light if the TV is slow'),
-        item('Show on the TV', sub('tv')), item('Test a game', sub('test')), item('Set up', sub('setup'), bad ? mediaLine : null, bad ? 'warn' : ''), item('Backup', sub('backup'), mediaLine), item('Careful', sub('careful'), null, 'warn')];
+        item('Show on the TV', sub('tv')), item('Test the themes or one game', sub('test')), item('Set up', sub('setup'), bad ? mediaLine : null, bad ? 'warn' : ''), item('Backup', sub('backup'), mediaLine), item('Careful', sub('careful'), null, 'warn')];
     }
     return screen({ eyebrow: menuSub ? 'Menu' : 'Host control', title, extra: [el('div', { class: 'items' }, ...items.filter(Boolean))], secondary: 'Close', onSecondary: () => { if (menuSub) menuSub = null; else local = null; render(true); } });
   }
