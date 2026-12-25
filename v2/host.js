@@ -233,7 +233,7 @@
   const tunes = () => (S.rounds.length || S.round >= 0 || S.inTest ? null : [S.partyOff ? 'Play the music' : 'Stop the music', () => cmd('partyMusic', { on: S.partyOff ? 1 : 0 })]);
   /* A screen of the running night: one gold button on top, the quiet ones below it.
      quiet = rows of [label, action]; tick() is called five times a second. */
-  function live({ head, title, sub, body = [], quiet = [], red, primary, note, light, tick, wide }) {
+  function live({ head, title, sub, body = [], quiet = [], red, primary, note, next, light, tick, wide }) {
     headText = head; paintHead(); document.body.classList.remove('editing');
     const v = el('div', { class: 'view' + (wide ? ' wide' : '') });
     if (light != null) v.append(garland(light));
@@ -242,6 +242,7 @@
     body.forEach((x) => x && v.append(x));
     const a = el('div', { class: 'actions' });
     if (note) a.append(el('p', { class: 'note' }, note));
+    if (next) a.append(next);
     if (primary) a.append(el('button', { class: 'btn foil', disabled: primary[2] ? 'disabled' : null, onclick: primary[1] }, primary[0]));
     if (red) a.append(btn(red[0], red[1], 'red'));
     quiet.filter((r) => r && r.length).forEach((r) => a.append(el('div', { class: 'pair' }, ...r.filter(Boolean).map(([l, f]) => btn(l, f, 'quiet')))));
@@ -443,10 +444,13 @@
   }
 
   /* ---------------- quiz ---------------- */
+  // What the next question is, so the host can say a few words before starting it. Only on this phone.
+  const NEXT_LABELS = { choice: 'One right answer', music: 'Song', image: 'Picture', text: 'Type the answer', order: 'Put in order' };
+  const nextQuestion = (i) => { const Q = S.quizQs[i]; return Q ? el('div', { class: 'nextup' }, el('small', {}, [`Next: ${Q.multi ? 'Several right answers' : NEXT_LABELS[Q.type]}`, Q.bonus && 'double points'].filter(Boolean).join(' · ')), el('p', { class: Q.q.length > 100 ? 'long' : '' }, Q.q)) : null; };
   function quizScreen() {
     const q = S.quiz; if (!q) return live({ head: gameHead(), title: 'Quiz' });
     const n = S.quizQs.length;
-    if (q.phase === 'intro' || q.phase === 'done') return live({ head: gameHead(), title: `${n} questions`, sub: `A right answer is ${CONFIG.quizBase} points plus ${CONFIG.quizPerSecond} for every second left.`, body: [gameHero()], quiet: [[['Edit questions', open('quizlist')]]], primary: ['Start question 1', () => cmd('quizNext')] });
+    if (q.phase === 'intro' || q.phase === 'done') return live({ head: gameHead(), title: `${n} questions`, sub: `A right answer is ${CONFIG.quizBase} points plus ${CONFIG.quizPerSecond} for every second left.`, body: [gameHero()], quiet: [[['Edit questions', open('quizlist')]]], next: nextQuestion(0), primary: ['Start question 1', () => cmd('quizNext')] });
     const Q = S.quizQs[q.idx], head = Q.bonus ? 'Bonus question' : `Question ${q.idx + 1} of ${n}`, last = q.idx + 1 >= n;
     const again = (s) => ['Repeat this question', sure(s, () => cmd('quizRepeat'))];
     if (q.phase === 'q') {
@@ -461,10 +465,10 @@
         },
         quiet: [[['Repeat', sure('Run this question again from the start?', () => cmd('quizRepeat'))], Q.type === 'music' ? ['Replay', () => cmd('quizReplay')] : null, pause].filter(Boolean)], primary: ['Show the answer', () => cmd('quizReveal')] });
     }
-    if (q.phase === 'board') return live({ head: ['Points so far', 'They are on the TV'], title: `After question ${q.idx + 1} of ${n}`, body: [ranked(S.teams, S.teams.map((t, i) => q.scores[i] || 0))], quiet: [[pause]], primary: [`Start question ${q.idx + 2}`, () => cmd('quizNext')] });
-    const ans = Q.type === 'text' ? Q.answers[0] : Q.type === 'order' ? 'The right order' : Q.multi ? Q.corrects.map((i) => Q.options[i]).join(', ') : Q.options[Q.correct], got = S.teams.filter((t, i) => (q.gained[i] || 0) > 0).length;
+    if (q.phase === 'board') return live({ head: ['Points so far', 'They are on the TV'], title: `After question ${q.idx + 1} of ${n}`, body: [ranked(S.teams, S.teams.map((t, i) => q.scores[i] || 0))], quiet: [[pause]], next: nextQuestion(q.idx + 1), primary: [`Start question ${q.idx + 2}`, () => cmd('quizNext')] });
+    const ans = Q.type === 'text' ? Q.answers[0] : Q.type === 'order' ? 'The right order' : Q.multi ? Q.corrects.map((i) => Q.options[i]).join(', ') : Q.options[Q.correct], got = S.teams.filter((t, i) => (q.gained[i] || 0) > 0).length, toBoard = CONFIG.quizBoardAfter.includes(q.idx + 1);
     return live({ head: [head, 'The answer is on the TV'], title: ans, sub: `${got} of ${S.teams.length} teams got it`, body: [ranked(S.teams, S.teams.map((t, i) => q.gained[i] || 0), { plus: true, win: false })],
-      quiet: [[again('Run this question again? Its points are taken back first.')]], primary: [last ? 'Show the round results' : CONFIG.quizBoardAfter.includes(q.idx + 1) ? 'Show the points so far' : 'Next question', () => cmd('quizNext')] });
+      quiet: [[again('Run this question again? Its points are taken back first.')]], next: last || toBoard ? null : nextQuestion(q.idx + 1), primary: [last ? 'Show the round results' : toBoard ? 'Show the points so far' : 'Next question', () => cmd('quizNext')] });
   }
 
   /* ---------------- EmojiMedia ---------------- */

@@ -47,6 +47,11 @@ h1 { font: 400 32px/38px var(--serif); text-align: center; text-wrap: balance; o
 .actions { position: sticky; bottom: 0; z-index: 5; margin: auto -24px 0; padding: 32px 24px var(--bottom); display: flex; flex-direction: column; gap: 14px; background: linear-gradient(180deg, rgba(3, 26, 13, 0), rgba(3, 26, 13, .94) 32px); pointer-events: none; }
 .actions > * { pointer-events: auto; }
 .note { text-align: center; font-size: 13px; line-height: 19px; color: var(--soft); text-wrap: balance; }
+.nextup { padding: 0 8px; text-align: center; text-wrap: balance; }
+.actions:has(> .nextup) { background: linear-gradient(180deg, rgba(3, 26, 13, 0), #031A0D 24px); }
+@media (max-height: 700px) { .actions:has(> .nextup) { padding-top: 28px; } }
+.nextup small { display: block; font-size: 13px; line-height: 18px; color: var(--gold); }
+.nextup p { margin-top: 2px; font-size: 16px; line-height: 22px; overflow-wrap: anywhere; } .nextup .long { font-size: 14px; line-height: 19px; }
 
 /* ---------- buttons ---------- */
 .btn { width: 100%; min-height: 64px; padding: 10px 20px; border-radius: 32px; font-weight: 500; font-size: 16px; line-height: 20px; text-align: center; text-decoration: none; color: var(--ink); background: var(--foil); box-shadow: 0 4px 0 #7A5A22, 0 12px 22px rgba(1, 10, 5, .45), inset 0 1px 0 rgba(255, 255, 255, .55); transition: transform .1s, box-shadow .1s; }
