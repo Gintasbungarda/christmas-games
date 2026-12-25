@@ -211,6 +211,14 @@ body { font-family: var(--sans); color: var(--light); -webkit-font-smoothing: an
 .door.used .shelf { background: #0A3520; border-top-color: #6E5122; } .door.used .shelf span { opacity: .62; }
 .door.big .din { border-radius: 270px 270px 56px 56px; padding-bottom: 60px; } .door.big .din img { height: 400px; max-height: 400px; max-width: 500px; } .door.big .din .glow { height: 620px; }
 .door.big .shelf { border-radius: 0 0 56px 56px; } .an .door.big { animation: open .9s cubic-bezier(.2, 1.1, .4, 1) both; }
+/* The picked theme turns into the game: the symbol waits in the dark, then swings into the light. */
+.tpick .shade { position: absolute; filter: brightness(0) opacity(.72); transition: opacity .45s; } .tpick .din .glow, .tpick .bulb u { transition: opacity .6s; }
+.tpick:not(.lit) .din .glow { opacity: .12; } .tpick:not(.lit) .bulb u { opacity: 0; } .tpick:not(.lit) .bulb b { filter: brightness(.35); } .tpick.lit .shade { opacity: 0; }
+.tpick.an.lit .live { transform-origin: 50% 0; animation: alive 1.5s cubic-bezier(.3, .7, .3, 1) both, dangle 2.6s 1.5s ease-in-out infinite; }
+.tpick .gone { animation: gone .3s ease-in both; } .tpick.an.lit .rise:not(.gone) { animation-delay: .3s; }
+@keyframes alive { 0% { transform: scale(.86); } 22% { transform: scale(1.14) rotate(9deg); } 45% { transform: scale(1.04) rotate(-7deg); } 68% { transform: scale(1.02) rotate(4deg); } 100% { transform: none; } }
+@keyframes dangle { 0%, 100% { transform: none; } 25% { transform: rotate(-2.2deg); } 75% { transform: rotate(2.2deg); } }
+@keyframes gone { to { opacity: 0; transform: translateY(-46px); } }
 @keyframes open { from { opacity: 0; transform: scale(.8); } }
 .ghost { position: absolute; translate: -50% 0; height: 300px; opacity: .3; } .ghost img { height: 260px; } .ghost b { font: 400 200px/1 var(--serif); }
 .who { position: absolute; right: 96px; top: 62px; display: flex; align-items: center; gap: 28px; }

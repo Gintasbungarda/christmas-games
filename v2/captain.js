@@ -100,7 +100,7 @@
     if (S.ez) { const z = S.ez; return [['emoji', z.phase + z.idx, z.buzzed, z.out, z.gained, z.score, z.startAt], () => emoji(z)]; }
     if (S.mz) { const z = S.mz; return [['math', z.phase, z.q, z.correct, z.startAt], () => math(z)]; }
     if (S.kz) { const z = S.kz; return [['tiles', z.phase + z.r, z.sent, z.shown, z.gained, z.score, z.startAt], () => tiles(z)]; }
-    if (st === 'theme' && S.th) return [['theme', S.th.pick, S.leaders, S.themesUsed], theme];
+    if (st === 'theme' && S.th) return [['theme', S.th.pick, S.th.closed, S.leaders, S.themesUsed], theme];
     if (st === 'results' && n) return [['results', n, S.rounds[n - 1].scores], roundPlace];
     if (st === 'standings' && n) return [['standings', n, S.rounds, S.leaders], standings];
     if (st === 'podium') return [['podium', S.podium, S.rounds], podium];
@@ -297,7 +297,7 @@
   function theme() {
     const th = S.th, lead = (S.leaders || []).filter((i) => S.teams[i]), art = (i) => symbolFor((S.themeGames || [])[i] || S.themes[i]);
     if (th.pick >= 0) return view(badge(), el('p', { class: 'eyebrow' }, 'Theme chosen'), raw('h1', 'xl', S.themes[th.pick]), el('div', { class: 'door' }, hero(art(th.pick))), el('p', { class: 'say' }, 'Watch the TV!'));
-    if (lead.includes(TEAM)) return view(badge(), el('h1', {}, 'Pick the next theme'), el('div', { class: 'doors' }, ...S.themes.map((n, i) => { const used = S.themesUsed.includes(i), b = el('button', { class: used ? 'used' : '', disabled: used ? 'disabled' : null, onclick: () => { buzz(20); b.disabled = true; cmd('pickTheme', { i }, () => { b.disabled = false; }); } }, art(i) ? el('img', { src: PH.thumb(art(i)), alt: '' }) : null, raw('span', '', n)); return b; })));
+    if (lead.includes(TEAM) && !th.closed) return view(badge(), el('h1', {}, 'Pick the next theme'), el('div', { class: 'doors' }, ...S.themes.map((n, i) => { const used = S.themesUsed.includes(i), b = el('button', { class: used ? 'used' : '', disabled: used ? 'disabled' : null, onclick: () => { buzz(20); b.disabled = true; cmd('pickTheme', { i }, () => { b.disabled = false; }); } }, art(i) ? el('img', { src: PH.thumb(art(i)), alt: '' }) : null, raw('span', '', n)); return b; })));
     const o = S.teams[lead[0]] || team();
     return view(badge(), el('p', { class: 'eyebrow' }, 'Choosing the next theme'), hero(XG.symbolImg(o.symbol, o.color), hex(o)), fit(el('h1', { class: 'xl' }, o.name), 26), el('p', { class: 'sub' }, 'Watch the TV!'));
   }

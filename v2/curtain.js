@@ -36,7 +36,7 @@
   }
 
   const CLOSE = 1050, HOLD = 1700, PULL = 1350;
-  /* Closes, calls swap() behind the cloth, shows the label, opens. o: { box, label, swap, sound(name), done }.
+  /* Closes, calls swap() behind the cloth, shows the label, opens. o: { box, label, hold, swap, sound(name), done }; hold = how long it stays closed.
      Returns { hurry } to open at once, or null when the pictures have not arrived. */
   function run(o) {
     if (!ready(cloth)) return null;
@@ -44,7 +44,7 @@
     ctx.scale(.5, .5);
     top.classList.add('in');
     o.box.replaceChildren(c, o.label, top);
-    let openAt = CLOSE + HOLD, swapped = false, shown = false, opening = false, over = false;
+    let openAt = CLOSE + (o.hold || HOLD), swapped = false, shown = false, opening = false, over = false;
     const start = performance.now();
     const paint = (w, tied) => {
       ctx.clearRect(0, 0, 1920, H);

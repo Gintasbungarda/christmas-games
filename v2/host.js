@@ -380,7 +380,8 @@
     const th = S.th, name = (S.leaders || []).map((i) => S.teams[i] && S.teams[i].name).filter(Boolean)[0] || 'The leader', head = ['Next theme', `Round ${S.rounds.length + 1} of ${S.games.length}`];
     const game = (i) => (S.themeGames || [])[i] || S.themes[i];
     if (th.pick >= 0) return live({ head, title: S.themes[th.pick], sub: `${th.by === 'host' ? 'You chose it' : `${S.teams[th.by] ? S.teams[th.by].name : 'They'} chose it`}. The game is ${game(th.pick)}.`, body: [el('div', { class: 'door' }, hero(symbolFor(game(th.pick))))],
-      note: 'Starts by itself in 5 seconds', quiet: [[['Choose again', () => cmd('themeAgain')]]], primary: ['Start now', () => cmd('startRound')] });
+      note: 'The game starts by itself in a few seconds', quiet: [[['Choose again', () => cmd('themeAgain')]]], primary: ['Start now', () => cmd('startRound')] });
+    if (th.closed) return live({ head, title: `${name} picks next`, sub: 'The curtain is opening on the themes.', body: [allSyms()] });
     return live({ head, title: `${name} is choosing`, sub: 'Or tap a theme to pick for them.',
       body: [el('div', { class: 'themes' }, ...S.themes.map((n, i) => { const used = S.themesUsed.includes(i), src = symbolFor(game(i)); return el('button', { class: used ? 'used' : '', disabled: used ? 'disabled' : null, onclick: sure(`Pick "${n}" for ${name}?`, () => cmd('pickTheme', { i })) }, src ? el('img', { src: PH.thumb(src), alt: '' }) : null, el('span', {}, n)); }))],
       quiet: [[['Pick a random theme', () => cmd('randomTheme')]]] });
