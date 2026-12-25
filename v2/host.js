@@ -322,7 +322,7 @@
     if (local === 'scores') return scoreEntry();
     const st = S.stage, more = S.rounds.length < S.games.length;
     if (st === 'countdown') {
-      if (remaining() === 0) return live({ head: ['Before the games', ''], title: 'It is time!', sub: 'The countdown is over. Start when everyone is by the TV.', body: [allSyms()], quiet: [[['Change the time', open('kickoff')]]], primary: ['Start the games', () => cmd('startGames')] });
+      if (remaining() === 0) return live({ head: ['Before the games', ''], title: 'It is time!', sub: 'The countdown is over. Start when everyone is by the TV.', body: [allSyms()], quiet: [[['Change the time', open('kickoff')], S.opened && tunes()].filter(Boolean)], primary: ['Start the games', () => cmd('startGames')] });
       return live({ head: ['Before the games', ''], title: 'Countdown running', sub: `The TV counts down to ${hhmm(S.kickoff)}.`,
         body: [(() => { const n = num('00:00:00', 'big long'); n.id = 'tk'; return n; })(), hero('assets/fish.webp', '#1CA851')],
         tick: (v) => { const t = Math.ceil(remaining() / 1000); digits(v.querySelector('#tk'), [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map((x) => String(x).padStart(2, '0')).join(':')); },

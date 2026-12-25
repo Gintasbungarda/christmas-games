@@ -55,5 +55,8 @@ window.BAKED.champions = [
   { "title": "It’s Beginning to Look a Lot Like Christmas", "by": "Michael Bublé", "file": "assets/champions-3.mp3", "from": 0 }
 ];
 
-/* Background music from the title screen to the end of the draw: these play one after another. */
+/* Starts when the countdown ends or the host presses Start now. */
+window.BAKED.opening = "assets/opening.mp3";
+
+/* Then, until the first game starts, these play one after another. */
 window.BAKED.party = ["assets/champions-2.mp3", "assets/champions-3.mp3"];

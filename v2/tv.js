@@ -82,7 +82,7 @@
   const BAKED = Object.assign({ photos: {}, songs: {}, music: {} }, window.BAKED);
   const songFile = (x) => (x && !x.muted && BAKED.music[x.title]) || null;
   const bakedUrls = {}; // fetched ahead of time, so a song starts instantly on the night
-  setTimeout(() => [...BAKED.champions, ...Object.values(BAKED.music)].forEach((b) => fetch(b.file).then((r) => (r.ok ? r.blob() : null)).then((bl) => { if (bl) bakedUrls[b.file] = URL.createObjectURL(bl); }).catch(() => {})), 2000);
+  setTimeout(() => [{ file: BAKED.opening }, ...BAKED.champions, ...Object.values(BAKED.music)].forEach((b) => fetch(b.file).then((r) => (r.ok ? r.blob() : null)).then((bl) => { if (bl) bakedUrls[b.file] = URL.createObjectURL(bl); }).catch(() => {})), 2000);
   const bakedPhotoIds = new Set(Object.values(BAKED.photos));
   const qHash = (q) => hashStr0(String(q.q || '').replace(/\s+/g, ' ').trim().toLowerCase());
   const photoFile = (id) => 'assets/q-' + id + '.jpg';
@@ -227,10 +227,11 @@
     champTimer = setTimeout(() => { if (a.readyState) start(); else a.addEventListener('loadedmetadata', start, { once: true }); }, delay);
     commit();
   }
-  // Christmas songs from the title screen until the first game starts. Quieter once people talk and the draw has its own sounds.
-  const PARTY = { gameon: 1, roster: .5, drawing: .3, teams: .5, captains: .5, entrance: .25 };
-  const party = { audio: null, i: 0, errors: 0, fade: 0 };
-  const partyVol = () => (S.partyOff || S.inTest || S.rounds.length || S.round >= 0 ? 0 : PARTY[S.stage] || 0);
+  /* Music from the end of the countdown until the first game starts: the opening song, then the Christmas songs.
+     Quieter once people talk and the draw has its own sounds. S.opened = the countdown ran out in front of everyone. */
+  const PARTY = { countdown: 1, gameon: 1, roster: .5, drawing: .3, teams: .5, captains: .5, entrance: .25 };
+  const party = { audio: null, opening: false, i: 0, errors: 0, fade: 0 };
+  const partyVol = () => (S.partyOff || S.inTest || S.rounds.length || S.round >= 0 || (S.stage === 'countdown' && !(S.opened && S.kickoff <= now())) ? 0 : PARTY[S.stage] || 0);
   function fadeParty(to, done) {
     clearInterval(party.fade);
     const a = party.audio, from = a.volume, t0 = performance.now();
@@ -241,19 +242,19 @@
     }, 50);
   }
   function partySong() {
-    const file = BAKED.party[party.i % BAKED.party.length], a = new Audio(bakedUrls[file] || file);
-    const next = () => { if (party.audio !== a) return; party.i++; partySong(); };
+    const file = party.opening ? BAKED.opening : BAKED.party[party.i % BAKED.party.length], a = new Audio(bakedUrls[file] || file);
+    const next = () => { if (party.audio !== a) return; if (party.opening) party.opening = false; else party.i++; partySong(); };
     a.volume = partyVol();
     a.addEventListener('playing', () => { party.errors = 0; });
     a.addEventListener('ended', next);
-    a.addEventListener('error', () => { if (++party.errors < BAKED.party.length) next(); else if (party.audio === a) party.audio = null; });
+    a.addEventListener('error', () => { if (++party.errors <= BAKED.party.length) next(); else if (party.audio === a) party.audio = null; });
     party.audio = a;
     if (!S.codes) a.play().catch(() => {});
   }
   function syncParty() {
     const vol = partyVol(), a = party.audio;
     if (!vol) { if (a) fadeParty(0, () => { a.pause(); if (party.audio === a) party.audio = null; }); return; }
-    if (!a) { partySong(); return; }
+    if (!a) { party.opening = S.stage === 'countdown' || S.stage === 'gameon'; partySong(); return; }
     if (S.codes) { a.pause(); return; }
     if (a.paused) a.play().catch(() => {}); // after a pause, or the first tap on a reloaded TV
     fadeParty(vol);
@@ -593,12 +594,13 @@
     switch (m.c) {
       case 'setKickoff':
         if (!/^\d{1,2}:\d{2}$/.test(m.hhmm || '')) return;
-        S.kickoff = kickoffFrom(m.hhmm); S.kickoffSet = true;
+        S.kickoff = kickoffFrom(m.hhmm); S.kickoffSet = true; S.opened = false; S.partyOff = false;
         if (S.stage === 'countdown') { zeroed = false; show('countdown'); }
         commit(); break;
       case 'startGames':
         if (S.stage !== 'countdown') return;
         S.kickoff = Math.min(S.kickoff, now());
+        if (!S.opened) S.partyOff = false; // music stopped in an earlier try must not silence the real start
         go('gameon', { cascade: true }); break;
       case 'setPlayers':
         if (!Array.isArray(m.players)) return;
@@ -757,7 +759,7 @@
     clearTimeout(autoTimer);
     S.stage = stageName;
     commit();
-    if (!partyVol()) syncParty(); // the first game: the music fades out under the falling tiles
+    if (!partyVol() || stageName === 'gameon') syncParty(); // the opening song starts with the host's tap; at the first game the music fades out under the falling tiles
     if (opt.cascade) (curtained() ? drape : cascade)(() => show(S.stage, true), stripFor(stageName)); // S.stage: the host may have moved on while the tiles were falling
     else show(stageName, true);
   }
@@ -1105,7 +1107,10 @@
     setLit(current.querySelector('.garland'), Math.max(0, BULBS - Math.ceil(total / 300)));
     const d = new Date(S.kickoff), cap = $('#cdCaption');
     if (cap) { const t = STR.kickoffCaption(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')); if (cap.dataset.v !== t) { cap.dataset.v = t; cap.textContent = t; } }
-    if (total === 0 && !zeroed) { zeroed = true; setTimeout(() => sounds.softBell(), 600); broadcast(); } else if (total > 0 && total <= 10) sounds.tickSoft();
+    if (total === 0 && !zeroed) {
+      zeroed = true; setTimeout(() => sounds.softBell(), 600);
+      if (now() - S.kickoff < 120e3) { S.opened = true; commit(); syncParty(); } else broadcast(); // not when an old countdown is only shown again
+    } else if (total > 0 && total <= 10) sounds.tickSoft();
   }
   setInterval(tick, 200);
 
