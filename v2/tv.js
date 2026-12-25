@@ -789,11 +789,17 @@
     for (let i = a.length - 1; i > 0; i--) { const j = r[i] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
+  // The captains come first. Every spin picks one of the smallest teams, so they land in different teams.
+  function drawOrder() {
+    const key = (x) => String(x).trim().toLowerCase(), names = (CONFIG.captains || []).map(key);
+    const first = names.map((c) => S.players.find((p) => key(p) === c)).filter(Boolean);
+    return first.concat(shuffle(S.players.filter((p) => !first.includes(p))));
+  }
   function startDraw() {
     if (!S.players.length) return;
     if (!['roster', 'gameon', 'countdown', 'teams', 'drawing'].includes(S.stage)) return;
     S.teams = makeTeams(S.teamCount);
-    S.draw = { queue: shuffle(S.players), idx: 0, spin: null };
+    S.draw = { queue: drawOrder(), idx: 0, spin: null };
     S.rounds = []; S.round = -1;
     go('drawing');
   }

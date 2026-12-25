@@ -9,6 +9,7 @@ window.CONFIG = {
   edition: '2027 edition',         // small line under it
   defaultKickoff: '17:00',         // used until you set a time on the host phone
   teamCount: 4,                    // 2, 3 or 4, can be changed on the host phone
+  captains: ['Kristupas', 'Adomas', 'Gustavas'], // drawn first, in this order, so each one opens a different team
   players: ['Gintas', 'Paulina ir Unė', 'Justė', 'Saulius', 'Adomas', 'Kristupas', 'Indrė', 'Gustavas', 'Vida', 'Laimutė', 'Meilė', 'Danguolė', 'Andrius'],
   games: ['(Š)protmūšis', 'Twerk IT OUT', "Pita Beer Pong'as", 'EmojiMedia', 'Rėk Muč Pūstukas', 'SkaičOK', 'Kalėdų eilutė', 'Šarados MAX', 'Šašlik Mašlik'],
   quizName: '(Š)protmūšis',                // a game with exactly this name is played as the quiz
