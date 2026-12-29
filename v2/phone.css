@@ -211,3 +211,4 @@ input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-app
 
 /* backup page and menu screen */
 .bk { display: flex; flex-direction: column; } .bk .tcard { padding: 20px; margin-top: 24px; text-align: center; } .bk .tcard h2 { font: 400 24px/30px var(--serif); } .bk .tcard .sub { margin-top: 8px; } .bk .actions { position: static; background: none; } a.btn { display: grid; place-items: center; }
+.start .bigfile { margin-top: 40px; text-align: center; } .bigfile .btn { margin-top: 16px; box-shadow: inset 0 0 0 1.5px rgba(223, 245, 228, .34); color: var(--light); background: none; cursor: pointer; }

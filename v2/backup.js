@@ -78,32 +78,107 @@ window.XGBackup = (() => {
       return img ? Object.assign({}, q, { img }) : q;
     });
     if (main.themeGames) { const g = main.themeGames; main.themes = (main.themes || []).map((n, i) => n + ' | ' + (g[i] || n)); delete main.themeGames; }
-    const uses = main.quizQs.concat(main.emojiSongs || []);
-    const songs = [...new Set(uses.map((x) => x.aud).filter(Boolean))];
-    const noPhoto = main.quizQs.filter((q) => isPtr(q.img)).length, noSong = songs.filter((id) => !audio[id] && !shippedSongs.has(id)).length;
     const data = Object.assign({ app: 'christmas-games', v: 1 }, main, { at: new Date().toISOString(), audio, images, copies });
-    return { data, others: copies.slice(1).filter((c) => JSON.stringify(c.data.quizQs) !== JSON.stringify(copies[0].data.quizQs)).length, questions: main.quizQs.length, photos: main.quizQs.filter((q) => q.img).length - noPhoto, songs: songs.length - noSong, noPhoto, noSong };
+    return data;
   }
 
-  const fileName = () => `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-  /* The file is ready before the button shows, so the tap itself starts the download. Browsers block one that starts later. */
-  async function panel(live) {
-    let r = null;
-    try { r = await collect(live); } catch (e) { console.warn('backup', e); return el('p', { class: 'sub' }, 'The saved quiz could not be read here. Nothing was changed. Please tell Claude: ' + e.message); }
-    if (!r) return el('p', { class: 'sub' }, 'No quiz is saved in this browser. Open this page on the host phone, or on the computer that showed the TV page, in the same browser you used then.');
-    const file = new File([JSON.stringify(r.data)], fileName(), { type: 'application/json' }), url = URL.createObjectURL(file);
-    const mb = file.size / 1048576, said = el('p', { class: 'note', role: 'status' });
-    const lost = [r.noPhoto && count(r.noPhoto, 'photo'), r.noSong && count(r.noSong, 'song')].filter(Boolean).join(' and ');
-    const canShare = (() => { try { return !!navigator.canShare && navigator.canShare({ files: [file] }); } catch (e) { return false; } })();
-    const share = () => navigator.share({ files: [file] }).then(() => { said.textContent = 'Shared.'; }, (e) => { if (e.name !== 'AbortError') said.textContent = 'Sharing did not work here. Use “Save the file”.'; });
-    return el('div', { class: 'bk' },
-      el('section', { class: 'tcard' }, el('h2', {}, count(r.questions, 'question')), el('p', { class: 'sub' }, `${count(r.photos, 'photo')}, ${count(r.songs, 'song')}, ${mb < 0.1 ? 'under 0.1' : mb.toFixed(1)} MB`),
-        r.others ? el('p', { class: 'sub' }, `${count(r.others, 'other saved version')} of the quiz ${r.others === 1 ? 'is' : 'are'} in the file too.`) : null,
-        lost ? el('p', { class: 'sub' }, `${lost} ${r.noPhoto + r.noSong === 1 ? 'is' : 'are'} not on this device. Save the file on the TV’s computer too.`) : null),
-      el('div', { class: 'actions' },
-        el('a', { class: 'btn foil', href: url, download: file.name, onclick: () => { said.textContent = 'Look for the file in Downloads. On an iPhone: the Files app.'; } }, 'Save the file'),
-        canShare ? el('button', { class: 'btn quiet', onclick: share }, 'Share the file') : null, said));
+  /* ---------------- small files: Claude takes at most 30 MB per file and refuses .json ---------------- */
+  const PART = 24e6, SONGS = 'christmas-games-songs';
+  const inApp = (x) => !x.muted && !!(BAKED.music || {})[x.title]; // an EmojiMedia song that ships with the app
+  const questionsOf = (data) => [data].concat((data.copies || []).map((c) => c.data)).flatMap((d) => d.quizQs || []);
+  const emojiOf = (data) => [data].concat((data.copies || []).map((c) => c.data)).flatMap((d) => d.emojiSongs || []);
+  // A photo is written once: the saved copies point to it with "idb:<id>", like the app itself does.
+  function withoutTwins(data) {
+    const images = Object.assign({}, data.images), ids = new Map(Object.entries(images).map(([id, v]) => [v, id]));
+    const copies = (data.copies || []).map((c) => Object.assign({}, c, { data: Object.assign({}, c.data, { quizQs: c.data.quizQs.map((q) => {
+      if (typeof q.img !== 'string' || !q.img.startsWith('data:')) return q;
+      if (!ids.has(q.img)) { const id = 'photo' + ids.size; ids.set(q.img, id); images[id] = q.img; }
+      return Object.assign({}, q, { img: 'idb:' + ids.get(q.img) });
+    }) }) }));
+    data.quizQs.forEach((q, i) => { const id = ids.get(q.img); if (id && !images[id].startsWith('=')) images[id] = `=quizQs[${i}].img`; });
+    return { images, copies };
   }
-  return { collect, panel };
+  /* Part 1 is a backup of its own with everything except the songs. The other parts carry the songs, cut in pieces where needed. */
+  function split(data) {
+    const audio = data.audio || {}, asked = new Set(questionsOf(data).map((q) => q.aud));
+    const shipped = new Map(emojiOf(data).filter((x) => x.aud && inApp(x) && !asked.has(x.aud)).map((x) => [x.aud, x.title]));
+    emojiOf(data).forEach((x) => { if (x.aud && !inApp(x)) shipped.delete(x.aud); });
+    const parts = [];
+    let room = 0;
+    Object.entries(audio).forEach(([id, b64]) => {
+      if (shipped.has(id)) return;
+      const cut = [];
+      for (let at = 0; at < b64.length;) { // fill every file to the top: the fewer files the better
+        if (!room) { parts.push([]); room = PART; }
+        const text = b64.slice(at, at + room), piece = { id, i: cut.length, n: 0, data: text };
+        parts[parts.length - 1].push(piece); cut.push(piece); room -= text.length; at += text.length;
+      }
+      cut.forEach((x) => { x.n = cut.length; });
+    });
+    const of = parts.length + 1, set = data.at || '';
+    const leftOut = [...shipped].filter(([id]) => audio[id]).map(([id, title]) => ({ id, title, file: BAKED.music[title].file }));
+    const note = `Backup of the Christmas games quiz, part 1 of ${of}. This part has every question, photo, task, name and point value.`
+      + (of > 1 ? ' The other parts are JSON with "pieces": for each song id, join the "data" of its pieces in the order of "i" (there are "n") and put the text in this file under audio[id]. Then save this file as .json.' : ' Save it as .json to use it.')
+      + ' In the app: host Menu > Backup > Restore from a file, choose all parts together. "images" that start with = point to a photo in quizQs.'
+      + (leftOut.length ? ' "leftOut" lists songs that already ship with the app in the file named there, so they are not included.' : '');
+    const first = Object.assign({ app: 'christmas-games', note, part: 1, of, set }, data, withoutTwins(data), { audio: {}, leftOut });
+    return { list: [first, ...parts.map((pieces, k) => ({ app: SONGS, note: `Songs of the Christmas games quiz backup. How to join the parts is written in part 1.`, part: k + 2, of, set, pieces }))], leftOut };
+  }
+  /* The other way round: a whole backup, or all its parts in any order. `data` is null when only songs were chosen. */
+  function join(files) {
+    const data = files.find((f) => f && f.app === 'christmas-games' && Array.isArray(f.quizQs)) || null;
+    const songs = files.filter((f) => f && f.app === SONGS && Array.isArray(f.pieces) && (!data || f.set === data.set)), audio = Object.assign({}, data && data.audio), found = {};
+    if (!data && !songs.length) return null;
+    songs.flatMap((f) => f.pieces).forEach((p) => { (found[p.id] = found[p.id] || { n: p.n, at: [] }).at[p.i] = p.data; });
+    Object.entries(found).forEach(([id, f]) => { if (Array.from({ length: f.n }, (_, i) => f.at[i]).every((x) => typeof x === 'string')) audio[id] = f.at.join(''); });
+    const of = (data || songs[0]).of || 1, have = new Set(songs.map((f) => f.part).concat(data ? 1 : []));
+    return { data: data && Object.assign({}, data, { audio }), audio, missing: Array.from({ length: of }, (_, i) => i + 1).filter((n) => !have.has(n)) };
+  }
+  // Text files chosen by hand, as objects. Anything that is not JSON becomes null.
+  const read = (list) => Promise.all([...list].map((f) => f.text().then((t) => { try { return JSON.parse(t); } catch (e) { return null; } })));
+
+  const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const size = (bytes) => Math.max(0.1, bytes / 1e6).toFixed(1) + ' MB';
+  const p = (text) => el('p', { class: 'sub' }, text);
+  const FOR_CLAUDE = 'These files are one backup of my Christmas games quiz. Read the "note" at the start of part 1, join the parts, check that every question, photo and song is there, and keep it safe as a .json backup.';
+  /* Every file is ready before its button shows, so the tap itself starts the download. Browsers block one that starts later. */
+  function filesPanel(data) {
+    const day = String(data.at || new Date().toISOString()).slice(0, 10), { list, leftOut } = split(data);
+    const files = list.map((x, i) => new File([JSON.stringify(x)], `christmas-games-backup-${day}${list.length > 1 ? `-part-${i + 1}-of-${list.length}` : ''}.txt`, { type: 'text/plain' }));
+    const said = el('p', { class: 'note', role: 'status' });
+    const emoji = data.emojiSongs || [], audio = data.audio || {};
+    const songs = new Set(data.quizQs.concat(emoji).map((x) => x.aud).filter(Boolean)), noPhoto = data.quizQs.filter((q) => isPtr(q.img)).length;
+    const safe = new Set(emoji.filter(inApp).map((x) => x.aud)), noSong = [...songs].filter((id) => !audio[id] && !shippedSongs.has(id) && !safe.has(id)).length;
+    const others = (data.copies || []).slice(1).filter((c) => JSON.stringify(c.data.quizQs) !== JSON.stringify(data.copies[0].data.quizQs)).length;
+    const lost = [noPhoto && count(noPhoto, 'photo'), noSong && count(noSong, 'song')].filter(Boolean).join(' and ');
+    const link = (f, label, cls) => {
+      const a = el('a', { class: 'btn ' + cls, href: URL.createObjectURL(f), download: f.name }, label);
+      a.addEventListener('click', () => { a.textContent = '✓ ' + label; said.textContent = 'Look in Downloads. On an iPhone: the Files app.'; });
+      return a;
+    };
+    const canShare = (() => { try { return !!navigator.canShare && navigator.canShare({ files }); } catch (e) { return false; } })();
+    const share = () => navigator.share({ files }).then(() => { said.textContent = 'Shared.'; }, (e) => { if (e.name !== 'AbortError') said.textContent = 'Sharing did not work here. Save the files instead.'; });
+    const copy = async (e) => { const b = e.target; try { await navigator.clipboard.writeText(FOR_CLAUDE); b.textContent = '✓ Copied'; } catch (x) { prompt('Copy this message', FOR_CLAUDE); } };
+    return el('div', { class: 'bk' },
+      el('section', { class: 'tcard' }, el('h2', {}, count(data.quizQs.length, 'question')), p(`${count(data.quizQs.filter((q) => q.img).length - noPhoto, 'photo')}, ${count(songs.size - noSong, 'song')}`),
+        others ? p(`${count(others, 'other saved version')} of the quiz ${others === 1 ? 'is' : 'are'} included too.`) : null,
+        leftOut.length ? p(`${count(leftOut.length, 'EmojiMedia song')} ${leftOut.length === 1 ? 'is' : 'are'} already in the app, so ${leftOut.length === 1 ? 'it is' : 'they are'} left out.`) : null,
+        lost ? p(`${lost} ${noPhoto + noSong === 1 ? 'is' : 'are'} not on this device. Save the files on the TV’s computer too.`) : null),
+      el('div', { class: 'actions' },
+        ...files.map((f, i) => link(f, files.length === 1 ? `Save the file (${size(f.size)})` : i ? `Save part ${i + 1}: songs (${size(f.size)})` : `Save part 1: questions (${size(f.size)})`, i ? 'quiet' : 'foil')),
+        canShare ? el('button', { class: 'btn quiet', onclick: share }, files.length > 1 ? 'Share all parts' : 'Share the file') : null,
+        el('button', { class: 'btn quiet', onclick: copy }, 'Copy the message for Claude'), said));
+  }
+  async function panel(live) {
+    let data = null;
+    try { data = await collect(live); } catch (e) { console.warn('backup', e); return p('The saved quiz could not be read here. Nothing was changed. Please tell Claude: ' + e.message); }
+    return data ? filesPanel(data) : p('No quiz is saved in this browser. Open this page on the host phone, or on the computer that showed the TV page, in the same browser you used then.');
+  }
+  // A big backup file saved earlier, made into small ones. It never leaves this browser.
+  async function fromFiles(list) {
+    const r = join(await read(list));
+    if (!r || !r.data) return p('That is not a quiz backup. Choose the file that starts with “christmas-games-backup”.');
+    return filesPanel(r.data);
+  }
+  return { collect, panel, fromFiles, split, join, read };
 })();
