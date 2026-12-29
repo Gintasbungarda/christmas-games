@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B3A20">
+<title>Christmas games V2 · Backup</title>
+<link rel="icon" type="image/webp" href="assets/star.webp">
+<link rel="stylesheet" href="fonts.css?v=1">
+<link rel="stylesheet" href="v2/phone.css?v=24">
+</head>
+<body>
+<main id="view">
+  <div class="view start">
+    <p class="eyebrow">Backup</p>
+    <h1>Save your quiz</h1>
+    <p class="sub">This page only reads what this browser has saved. It changes nothing, and the TV can be off.</p>
+    <div id="out"><p class="sub">Reading the saved quiz…</p></div>
+  </div>
+</main>
+<script src="v2/config.js?v=24"></script>
+<script src="v2/media.js?v=24"></script>
+<script src="v2/shared.js?v=24"></script>
+<script src="v2/backup.js?v=24"></script>
+<script>XGBackup.panel().then((p) => document.getElementById('out').replaceChildren(p));</script>
+</body>
+</html>

@@ -208,3 +208,6 @@ input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-app
   .order.five { gap: 6px; } .five .tileopt { min-height: 44px; font-size: 14px; line-height: 17px; } .view:has(> .many, > .five) .btn { min-height: 50px; } .view:has(> .many, > .five) .actions { gap: 8px; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .hang { animation: none; } }
+
+/* backup page and menu screen */
+.bk { display: flex; flex-direction: column; } .bk .tcard { padding: 20px; margin-top: 24px; text-align: center; } .bk .tcard h2 { font: 400 24px/30px var(--serif); } .bk .tcard .sub { margin-top: 8px; } .bk .actions { position: static; background: none; } a.btn { display: grid; place-items: center; }

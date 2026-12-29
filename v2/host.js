@@ -71,7 +71,7 @@
   }
   hdb.then((db) => { if (!db) return; const r = db.transaction('k').objectStore('k').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return; const k = String(c.key); if (k.startsWith('img:')) imgCache[k.slice(4)] = c.value; else if (k.startsWith('aud:')) audCache[k.slice(4)] = c.value; c.continue(); }; });
   const bufB64 = (buf) => { const u = new Uint8Array(buf); let o = ''; for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); };
-  function restoreTv(data) { learnAssets(data.quizQs, data.audio); cmd('restore', { data: Object.assign({}, data, { audio: {} }) }); }
+  function restoreTv(data) { learnAssets(data.quizQs, data.audio); cmd('restore', { data: Object.assign({}, data, { audio: {}, images: undefined, copies: undefined }) }); }
   /* Song uploads: sent in parts, each confirmed by the TV. They resume after any reconnect, and after the page is reopened. */
   const PART = 64 * 1024;
   const uploads = new Map(); // id -> { buf, song, total, next, cur, heard }
@@ -171,11 +171,6 @@
     onOpen() { client.send({ t: 'hello', role: 'host', key: KEY }); },
     onMessage(m) {
       if (m.t === 'backup' && m.auto) { if (S && S.qsDefault && !m.force) return; (m.data.quizQs || []).concat(m.data.emojiSongs || []).forEach((x) => { if (x.aud && !m.data.audio[x.aud] && audCache[x.aud]) m.data.audio[x.aud] = audCache[x.aud]; }); savePhoneCopy(m.data); return; }
-      if (m.t === 'backup') {
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(m.data)], { type: 'application/json' }));
-        a.download = `christmas-games-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove();
-        alert('Backup downloaded. Keep the file safe and send it to Claude to store in the project.'); return;
-      }
       if (m.t === 'state') { XG.checkVersion(m.s.ver); if (!m.s.quizQs) m.s.quizQs = S ? S.quizQs : []; S = m.s; PH.keepPictures(S); XG.points.apply(S.pts); learnAssets(S.quizQs); copyReady.then(() => { syncMusic(); answerNeeds(); }); mirrorQs(); skew = m.s.now - Date.now(); render(); }
       if (m.t === 'audAck') onAck(m);
       if (m.t === 'ping') skew = m.now - Date.now();
@@ -287,7 +282,7 @@
   setInterval(() => { if (!S) return; if (ticker && !(local && document.body.classList.contains('editing'))) ticker(); render(); }, 200);
   function connecting(st) {
     headText = ['Host control', '']; $('#hT').textContent = headText[0]; $('#hS').textContent = st === 'notv' ? 'The TV is not answering' : 'Connecting…';
-    app.replaceChildren(el('div', { class: 'view' }, el('h1', {}, st === 'notv' ? 'Looking for the TV…' : 'Connecting to the TV…'), el('p', { class: 'sub' }, 'Open the V2 page on the TV first. Then this phone finds it by itself.'), hero('assets/star.webp', '#D9A441', 'faint')));
+    app.replaceChildren(el('div', { class: 'view' }, el('h1', {}, st === 'notv' ? 'Looking for the TV…' : 'Connecting to the TV…'), el('p', { class: 'sub' }, 'Open the V2 page on the TV first. Then this phone finds it by itself.'), hero('assets/star.webp', '#D9A441', 'faint'), el('div', { class: 'actions' }, el('a', { class: 'btn quiet', href: 'v2/backup.html' }, 'Save the quiz without the TV'))));
   }
 
   /* ---------------- captain codes ---------------- */
@@ -310,7 +305,7 @@
   }
 
   /* ---------------- the night ---------------- */
-  const PAGES = { links: () => linksScreen(), champsongs: () => championSongs(), menu: () => menu(), adjust: () => adjustScreen(), kickoff: () => kickoffEditor(), setup: () => setupEditor(), emojisongs: () => emojiEditor(), charades: () => charadesEditor(), points: () => pointsEditor(), emusic: () => musicList(), emusicedit: () => musicEdit(), quizlist: () => quizList(), quizpaste: () => quizPaste(), ghsetup: () => ghSetup(), quizedit: () => quizEdit() };
+  const PAGES = { links: () => linksScreen(), champsongs: () => championSongs(), menu: () => menu(), adjust: () => adjustScreen(), kickoff: () => kickoffEditor(), setup: () => setupEditor(), emojisongs: () => emojiEditor(), charades: () => charadesEditor(), points: () => pointsEditor(), emusic: () => musicList(), emusicedit: () => musicEdit(), quizlist: () => quizList(), quizpaste: () => quizPaste(), ghsetup: () => ghSetup(), backupfile: () => backupFile(), quizedit: () => quizEdit() };
   const gameHead = () => [S.games[S.round] || '', S.inTest ? 'Test game' : `Round ${S.round + 1} of ${S.games.length}`];
   const gameHero = () => hero(symbolFor(S.games[S.round]));
   const firstGame = () => [`Start ${S.games[0] || 'the first game'}`, () => cmd('startRound')];
@@ -633,7 +628,7 @@
       item('Champions’ song', op('champsongs'), champSong().title)];
     } else if (menuSub === 'backup') { title = 'Backup'; items = [
       item('Copy everything from V1 again', async () => { if (!confirm('Replace the V2 questions, songs, names and points with the ones in V1? V1 itself is not changed.')) return; await copyV1(await hdb, true); cmd('importV1'); alert('Copied from V1.'); location.reload(); }, 'Questions, songs, names and points'),
-      item('Download a backup file', () => cmd('backupReq')),
+      item('Download a backup file', op('backupfile'), 'Works with the TV off too'),
       item('Restore from a file', () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = () => { const r = new FileReader(); r.onload = () => { try { const data = JSON.parse(r.result); if (confirm('Replace the questions with this backup?')) { restoreTv(data); alert('Restored.'); } } catch (e) { alert('That file is not a backup.'); } }; r.readAsText(f.files[0]); }; f.click(); }),
       item('Restore the copy on this phone', () => { const pc = phoneCopy(); if (!pc) return alert('No copy on this phone yet.'); if (confirm(`Restore ${pc.quizQs.length} questions saved on this phone?`)) { restoreTv(pc); alert('Restored.'); } }, phoneCopy() ? `${phoneCopy().quizQs.length} questions saved here` : 'No copy yet'),
       item('Online backup', op('ghsetup'), ghCfg() ? localStorage.getItem('xg2-gh-last') || 'On' : 'Not set up'),
@@ -653,6 +648,14 @@
         item('Show on the TV', sub('tv')), item('Test the themes or one game', sub('test')), item('Set up', sub('setup'), bad ? mediaLine : null, bad ? 'warn' : ''), item('Backup', sub('backup'), mediaLine), item('Careful', sub('careful'), null, 'warn')];
     }
     return screen({ eyebrow: menuSub ? 'Menu' : 'Host control', title, extra: [el('div', { class: 'items' }, ...items.filter(Boolean))], secondary: 'Close', onSecondary: () => { if (menuSub) menuSub = null; else local = null; render(true); } });
+  }
+
+  // What the TV last told this phone, plus the songs kept here. Never the built-in sample questions of an empty TV.
+  function backupFile() {
+    const box = el('div', {}, el('p', { class: 'sub' }, 'Getting the file ready…'));
+    const live = S.qsDefault || !S.quizQs.length ? null : { quizQs: S.quizQs, players: S.players, games: S.inTest ? undefined : S.games, charades: S.charades, charadesRev: S.charadesRev, pts: S.pts || {}, emojiSongs: S.emojiSongs, songsRev: S.songsRev, themes: S.themes, themeGames: S.themeGames, teamCount: S.teamCount, audio: Object.assign({}, audCache) };
+    XGBackup.panel(live).then((p) => box.replaceChildren(p));
+    return screen({ eyebrow: 'Backup', title: 'Save your quiz', body: 'The file is made on this phone. Send it to Claude to keep it safe.', extra: [box], secondary: 'Close', onSecondary: leave });
   }
 
   function ghSetup() {
